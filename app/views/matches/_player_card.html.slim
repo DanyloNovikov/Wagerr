@@ -1,0 +1,8 @@
+div class="surface p-5" style="#{mp.result == 'win' ? 'box-shadow:inset 3px 0 0 var(--green)' : 'box-shadow:inset 3px 0 0 var(--purple)'}"
+  div class="text-xs font-bold uppercase tracking-wider mb-2" style="color:var(--purple-light)" = mp.role
+  div class="text-base font-semibold" style="color:var(--text-normal)" = mp.user.display_name
+  div class="text-sm font-mono mt-1 match-private" style="color:var(--text-muted)" data-participant=mp.user.starknet_address = mp.in_game_name
+  - if mp.result
+    .mt-3
+      span class="text-xs font-semibold px-2.5 py-1 rounded-[var(--radius-full)]" class=(mp.result == "win" ? "status-verified" : "status-disputed")
+        = mp.result.upcase

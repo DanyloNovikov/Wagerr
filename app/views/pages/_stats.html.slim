@@ -1,0 +1,13 @@
+section.py-16
+  .max-w-6xl.mx-auto.px-4
+    .grid.grid-cols-2.sm:grid-cols-4.gap-4
+      - stats = [ \
+          { value: Match.count, label: "Matches Played", color: "var(--purple)" }, \
+          { value: Game.active.count, label: "Active Games", color: "var(--purple-light)" }, \
+          { value: User.count, label: "Players", color: "var(--purple-vivid)" }, \
+          { value: "3.5%", label: "Platform Fee", color: "var(--text-muted)" } \
+        ]
+      - stats.each do |stat|
+        .stat-card
+          div class="text-3xl font-bold" style="color:#{stat[:color]}" = stat[:value]
+          div class="text-xs mt-2 font-medium" style="color:var(--text-faint)" = stat[:label]

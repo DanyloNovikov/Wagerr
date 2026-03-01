@@ -1,0 +1,27 @@
+= turbo_stream_from "match_#{@match.id}"
+
+.max-w-3xl.mx-auto.px-4.py-8
+  / Back link
+  .mb-5
+    = link_to lobby_path, class: "btn-ghost text-sm px-2 py-1 inline-flex items-center gap-1" do
+      | &larr; Back to Lobby
+
+  div#match_content data-participant-addresses=(@match.match_players.map { |mp| mp.user.starknet_address }.to_json)
+    = render "matches/match_content", match: @match
+
+javascript:
+  (function() {
+    const myAddr = (localStorage.getItem("starkzeal_address") || "").toLowerCase();
+    const container = document.getElementById("match_content");
+    const participants = JSON.parse(container.dataset.participantAddresses || "[]").map(a => a.toLowerCase());
+    if (myAddr && participants.includes(myAddr)) return;
+    document.querySelectorAll(".match-private").forEach(function(el) {
+      if (el.dataset.participant) {
+        el.textContent = "Hidden";
+        el.style.opacity = "0.4";
+        el.style.fontStyle = "italic";
+      } else {
+        el.style.display = "none";
+      }
+    });
+  })();

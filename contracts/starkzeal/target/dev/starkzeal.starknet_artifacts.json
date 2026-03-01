@@ -1,0 +1,1 @@
+{"version":1,"contracts":[{"id":"f8uonmmpmq7va","package_name":"starkzeal","contract_name":"Escrow","module_path":"starkzeal::wager::Escrow","artifacts":{"sierra":"starkzeal_Escrow.contract_class.json","casm":"starkzeal_Escrow.compiled_contract_class.json"}}]}

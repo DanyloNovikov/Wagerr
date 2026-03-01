@@ -1,0 +1,23 @@
+section class="py-20 relative" id="how-it-works"
+  div class="absolute inset-0 pointer-events-none" style="background:linear-gradient(180deg, rgba(139,92,246,0.04), transparent, rgba(139,92,246,0.04))"
+  .max-w-6xl.mx-auto.px-4.relative
+    .text-center.mb-12
+      span.section-label How it works
+      h2.section-title.mt-2 Four simple steps to victory
+
+    .grid.grid-cols-1.sm:grid-cols-2.lg:grid-cols-4.gap-4
+      - steps = [ \
+          { num: "1", icon: "&#x1F3AE;", title: "Create Match", desc: "Pick a game, set your wager, and post it for anyone to accept." }, \
+          { num: "2", icon: "&#x2694;&#xFE0F;", title: "Play", desc: "Your opponent joins. Go head-to-head in the real game." }, \
+          { num: "3", icon: "&#x1F50D;", title: "Verify", desc: "Finished? Click verify and we check the result via the game's official API." }, \
+          { num: "4", icon: "&#x1F4B0;", title: "Get Paid", desc: "Winner verified automatically. Payout sent instantly on-chain." } \
+        ]
+      - steps.each do |item|
+        .surface-card.p-5
+          .flex.items-center.gap-3.mb-4
+            span class="flex items-center justify-center w-10 h-10 rounded-[var(--radius-md)] text-xl" style="background:var(--purple-muted);border:1px solid rgba(139,92,246,0.15)"
+              == item[:icon]
+            div
+              span class="text-base font-bold block" style="color:var(--text-normal)" = item[:title]
+              span class="text-xs font-semibold" style="color:var(--purple)" Step #{item[:num]}
+          p class="text-sm leading-relaxed" style="color:var(--text-muted)" = item[:desc]

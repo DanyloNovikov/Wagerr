@@ -1,0 +1,12 @@
+- @matches.each do |match|
+  = turbo_stream.append "lobby_matches" do
+    = render "matches/match_card", match: match
+
+- if @has_next_page
+  = turbo_stream.replace "lobby_sentinel" do
+    div#lobby_sentinel.col-span-full data-controller="infinite-scroll" \
+      data-infinite-scroll-url-value=lobby_path(cursor: @next_cursor, game: @selected_game&.slug, format: :turbo_stream)
+      .flex.justify-center.py-6
+        .animate-pulse.text-sm style="color:var(--text-faint)" Loading...
+- else
+  = turbo_stream.remove "lobby_sentinel"

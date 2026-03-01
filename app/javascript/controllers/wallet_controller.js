@@ -1,0 +1,191 @@
+import { Controller } from "@hotwired/stimulus"
+
+export default class extends Controller {
+  static targets = ["connected", "disconnected", "address", "avatarLetter"]
+
+  connect() {
+    this.token = localStorage.getItem("starkzeal_token")
+    this.walletAddress = localStorage.getItem("starkzeal_address")
+
+    if (this.token && this.walletAddress) {
+      this.showConnected()
+    }
+  }
+
+  // Detect wallet across different injection patterns
+  detectWallet() {
+    return window.starknet_braavos || window.starknet_argentX || window.starknet
+  }
+
+  async connectWallet() {
+    try {
+      const starknet = this.detectWallet()
+      if (!starknet) {
+        alert("Please install ArgentX or Braavos wallet extension")
+        return
+      }
+
+      console.log("[StarkZeal] Enabling wallet…", starknet.id || starknet.name)
+      const enabled = await starknet.enable()
+
+      // Address can live in different places depending on wallet & version
+      const address =
+        starknet.selectedAddress ||
+        starknet.account?.address ||
+        enabled?.selectedAddress ||
+        enabled?.account?.address
+      if (!address) {
+        console.error("[StarkZeal] No address after enable", { starknet, enabled })
+        alert("Could not read wallet address. Please unlock your wallet and try again.")
+        return
+      }
+
+      console.log("[StarkZeal] Wallet address:", address)
+
+      // Step 1: get nonce from backend
+      const nonceResp = await fetch("/auth/nonce", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ starknet_address: address })
+      })
+      if (!nonceResp.ok) {
+        const err = await nonceResp.text()
+        console.error("[StarkZeal] Nonce request failed:", nonceResp.status, err)
+        alert("Server error while preparing sign-in. Check console for details.")
+        return
+      }
+      const nonceData = await nonceResp.json()
+      console.log("[StarkZeal] Nonce received:", nonceData.nonce_message)
+
+      // Step 2: ask wallet to sign typed data
+      const typedData = {
+        types: {
+          StarkNetDomain: [
+            { name: "name", type: "felt" },
+            { name: "version", type: "felt" },
+            { name: "chainId", type: "felt" }
+          ],
+          Message: [
+            { name: "nonce", type: "felt" }
+          ]
+        },
+        primaryType: "Message",
+        domain: {
+          name: "StarkZeal",
+          version: "1",
+          chainId: document.querySelector('meta[name="starknet-chain-id"]')?.content || "SN_SEPOLIA"
+        },
+        message: {
+          nonce: nonceData.nonce_message
+        }
+      }
+
+      const account = starknet.account || enabled?.account
+      if (!account) {
+        console.error("[StarkZeal] No account object found", { starknet, enabled })
+        alert("Wallet connected but no account found. Try refreshing the page.")
+        return
+      }
+
+      console.log("[StarkZeal] Requesting signature…")
+      const signature = await account.signMessage(typedData)
+      console.log("[StarkZeal] Signature received:", signature)
+
+      // Normalize signature to array of strings
+      let sigArray
+      if (Array.isArray(signature)) {
+        sigArray = signature.map(String)
+      } else if (signature && typeof signature === "object") {
+        sigArray = [signature.r, signature.s].filter(Boolean).map(String)
+      } else {
+        sigArray = [String(signature)]
+      }
+
+      // Step 3: verify signature on backend
+      const verifyResp = await fetch("/auth/verify", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          starknet_address: address,
+          signature: sigArray
+        })
+      })
+      if (!verifyResp.ok) {
+        const err = await verifyResp.text()
+        console.error("[StarkZeal] Verify failed:", verifyResp.status, err)
+        alert("Signature verification failed. Check console for details.")
+        return
+      }
+      const verifyData = await verifyResp.json()
+
+      if (verifyData.token) {
+        localStorage.setItem("starkzeal_token", verifyData.token)
+        localStorage.setItem("starkzeal_address", address)
+        this.token = verifyData.token
+        this.walletAddress = address
+        this.showConnected()
+        console.log("[StarkZeal] Connected successfully!")
+      } else {
+        console.error("[StarkZeal] No token in verify response:", verifyData)
+        alert(verifyData.error || "Authentication failed. Please try again.")
+      }
+    } catch (error) {
+      console.error("[StarkZeal] Wallet connection failed:", error)
+      if (error.message?.includes("User abort") || error.message?.includes("rejected")) {
+        // User cancelled the signing — don't show an error
+        console.log("[StarkZeal] User cancelled signing")
+      } else {
+        alert(`Wallet connection failed: ${error.message || "Unknown error"}`)
+      }
+    }
+  }
+
+  disconnectWallet() {
+    localStorage.removeItem("starkzeal_token")
+    localStorage.removeItem("starkzeal_address")
+    localStorage.removeItem("starkzeal_nickname")
+    this.token = null
+    this.walletAddress = null
+    this.showDisconnected()
+    window.location.reload()
+  }
+
+  showConnected() {
+    this.disconnectedTarget.classList.add("hidden")
+    this.connectedTarget.classList.remove("hidden")
+    this.connectedTarget.style.display = "flex"
+    if (this.hasAddressTarget) {
+      const addr = this.walletAddress
+      this.addressTarget.textContent = `${addr.slice(0, 6)}...${addr.slice(-4)}`
+    }
+    if (this.hasAvatarLetterTarget) {
+      const nickname = localStorage.getItem("starkzeal_nickname")
+      const addr = this.walletAddress
+      this.avatarLetterTarget.textContent = this.getInitials(nickname || addr)
+    }
+    // Dispatch event for other controllers
+    window.dispatchEvent(new CustomEvent("wallet:connected"))
+  }
+
+  showDisconnected() {
+    this.connectedTarget.classList.add("hidden")
+    this.connectedTarget.style.display = ""
+    this.disconnectedTarget.classList.remove("hidden")
+    // Dispatch event for other controllers
+    window.dispatchEvent(new CustomEvent("wallet:disconnected"))
+  }
+
+  getInitials(name) {
+    if (!name) return "?"
+    const words = name.trim().split(/\s+/)
+    if (words.length >= 2) {
+      return (words[0][0] + words[1][0]).toUpperCase()
+    }
+    return name.slice(0, 2).toUpperCase()
+  }
+
+  static getAuthHeaders() {
+    const token = localStorage.getItem("starkzeal_token")
+    return token ? { "Authorization": `Bearer ${token}` } : {}
+  }
+}

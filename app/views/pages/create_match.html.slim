@@ -1,0 +1,17 @@
+.max-w-xl.mx-auto.px-4.py-8 data-controller="auth-gate"
+  .mb-6
+    h1 class="text-xl font-bold" style="color:var(--text-normal)" Create Match
+    p class="text-sm mt-1" style="color:var(--text-muted)" Set up a new wagered match and wait for an opponent
+
+  / Not authenticated — connect wallet prompt
+  div data-auth-gate-target="unauthenticated"
+    .surface.p-10.text-center
+      .text-4xl.mb-4 &#128274;
+      h3 class="text-base font-semibold mb-2" style="color:var(--text-secondary)" Connect your wallet
+      p class="text-sm mb-6" style="color:var(--text-muted)" You need to connect a Starknet wallet to create a match
+      button class="btn-primary px-6 py-2.5 text-sm" data-action="auth-gate#connectWallet"
+        | Connect Wallet
+
+  / Authenticated — show form
+  div.hidden data-auth-gate-target="authenticated"
+    = render "pages/create_match_form"

@@ -1,0 +1,78 @@
+service: starkzeal
+
+image: starkzeal
+
+servers:
+  web:
+    hosts:
+      - <%= ENV["DEPLOY_WEB_HOST"] %>
+    labels:
+      traefik.http.routers.starkzeal.rule: Host(`<%= ENV.fetch("APP_DOMAIN", "starkzeal.com") %>`)
+    options:
+      memory: 512m
+  job:
+    hosts:
+      - <%= ENV["DEPLOY_WEB_HOST"] %>
+    cmd: bin/jobs
+    options:
+      memory: 256m
+
+proxy:
+  ssl: true
+  host: <%= ENV.fetch("APP_DOMAIN", "starkzeal.com") %>
+
+# AWS ECR registry
+registry:
+  server: <%= ENV["AWS_ACCOUNT_ID"] %>.dkr.ecr.<%= ENV.fetch("AWS_REGION", "eu-west-1") %>.amazonaws.com
+  username: AWS
+  password:
+    - KAMAL_REGISTRY_PASSWORD
+
+env:
+  secret:
+    - RAILS_MASTER_KEY
+    - DATABASE_URL
+    - STARKNET_ORACLE_PRIVATE_KEY
+  clear:
+    RAILS_LOG_LEVEL: info
+    RAILS_SERVE_STATIC_FILES: true
+    WEB_CONCURRENCY: 2
+    SOLID_QUEUE_IN_PUMA: true
+    APP_DOMAIN: <%= ENV.fetch("APP_DOMAIN", "starkzeal.com") %>
+
+aliases:
+  console: app exec --interactive --reuse "bin/rails console"
+  shell: app exec --interactive --reuse "bash"
+  logs: app logs -f
+  dbc: app exec --interactive --reuse "bin/rails dbconsole --include-password"
+  deploy-contract: app exec --interactive --reuse "bin/rails starknet:deploy"
+
+volumes:
+  - "starkzeal_storage:/rails/storage"
+
+asset_path: /rails/public/assets
+
+builder:
+  arch: amd64
+  args:
+    RUBY_VERSION: 3.4.8
+
+ssh:
+  user: ubuntu
+
+# PostgreSQL as accessory (if not using RDS)
+# Uncomment if you want Kamal-managed DB on the same server.
+# For production, use AWS RDS and set DATABASE_URL in secrets.
+#
+# accessories:
+#   db:
+#     image: postgres:16
+#     host: <%= ENV["DEPLOY_WEB_HOST"] %>
+#     port: "127.0.0.1:5432:5432"
+#     env:
+#       clear:
+#         POSTGRES_DB: starkzeal_production
+#       secret:
+#         - POSTGRES_PASSWORD
+#     directories:
+#       - data:/var/lib/postgresql/data
