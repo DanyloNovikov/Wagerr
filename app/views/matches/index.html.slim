@@ -1,0 +1,37 @@
+/ Real-time lobby stream
+- if @selected_game
+  = turbo_stream_from "lobby_game_#{@selected_game.slug}"
+- else
+  = turbo_stream_from "lobby"
+
+.max-w-6xl.mx-auto.px-4.py-8 data-controller="lobby-grid"
+  .flex.flex-col.sm:flex-row.items-start.sm:items-center.justify-between.mb-6
+    div
+      h1 class="text-xl font-bold" style="color:var(--text-normal)" Match Lobby
+      p class="text-sm mt-1" style="color:var(--text-muted)" Find an opponent and start wagering
+    = link_to create_match_path, class: "mt-3 sm:mt-0 btn-primary px-5 py-2.5 text-sm" do
+      | + Create Match
+
+  / Game Filter
+  .flex.items-center.gap-2.mb-6.overflow-x-auto.pb-1
+    = link_to "All Games", lobby_path, class: (params[:game].blank? ? "filter-pill-active" : "filter-pill-inactive")
+    - @games.each do |game|
+      = link_to game.name, lobby_path(game: game.slug), class: (params[:game] == game.slug ? "filter-pill-active" : "filter-pill-inactive")
+
+  / Matches Grid
+  #lobby_matches.grid.grid-cols-1.sm:grid-cols-2.lg:grid-cols-3.gap-3
+    - @matches.each do |match|
+      = render "matches/match_card", match: match
+
+    - if @has_next_page
+      div#lobby_sentinel.col-span-full data-controller="infinite-scroll" \
+        data-infinite-scroll-url-value=lobby_path(cursor: @next_cursor, game: @selected_game&.slug, format: :turbo_stream)
+        .flex.justify-center.py-6
+          .animate-pulse.text-sm style="color:var(--text-faint)" Loading...
+
+  / Empty state
+  .lobby-glass-panel.text-center.py-20 data-lobby-grid-target="empty" class=("hidden" if @matches.any?)
+    .text-5xl.mb-4 &#127918;
+    h3 class="text-base font-semibold mb-2" style="color:var(--text-secondary)" No open matches yet
+    p class="text-sm mb-6" style="color:var(--text-muted)" Be the first to create a match!
+    = link_to "Create Match", create_match_path, class: "btn-primary px-6 py-2.5 text-sm"

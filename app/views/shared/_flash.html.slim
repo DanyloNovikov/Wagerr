@@ -1,0 +1,9 @@
+- if flash[:notice]
+  .max-w-6xl.mx-auto.px-4.pt-4
+    div class="text-sm px-4 py-3 rounded-[var(--radius-md)] flex items-center gap-2" style="background:var(--green-muted);color:var(--green);border:1px solid rgba(35,165,90,0.15)"
+      = flash[:notice]
+
+- if flash[:alert]
+  .max-w-6xl.mx-auto.px-4.pt-4
+    div class="text-sm px-4 py-3 rounded-[var(--radius-md)] flex items-center gap-2" style="background:var(--red-muted);color:var(--red);border:1px solid rgba(218,55,60,0.15)"
+      = flash[:alert]

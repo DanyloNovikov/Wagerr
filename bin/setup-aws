@@ -1,0 +1,81 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+# StarkZeal — AWS Infrastructure Setup
+# Prerequisites: aws cli configured, domain pointed to server IP
+
+REGION="${AWS_REGION:-eu-west-1}"
+APP_NAME="starkzeal"
+DB_INSTANCE_CLASS="${DB_INSTANCE_CLASS:-db.t4g.micro}"
+DB_PASSWORD="${DB_PASSWORD:?Set DB_PASSWORD env var}"
+
+echo "=== StarkZeal AWS Setup ==="
+echo "Region: $REGION"
+echo ""
+
+# 1. Create ECR repository
+echo "--- Creating ECR repository ---"
+aws ecr create-repository \
+  --repository-name "$APP_NAME" \
+  --region "$REGION" \
+  --image-scanning-configuration scanOnPush=true \
+  2>/dev/null || echo "ECR repo already exists"
+
+ECR_URI=$(aws ecr describe-repositories \
+  --repository-names "$APP_NAME" \
+  --region "$REGION" \
+  --query 'repositories[0].repositoryUri' \
+  --output text)
+echo "ECR: $ECR_URI"
+
+# 2. Create RDS PostgreSQL
+echo ""
+echo "--- Creating RDS PostgreSQL ---"
+aws rds create-db-instance \
+  --db-instance-identifier "${APP_NAME}-db" \
+  --db-instance-class "$DB_INSTANCE_CLASS" \
+  --engine postgres \
+  --engine-version 16 \
+  --master-username "$APP_NAME" \
+  --master-user-password "$DB_PASSWORD" \
+  --allocated-storage 20 \
+  --storage-type gp3 \
+  --db-name "${APP_NAME}_production" \
+  --publicly-accessible \
+  --backup-retention-period 7 \
+  --region "$REGION" \
+  2>/dev/null || echo "RDS instance already exists"
+
+echo "Waiting for RDS to become available (this takes ~5 min)..."
+aws rds wait db-instance-available \
+  --db-instance-identifier "${APP_NAME}-db" \
+  --region "$REGION"
+
+RDS_ENDPOINT=$(aws rds describe-db-instances \
+  --db-instance-identifier "${APP_NAME}-db" \
+  --region "$REGION" \
+  --query 'DBInstances[0].Endpoint.Address' \
+  --output text)
+echo "RDS endpoint: $RDS_ENDPOINT"
+
+DATABASE_URL="postgresql://${APP_NAME}:${DB_PASSWORD}@${RDS_ENDPOINT}:5432/${APP_NAME}_production"
+
+# 3. Summary
+AWS_ACCOUNT_ID=$(aws sts get-caller-identity --query Account --output text)
+
+echo ""
+echo "=========================================="
+echo "Setup complete!"
+echo "=========================================="
+echo ""
+echo "Add to your .env or .kamal/secrets:"
+echo ""
+echo "  export AWS_ACCOUNT_ID=$AWS_ACCOUNT_ID"
+echo "  export AWS_REGION=$REGION"
+echo "  export DATABASE_URL=$DATABASE_URL"
+echo "  export DEPLOY_WEB_HOST=<your-ec2-ip>"
+echo "  export APP_DOMAIN=<your-domain>"
+echo ""
+echo "Then deploy:"
+echo "  kamal setup"
+echo ""

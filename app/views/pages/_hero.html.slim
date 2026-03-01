@@ -1,0 +1,61 @@
+section class="py-24 sm:py-32 relative overflow-hidden"
+  / Animated background layer
+  .hero-bg.absolute.inset-0.pointer-events-none
+    / Floating orbs
+    .hero-orb.hero-orb-1
+    .hero-orb.hero-orb-2
+    .hero-orb.hero-orb-3
+    .hero-orb.hero-orb-4
+
+    / Scrolling activity columns behind blur
+    .hero-activity
+      .hero-activity-col.hero-activity-col-1
+        - 8.times do
+          .hero-card
+      .hero-activity-col.hero-activity-col-2
+        - 8.times do
+          .hero-card.hero-card-wide
+      .hero-activity-col.hero-activity-col-3
+        - 8.times do
+          .hero-card
+
+    / Floating particles
+    .hero-particle.hero-particle-1
+    .hero-particle.hero-particle-2
+    .hero-particle.hero-particle-3
+    .hero-particle.hero-particle-4
+    .hero-particle.hero-particle-5
+    .hero-particle.hero-particle-6
+    .hero-particle.hero-particle-7
+    .hero-particle.hero-particle-8
+
+  / Blur overlay
+  div class="absolute inset-0 pointer-events-none" style="backdrop-filter:blur(40px);-webkit-backdrop-filter:blur(40px)"
+  / Subtle grid on top
+  div class="absolute inset-0 pointer-events-none opacity-[0.03]" style="background-image:linear-gradient(rgba(139,92,246,0.4) 1px, transparent 1px),linear-gradient(90deg, rgba(139,92,246,0.4) 1px, transparent 1px);background-size:60px 60px"
+
+  .max-w-6xl.mx-auto.px-4.relative
+    .max-w-2xl.mx-auto.text-center
+      .badge.mb-6.mx-auto.w-fit
+        span class="w-2 h-2 rounded-full animate-pulse" style="background:var(--green)"
+        span Live on Starknet Sepolia
+
+      h1 class="text-4xl sm:text-6xl font-bold leading-tight"
+        span class="block" style="color:var(--text-normal)" Wager. Play.
+        span class="block" style="background:linear-gradient(135deg, #C084FC, #8B5CF6, #6D28D9);-webkit-background-clip:text;-webkit-text-fill-color:transparent" Get Paid.
+
+      p class="mt-6 text-base sm:text-lg leading-relaxed max-w-lg mx-auto" style="color:var(--text-muted)"
+        | Create a match, play your game, click verify.
+        br
+        span.font-semibold style="color:var(--purple-light)" Game API confirms the winner. Smart contract pays.
+
+      .mt-10.flex.flex-col.sm:flex-row.items-center.justify-center.gap-3
+        = link_to lobby_path, class: "btn-primary px-8 py-3 text-base" do
+          | Browse Matches
+        = link_to "Create Match", create_match_path, class: "btn-secondary px-8 py-3 text-base"
+
+      / Tech stack
+      .mt-14.flex.items-center.justify-center.gap-6
+        span class="text-xs font-medium" style="color:var(--text-faint)"
+          | Built on
+          span.ml-1.font-semibold style="color:var(--purple-light)" Starknet

@@ -1,0 +1,155 @@
+# frozen_string_literal: true
+
+class MatchesController < ApplicationController
+  include JwtAuthenticatable
+
+  JSON_ACTIONS = [ :create, :join, :cancel, :confirm_deposit, :validate, :surrender ].freeze
+  AUTH_ACTIONS = [ :create, :join, :cancel, :confirm_deposit, :validate, :my_matches, :surrender ].freeze
+
+  skip_forgery_protection only: JSON_ACTIONS
+  before_action :authenticate_user_from_token!, only: AUTH_ACTIONS
+  before_action :set_match, only: [ :show, :join, :cancel, :confirm_deposit, :surrender ]
+
+  def index
+    @games = Game.active.order(:position, :name)
+    @selected_game = params[:game].present? ? Game.find_by(slug: params[:game]) : nil
+
+    scope = Match.open_lobby.includes(:game, :token, match_players: :user)
+    scope = scope.where(game: @selected_game) if @selected_game
+    scope = scope.where("matches.id < ?", params[:cursor].to_i) if params[:cursor].present?
+
+    records = scope.limit(21).to_a
+    @has_next_page = records.size > 20
+    @matches = records.first(20)
+    @next_cursor = @matches.last&.id
+
+    respond_to do |format|
+      format.html
+      format.turbo_stream
+    end
+  end
+
+  def show; end
+
+  def validate
+    game = Game.active.find_by(slug: params[:game_slug])
+    token_record = Token.available.find_by(code: params[:currency] || "STRK")
+
+    MatchCreationValidator.new.validate!(
+      user: current_jwt_user, game_slug: game, token: token_record,
+      wager_amount: params[:wager_amount_wei], in_game_name: params[:in_game_name]
+    )
+
+    verify_player_exists!(game, params[:in_game_name])
+
+    reserved_id = ActiveRecord::Base.connection.select_value("SELECT nextval('matches_id_seq')")
+
+    render json: {
+      reserved_match_id: reserved_id,
+      token: token_record ? TokenSerializer.new(token_record).compact : nil
+    }
+  end
+
+  def create
+    game = Game.active.find_by(slug: params[:game_slug])
+    match = Matches::Creator.new(
+      user: current_jwt_user, game: game,
+      wager_amount_wei: params[:wager_amount_wei], in_game_name: params[:in_game_name],
+      currency: params[:currency], reserved_id: params[:reserved_match_id],
+      deposit_tx_hash: params[:deposit_tx_hash]
+    ).call
+
+    render json: { match: MatchSerializer.new(match).as_json }, status: :created
+  end
+
+  def join
+    verify_player_exists!(@match.game, params[:in_game_name])
+
+    match = Matches::Joiner.new(
+      user: current_jwt_user, match: @match, in_game_name: params[:in_game_name]
+    ).call
+
+    render json: { match: MatchSerializer.new(match).as_json }
+  end
+
+  def cancel
+    match = Matches::Canceller.new(user: current_jwt_user, match: @match).call
+    render json: { match: MatchSerializer.new(match).as_json }
+  end
+
+  def confirm_deposit
+    mp = @match.match_players.find_by!(user: current_jwt_user)
+    return render json: { status: "already_confirmed" } if mp.deposited?
+
+    mp.update!(deposit_tx_hash: params[:tx_hash])
+    ConfirmDepositJob.perform_later(@match.id, current_jwt_user.id, params[:tx_hash])
+
+    render json: { status: "confirming", tx_hash: params[:tx_hash] }
+  end
+
+  def surrender
+    mp = @match.match_players.find_by(user: current_jwt_user)
+    return render json: { error: "Not a player in this match" }, status: :forbidden unless mp
+    return render json: { error: "Cannot surrender in this state" }, status: :unprocessable_entity unless @match.matched? || @match.pending_verification?
+
+    winner_mp = @match.match_players.where.not(id: mp.id).first
+    return render json: { error: "Opponent not found" }, status: :unprocessable_entity unless winner_mp
+
+    ActiveRecord::Base.transaction do
+      Verification.create!(
+        match: @match, status: "confirmed", source: "surrender",
+        winner_detected: winner_mp.in_game_name,
+        winner_user_id: winner_mp.user_id,
+        confidence_score: 100.0,
+        verified_at: Time.current
+      )
+
+      mp.update!(result: "loss")
+      winner_mp.update!(result: "win")
+      @match.update!(winner: winner_mp.user)
+      @match.forfeit!
+    end
+
+    winner_mp.user.increment!(:matches_won)
+    current_jwt_user.increment!(:matches_lost)
+    Trust::ScoreCalculator.new(user: winner_mp.user, event: :clean_match).call
+
+    OracleSettlementJob.perform_later(@match.id)
+    broadcast_match_update(@match)
+
+    render json: { status: "surrendered", winner: winner_mp.user.display_name }
+  end
+
+  def my_matches
+    matches = current_jwt_user.matches
+      .includes(:game, :token, match_players: :user)
+      .order(created_at: :desc)
+      .limit(params[:per_page] || 20)
+      .offset(params[:offset] || 0)
+
+    render json: { matches: MatchSerializer.many(matches) }
+  end
+
+  private
+
+  def set_match
+    @match = Match.includes(:game, :token, :winner, :verifications, match_players: :user).find(params[:id])
+  end
+
+  def verify_player_exists!(game, in_game_name)
+    return unless game&.provider
+
+    unless GameApi::PlayerLookup.new(game).exists?(in_game_name)
+      raise ::BaseValidator::ValidationError.new({ in_game_name: "Player not found in #{game.name}. Check your in-game name." })
+    end
+  end
+
+  def broadcast_match_update(match)
+    match.broadcast_replace_to(
+      "match_#{match.id}",
+      target: "match_content",
+      partial: "matches/match_content",
+      locals: { match: match.reload }
+    )
+  end
+end

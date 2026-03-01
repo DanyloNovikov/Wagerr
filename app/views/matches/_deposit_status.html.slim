@@ -1,0 +1,22 @@
+.surface.p-4.mb-4
+  p class="text-xs font-semibold uppercase tracking-wider mb-3" style="color:var(--text-faint)" Deposit Status
+  .space-y-2
+    - match.match_players.order(:role).each do |mp|
+      .flex.items-center.justify-between
+        span class="text-sm" style="color:var(--text-secondary)" = mp.user.display_name
+        - if mp.deposited?
+          span class="text-xs font-medium px-2 py-0.5 rounded-full" style="background:rgba(35,165,90,0.12);color:#23A55A"
+            | Deposited
+        - elsif mp.deposit_tx_hash.present?
+          span class="text-xs font-medium px-2 py-0.5 rounded-full" style="background:rgba(240,178,50,0.12);color:#F0B232"
+            | Confirming...
+        - else
+          span class="text-xs font-medium px-2 py-0.5 rounded-full" style="background:rgba(218,55,60,0.12);color:#F87171"
+            | Pending
+
+  / Deposit retry button for current user (rendered via data attributes, checked in JS)
+  - match.match_players.where(deposited: false).where(deposit_tx_hash: [nil, ""]).each do |mp|
+    div data-controller="deposit" data-deposit-match-id-value=match.id data-deposit-token-address-value=(match.token_contract_address || "") data-deposit-wager-wei-value=match.wager_amount_wei data-deposit-role-value=mp.role data-deposit-user-address-value=mp.user.starknet_address class="mt-3"
+      button data-deposit-target="button" data-action="deposit#deposit" class="btn-primary px-4 py-2 text-sm w-full"
+        | Complete Deposit (#{mp.user.display_name})
+      div data-deposit-target="status" class="hidden"

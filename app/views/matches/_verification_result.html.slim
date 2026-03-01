@@ -1,0 +1,21 @@
+- source_label = verification.source&.include?("api") ? "Verified via Game API" : "Verification Result"
+- status_color = verification.status == "confirmed" ? "var(--green)" : (verification.status == "error" ? "var(--red)" : "var(--text-muted)")
+
+.surface.p-5.mb-4
+  .flex.items-center.gap-2.mb-4
+    span style="font-size:16px" = verification.status == "confirmed" ? "&#x2705;" : "&#x1F50D;"
+    h3 class="text-sm font-bold" style="color:var(--text-normal)" = source_label
+  .grid.grid-cols-2.sm:grid-cols-3.gap-4
+    div
+      span class="text-xs font-bold uppercase tracking-wider block mb-1" style="color:var(--purple-light)" Status
+      span class="text-sm font-semibold" style="color:#{status_color}"
+        = verification.status.humanize
+    div
+      span class="text-xs font-bold uppercase tracking-wider block mb-1" style="color:var(--purple-light)" Winner
+      span class="text-sm font-semibold" style="color:var(--text-normal)" = verification.winner_detected || "N/A"
+    div
+      span class="text-xs font-bold uppercase tracking-wider block mb-1" style="color:var(--purple-light)" Source
+      span class="text-xs font-medium" style="color:var(--text-faint)" = verification.source || "unknown"
+  - if verification.error_message.present?
+    div class="mt-3 p-3 rounded-[var(--radius-md)] text-xs" style="background:rgba(218,55,60,0.08);border:1px solid rgba(218,55,60,0.15);color:var(--red)"
+      = verification.error_message

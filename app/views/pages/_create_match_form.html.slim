@@ -1,0 +1,78 @@
+.surface.p-6 data-controller="create-match"
+  .space-y-6
+    / Game Selection
+    div data-field="game"
+      label class="block text-xs font-bold uppercase tracking-wider mb-3" style="color:var(--purple-light)" Game
+      .grid.grid-cols-2.gap-3
+        - @games.each do |game|
+          label.cursor-pointer
+            input.hidden.peer type="radio" name="game_slug" value=game.slug data-create-match-target="gameRadio" data-action="create-match#gameChanged" data-rules=game.rules data-identifier-label=(game.api_identifier_label || "In-Game Name") data-identifier-hint=(game.api_identifier_hint || "e.g. Player#12345")
+            .radio-card
+              div class="text-sm font-semibold" style="color:var(--text-normal)" = game.name
+              div class="text-xs mt-0.5" style="color:var(--text-faint)" 1v1
+
+      / Game Rules (shown when a game is selected)
+      div data-create-match-target="rulesDisplay" class="hidden" style="margin-top:12px;padding:12px 16px;background:rgba(139,92,246,0.06);border:1px solid rgba(139,92,246,0.12);border-radius:8px;"
+        div class="text-xs font-bold uppercase tracking-wider mb-2" style="color:var(--purple-light)" Rules
+        div data-create-match-target="rulesText" class="text-xs leading-relaxed whitespace-pre-line" style="color:var(--text-muted)"
+
+    / Currency Selection
+    div data-field="currency"
+      label class="block text-xs font-bold uppercase tracking-wider mb-3" style="color:var(--purple-light)" Currency
+      .grid.grid-cols-3.gap-3
+        - @tokens.each_with_index do |token, i|
+          label.cursor-pointer
+            input.hidden.peer type="radio" name="currency" value=token.code data-create-match-target="currencyRadio" data-action="create-match#currencyChanged" data-decimals=token.decimals checked=(i == 0 ? true : nil)
+            .radio-card-currency
+              .flex.items-center.justify-center.gap-2
+                - if token.logo_url.present?
+                  img.w-5.h-5.rounded-full src=token.logo_url alt=token.symbol
+                span class="text-sm font-bold" style="color:var(--text-normal)" = token.code
+              div class="text-xs mt-0.5" style="color:var(--text-faint)" = token.name
+
+    / Wager Amount
+    - default_token = @tokens.first
+    div data-field="wager_amount"
+      label class="block text-xs font-bold uppercase tracking-wider mb-3" style="color:var(--purple-light)"
+        | Wager Amount (
+        span data-create-match-target="currencyLabel" = default_token&.code
+        | )
+      .relative
+        input.input-field type="text" inputmode="decimal" pattern="[0-9]*\.?[0-9]*" placeholder="0.10" data-create-match-target="wagerInput"
+        span class="absolute right-3 top-1/2 -translate-y-1/2 text-xs font-medium" style="color:var(--text-faint)" data-create-match-target="currencySuffix" = default_token&.code
+      span class="hidden block text-xs mt-1.5" style="color:var(--text-faint)" data-create-match-target="wagerUsd"
+      .flex.items-center.gap-2.mt-3 data-create-match-target="presets"
+        - [0.1, 0.5, 1, 5, 10].each do |amount|
+          button class="text-xs font-medium px-3 py-1.5 rounded-[var(--radius-md)] transition-all duration-200" style="background:var(--purple-muted);color:var(--purple-light);border:1px solid rgba(139,92,246,0.1)" type="button" data-action="create-match#setWager" data-amount=amount
+            span.preset-amount = amount
+            |
+            span.preset-currency = default_token&.code
+
+    / In-Game Name
+    div data-field="in_game_name"
+      label class="block text-xs font-bold uppercase tracking-wider mb-3" style="color:var(--purple-light)"
+        | Your
+        span data-create-match-target="identifierLabel"  In-Game Name
+      input.input-field type="text" placeholder="e.g. Player#12345" data-create-match-target="inGameNameInput"
+      p class="text-xs mt-2" style="color:var(--text-faint)" data-create-match-target="identifierHint" Must match exactly what appears on the game's result screen
+
+    / Summary
+    .surface-inset.p-4 style="border:1px solid rgba(139,92,246,0.08)"
+      .flex.items-center.justify-between.text-sm
+        span style="color:var(--text-faint)" Platform fee (3.5%)
+        .text-right
+          span style="color:var(--text-muted)" data-create-match-target="feeDisplay" --
+          div
+            span class="hidden text-xs" style="color:var(--text-faint)" data-create-match-target="feeUsd"
+      .flex.items-center.justify-between.text-sm.font-semibold.mt-2
+        span style="color:var(--text-muted)" Winner receives
+        .text-right
+          span style="color:var(--purple-light)" data-create-match-target="winningsDisplay" --
+          div
+            span class="hidden text-xs font-normal" style="color:var(--text-faint)" data-create-match-target="winningsUsd"
+
+    / Submit
+    button.w-full.btn-primary.py-3.text-base.font-semibold data-action="create-match#submit"
+      | Create Match
+
+    .hidden.text-center.text-sm data-create-match-target="status"

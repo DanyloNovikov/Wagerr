@@ -1,0 +1,43 @@
+# frozen_string_literal: true
+
+Rails.application.routes.draw do
+  devise_for :admin_users, ActiveAdmin::Devise.config
+  ActiveAdmin.routes(self)
+
+  # Auth (JSON for wallet JS)
+  post "auth/nonce",  to: "auth#nonce"
+  post "auth/verify", to: "auth#verify"
+
+  # Current user (JSON for Stimulus)
+  get   "me",         to: "users#me"
+  patch "me",         to: "users#update_me"
+  get   "me/matches",    to: "matches#my_matches"
+  get   "me/game-stats", to: "users#game_stats"
+
+  # Matches
+  resources :matches, only: [ :index, :show, :create ] do
+    collection do
+      post :validate
+    end
+    member do
+      post :join
+      post :cancel
+      post :confirm_deposit
+      post :surrender
+    end
+  end
+
+  # Prices (cached CoinGecko proxy)
+  get "prices", to: "prices#index"
+
+  # Pages
+  root "matches#index"
+  get "lobby",        to: "matches#index"
+  get "home",         to: "pages#home"
+  get "profile",      to: "pages#profile"
+  get "my-matches",   to: "pages#my_matches"
+  get "create-match", to: "pages#create_match"
+
+  # Health check
+  get "up" => "rails/health#show", as: :rails_health_check
+end

@@ -1,0 +1,183 @@
+# Omakase Ruby styling for Rails
+inherit_gem: { rubocop-rails-omakase: rubocop.yml }
+
+require:
+  - rubocop-performance
+  - rubocop-rspec
+  - rubocop-factory_bot
+
+AllCops:
+  NewCops: enable
+  TargetRubyVersion: 3.4
+  Exclude:
+    - "bin/**/*"
+    - "db/schema.rb"
+    - "node_modules/**/*"
+    - "**/*.slim"
+    - "vendor/**/*"
+    - "tmp/**/*"
+
+# ── Style ──────────────────────────────────────────────
+
+Style/Documentation:
+  Enabled: false
+
+Style/FrozenStringLiteralComment:
+  Enabled: true
+  EnforcedStyle: always
+  Exclude:
+    - "db/migrate/**/*"
+    - "Gemfile"
+    - "Rakefile"
+    - "config.ru"
+
+Style/StringLiterals:
+  EnforcedStyle: double_quotes
+
+Style/SymbolArray:
+  EnforcedStyle: brackets
+
+Style/WordArray:
+  EnforcedStyle: brackets
+
+Style/TrailingCommaInArrayLiteral:
+  EnforcedStyleForMultiline: no_comma
+
+Style/TrailingCommaInHashLiteral:
+  EnforcedStyleForMultiline: no_comma
+
+Style/TrailingCommaInArguments:
+  EnforcedStyleForMultiline: no_comma
+
+Style/ClassAndModuleChildren:
+  Enabled: false
+
+Style/Lambda:
+  EnforcedStyle: literal
+
+Style/EmptyMethod:
+  EnforcedStyle: compact
+
+Style/BlockDelimiters:
+  EnforcedStyle: braces_for_chaining
+
+Style/NumericLiterals:
+  Enabled: false
+
+Style/IfUnlessModifier:
+  Enabled: false
+
+Style/GuardClause:
+  Enabled: false
+
+# ── Layout ─────────────────────────────────────────────
+
+Layout/LineLength:
+  Max: 150
+  AllowedPatterns:
+    - "^\\s*#"
+
+Layout/MultilineMethodCallIndentation:
+  EnforcedStyle: indented
+
+Layout/FirstArrayElementIndentation:
+  EnforcedStyle: consistent
+
+Layout/FirstHashElementIndentation:
+  EnforcedStyle: consistent
+
+Layout/EmptyLinesAroundClassBody:
+  Enabled: false
+
+Layout/EmptyLinesAroundModuleBody:
+  Enabled: false
+
+# ── Metrics ────────────────────────────────────────────
+
+Metrics/MethodLength:
+  Max: 25
+  Exclude:
+    - "db/migrate/**/*"
+    - "spec/**/*"
+
+Metrics/ClassLength:
+  Max: 150
+  Exclude:
+    - "spec/**/*"
+
+Metrics/BlockLength:
+  Exclude:
+    - "spec/**/*"
+    - "config/**/*"
+    - "app/admin/**/*"
+    - "lib/tasks/**/*"
+    - "db/migrate/**/*"
+
+Metrics/AbcSize:
+  Max: 30
+  Exclude:
+    - "db/migrate/**/*"
+    - "spec/**/*"
+
+Metrics/CyclomaticComplexity:
+  Max: 10
+
+Metrics/PerceivedComplexity:
+  Max: 10
+
+# ── Naming ─────────────────────────────────────────────
+
+Naming/PredicatePrefix:
+  Enabled: false
+
+Naming/VariableNumber:
+  EnforcedStyle: snake_case
+  AllowedPatterns:
+    - "tag1"
+    - "tag2"
+    - "player1"
+    - "player2"
+    - "username1"
+    - "username2"
+
+# ── Performance ────────────────────────────────────────
+
+Performance/DeletePrefix:
+  Enabled: true
+
+Performance/DeleteSuffix:
+  Enabled: true
+
+Performance/StringReplacement:
+  Enabled: true
+
+Performance/MapCompact:
+  Enabled: true
+
+# ── RSpec ──────────────────────────────────────────────
+
+RSpec/ExampleLength:
+  Max: 20
+
+RSpec/MultipleExpectations:
+  Max: 5
+
+RSpec/NestedGroups:
+  Max: 4
+
+RSpec/MultipleMemoizedHelpers:
+  Enabled: false
+
+RSpec/LetSetup:
+  Enabled: false
+
+RSpec/MessageSpies:
+  Enabled: false
+
+RSpec/AnyInstance:
+  Enabled: false
+
+# ── FactoryBot ─────────────────────────────────────────
+
+FactoryBot/ConsistentParenthesesStyle:
+  Enabled: false
