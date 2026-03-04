@@ -135,5 +135,90 @@ RSpec.describe Match, type: :model do
 
       expect(described_class.open_lobby).to eq([ open_match ])
     end
+
+    it "excludes private matches" do
+      public_match = create(:match, status: "waiting", private: false)
+      create(:match_player, match: public_match, role: "creator", deposited: true)
+
+      private_match = create(:match, status: "waiting", private: true, invite_code: "ABCD1234")
+      create(:match_player, match: private_match, role: "creator", deposited: true)
+
+      expect(described_class.open_lobby).to eq([ public_match ])
+    end
+
+    it "does not exclude public matches" do
+      public_match = create(:match, status: "waiting", private: false)
+      create(:match_player, match: public_match, role: "creator", deposited: true)
+
+      expect(described_class.open_lobby).to include(public_match)
+    end
+  end
+
+  describe "#generate_invite_code!" do
+    let(:record) { create(:match) }
+
+    it "sets an 8-character alphanumeric uppercase invite code" do
+      record.generate_invite_code!
+
+      expect(record.invite_code).to match(/\A[A-Z0-9]{8}\z/)
+    end
+
+    it "persists the invite code to the database" do
+      record.generate_invite_code!
+
+      expect(record.reload.invite_code).to be_present
+    end
+
+    it "generates a unique code when a collision occurs" do
+      create(:match, invite_code: "AAAAAAAA")
+
+      # Force the first SecureRandom call to return the colliding code,
+      # then a unique one on the second attempt.
+      call_count = 0
+      allow(SecureRandom).to receive(:alphanumeric).with(8) do
+        call_count += 1
+        call_count == 1 ? "aaaaaaaa" : "bbbbbbbb"
+      end
+
+      record.generate_invite_code!
+
+      expect(record.reload.invite_code).to eq("BBBBBBBB")
+    end
+
+    it "does not produce a code that already exists" do
+      record.generate_invite_code!
+      other = create(:match)
+      other.generate_invite_code!
+
+      expect(record.invite_code).not_to eq(other.invite_code)
+    end
+  end
+
+  describe "#invite_path" do
+    it "returns the invite path when invite_code is present" do
+      match = build(:match, invite_code: "ABCD1234")
+
+      expect(match.invite_path).to eq("/invite/ABCD1234")
+    end
+
+    it "returns nil when invite_code is blank" do
+      match = build(:match, invite_code: nil)
+
+      expect(match.invite_path).to be_nil
+    end
+  end
+
+  describe "private attribute defaults" do
+    it "defaults private to false" do
+      match = create(:match)
+
+      expect(match.private).to be(false)
+    end
+
+    it "can be set to true" do
+      match = create(:match, :private)
+
+      expect(match.private).to be(true)
+    end
   end
 end

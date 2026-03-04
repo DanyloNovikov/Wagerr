@@ -1,7 +1,7 @@
 # frozen_string_literal: true
 
 class Matches::Creator
-  def initialize(user:, game:, wager_amount_wei:, in_game_name:, token: nil, currency: nil, reserved_id: nil, deposit_tx_hash: nil, profile_data: nil, **_opts)
+  def initialize(user:, game:, wager_amount_wei:, in_game_name:, token: nil, currency: nil, reserved_id: nil, deposit_tx_hash: nil, profile_data: nil, private_match: false, **_opts)
     @user = user
     @game = game
     @wager_amount_wei = wager_amount_wei
@@ -10,6 +10,7 @@ class Matches::Creator
     @reserved_id = reserved_id
     @deposit_tx_hash = deposit_tx_hash
     @profile_data = profile_data || {}
+    @private_match = private_match
   end
 
   def call
@@ -25,9 +26,11 @@ class Matches::Creator
       attrs = {
         game: @game,
         wager_amount_wei: @wager_amount_wei,
-        token: @token
+        token: @token,
+        private: @private_match
       }
       attrs[:id] = @reserved_id.to_i if @reserved_id.present?
+      attrs[:invite_code] = Match.generate_unique_invite_code if @private_match
 
       match = Match.create!(attrs)
 

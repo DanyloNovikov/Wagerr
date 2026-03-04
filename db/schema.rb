@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_03_04_180000) do
+ActiveRecord::Schema[8.1].define(version: 2026_03_04_200000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
 
@@ -130,7 +130,9 @@ ActiveRecord::Schema[8.1].define(version: 2026_03_04_180000) do
     t.datetime "created_at", null: false
     t.string "dispute_reason"
     t.bigint "game_id", null: false
+    t.string "invite_code"
     t.jsonb "metadata"
+    t.boolean "private", default: false, null: false
     t.datetime "started_at"
     t.string "status", default: "waiting", null: false
     t.bigint "token_id", null: false
@@ -138,12 +140,16 @@ ActiveRecord::Schema[8.1].define(version: 2026_03_04_180000) do
     t.string "wager_amount_wei", null: false
     t.bigint "winner_id"
     t.index ["contract_match_id"], name: "index_matches_on_contract_match_id"
+    t.index ["created_at"], name: "index_matches_on_open_lobby_created_at", order: :desc, where: "(((status)::text = 'waiting'::text) AND (private = false))"
     t.index ["game_id"], name: "index_matches_on_game_id"
+    t.index ["invite_code"], name: "index_matches_on_invite_code", unique: true, where: "(invite_code IS NOT NULL)"
     t.index ["status", "created_at"], name: "index_matches_on_status_and_created_at_desc", order: { created_at: :desc }
     t.index ["status", "updated_at"], name: "index_matches_on_status_and_updated_at"
     t.index ["status"], name: "index_matches_on_status"
     t.index ["token_id"], name: "index_matches_on_token_id"
     t.index ["winner_id"], name: "index_matches_on_winner_id"
+    t.check_constraint "invite_code IS NULL OR length(invite_code::text) = 8 AND invite_code::text ~ '^[A-Z0-9]{8}$'::text", name: "chk_matches_invite_code_format"
+    t.check_constraint "private = false OR invite_code IS NOT NULL", name: "chk_matches_private_requires_invite_code"
   end
 
   create_table "oracle_transactions", force: :cascade do |t|
@@ -157,7 +163,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_03_04_180000) do
     t.string "tx_hash"
     t.datetime "updated_at", null: false
     t.bigint "verification_id"
-    t.index ["match_id", "action"], name: "index_oracle_transactions_on_match_action_active", unique: true, where: "((status)::text = ANY ((ARRAY['pending'::character varying, 'confirmed'::character varying])::text[]))"
+    t.index ["match_id", "action"], name: "index_oracle_transactions_on_match_action_active", unique: true, where: "((status)::text = ANY (ARRAY[('pending'::character varying)::text, ('confirmed'::character varying)::text]))"
     t.index ["match_id"], name: "index_oracle_transactions_on_match_id"
     t.index ["status", "action"], name: "index_oracle_transactions_on_status_and_action"
     t.index ["tx_hash"], name: "index_oracle_transactions_on_tx_hash"

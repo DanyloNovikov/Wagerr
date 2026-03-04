@@ -27,6 +27,9 @@ Rails.application.routes.draw do
     end
   end
 
+  # Invite links for private matches
+  get "invite/:code", to: "matches#show_by_invite", as: :match_invite
+
   # Prices (cached CoinGecko proxy)
   get "prices", to: "prices#index"
 
