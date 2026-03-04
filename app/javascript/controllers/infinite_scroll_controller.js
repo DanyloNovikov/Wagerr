@@ -1,7 +1,22 @@
+// infinite_scroll_controller.js
+//
+// Observes the element and fires a Turbo Stream request when it scrolls
+// into view (with a 200px buffer). After loading, deduplicates any cards
+// that may have been inserted by both initial render and the stream.
+//
+// Values:
+//   url        (String) — Turbo Stream URL to fetch on intersection
+//   gridId     (String) — ID of the grid element to deduplicate (default: "lobby_matches")
+//   cardPrefix (String) — id prefix of card elements to deduplicate (default: "match_")
+
 import { Controller } from "@hotwired/stimulus"
 
 export default class extends Controller {
-  static values = { url: String }
+  static values = {
+    url:        String,
+    gridId:     { type: String, default: "lobby_matches" },
+    cardPrefix: { type: String, default: "match_" }
+  }
 
   connect() {
     this.observer = new IntersectionObserver(
@@ -39,11 +54,11 @@ export default class extends Controller {
   }
 
   deduplicateCards() {
-    const grid = document.getElementById("lobby_matches")
+    const grid = document.getElementById(this.gridIdValue)
     if (!grid) return
 
     const seen = new Set()
-    grid.querySelectorAll("[id^='match_']").forEach((card) => {
+    grid.querySelectorAll(`[id^='${this.cardPrefixValue}']`).forEach((card) => {
       if (seen.has(card.id)) {
         card.remove()
       } else {

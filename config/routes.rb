@@ -51,7 +51,8 @@ Rails.application.routes.draw do
   get "home",         to: "pages#home"
   get "profile",      to: "pages#profile"
   get "my-matches",   to: "pages#my_matches"
-  get "create-match", to: "pages#create_match"
+  get "create-match",      to: "pages#create_match"
+  get "create-tournament", to: "pages#create_tournament", as: :create_tournament
 
   # Health check
   get "up" => "rails/health#show", as: :rails_health_check

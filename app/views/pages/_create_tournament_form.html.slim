@@ -1,0 +1,123 @@
+.surface.p-6 data-controller="create-tournament"
+  .space-y-6
+    / Title
+    div data-field="title"
+      label class="block text-xs font-bold uppercase tracking-wider mb-3" style="color:var(--purple-light)" for="tournament_title" Tournament Title
+      input.input-field#tournament_title type="text" placeholder="e.g. Friday Night Chess Open" maxlength="60" data-create-tournament-target="titleInput"
+      p class="text-xs mt-1.5" style="color:var(--text-faint)" 2–60 characters
+
+    / Game Selection
+    div data-field="game_slug"
+      label class="block text-xs font-bold uppercase tracking-wider mb-3" style="color:var(--purple-light)" Game
+      .grid.grid-cols-2.gap-3
+        - @games.each do |game|
+          label.cursor-pointer
+            input.hidden.peer type="radio" name="game_slug" value=game.slug data-create-tournament-target="gameRadio" data-action="create-tournament#gameChanged" data-rules-id="tournament-rules-#{game.slug}" data-identifier-label=(game.api_identifier_label || "In-Game Name") data-identifier-hint=(game.api_identifier_hint || "e.g. Player#12345")
+            .radio-card
+              div class="text-sm font-semibold" style="color:var(--text-normal)" = game.name
+              div class="text-xs mt-0.5" style="color:var(--text-faint)" 1v1 Bracket
+
+      / Pre-rendered rules blocks (hidden, used as source for JS)
+      - @games.each do |game|
+        - next unless game.rules.present?
+        template id="tournament-rules-#{game.slug}"
+          = render "shared/rules_block", rules_text: game.rules
+
+      / Game Rules display
+      div data-create-tournament-target="rulesDisplay" class="hidden" style="margin-top:12px;padding:12px 16px;background:rgba(139,92,246,0.06);border:1px solid rgba(139,92,246,0.12);border-radius:8px;"
+        div class="text-xs font-bold uppercase tracking-wider mb-2" style="color:var(--purple-light)" Rules
+        div data-create-tournament-target="rulesText"
+
+    / Max Participants
+    div data-field="max_participants"
+      label class="block text-xs font-bold uppercase tracking-wider mb-3" style="color:var(--purple-light)" Max Players
+      .grid.grid-cols-4.gap-3
+        - [4, 8, 16, 32].each do |n|
+          label.cursor-pointer
+            input.hidden.peer type="radio" name="max_participants" value=n data-create-tournament-target="participantsRadio" data-action="create-tournament#participantsChanged" checked=(n == 8 ? true : nil)
+            .radio-card
+              div class="text-sm font-semibold" style="color:var(--text-normal)" = n
+              div class="text-xs mt-0.5" style="color:var(--text-faint)"
+                = "#{(Math.log2(n)).to_i} rounds"
+
+    / Currency Selection
+    div data-field="currency"
+      label class="block text-xs font-bold uppercase tracking-wider mb-3" style="color:var(--purple-light)" Currency
+      .grid.grid-cols-3.gap-3
+        - @tokens.each_with_index do |token, i|
+          label.cursor-pointer
+            input.hidden.peer type="radio" name="currency" value=token.code data-create-tournament-target="currencyRadio" data-action="create-tournament#currencyChanged" data-decimals=token.decimals checked=(i == 0 ? true : nil)
+            .radio-card-currency
+              .flex.items-center.justify-center.gap-2
+                - if token.logo_url.present?
+                  img.w-5.h-5.rounded-full src=token.logo_url alt=token.symbol
+                span class="text-sm font-bold" style="color:var(--text-normal)" = token.code
+              div class="text-xs mt-0.5" style="color:var(--text-faint)" = token.name
+
+    / Entry Fee Amount
+    - default_token = @tokens.first
+    div data-field="entry_fee_amount"
+      label class="block text-xs font-bold uppercase tracking-wider mb-3" style="color:var(--purple-light)"
+        | Entry Fee (
+        span data-create-tournament-target="currencyLabel" = default_token&.code
+        | )
+      .relative
+        input.input-field type="text" inputmode="decimal" pattern="[0-9]*\.?[0-9]*" placeholder="10" data-create-tournament-target="entryFeeInput"
+        span class="absolute right-3 top-1/2 -translate-y-1/2 text-xs font-medium" style="color:var(--text-faint)" data-create-tournament-target="currencySuffix" = default_token&.code
+      span class="hidden block text-xs mt-1.5" style="color:var(--text-faint)" data-create-tournament-target="entryFeeUsd"
+      .flex.items-center.gap-2.mt-3 data-create-tournament-target="presets"
+        - [10, 25, 50, 100, 250].each do |amount|
+          button class="text-xs font-medium px-3 py-1.5 rounded-[var(--radius-md)] transition-all duration-200" style="background:var(--purple-muted);color:var(--purple-light);border:1px solid rgba(139,92,246,0.1)" type="button" data-action="create-tournament#setEntryFee" data-amount=amount
+            span.preset-amount = amount
+            |
+            span.preset-currency = default_token&.code
+
+    / Prize Pool Model
+    div data-field="prize_pool_model"
+      label class="block text-xs font-bold uppercase tracking-wider mb-3" style="color:var(--purple-light)" Prize Pool Model
+      .grid.grid-cols-1.gap-3.sm:grid-cols-2
+        label.cursor-pointer
+          input.hidden.peer type="radio" name="prize_pool_model" value="per_match" data-create-tournament-target="prizeModelRadio" data-action="create-tournament#prizeModelChanged" checked=true
+          .radio-card.p-4
+            div class="text-sm font-semibold mb-1" style="color:var(--text-normal)" Per Match
+            div class="text-xs" style="color:var(--text-faint)" Entry fee collected when each match is played. Lower upfront commitment.
+        label.cursor-pointer
+          input.hidden.peer type="radio" name="prize_pool_model" value="pooled" data-create-tournament-target="prizeModelRadio" data-action="create-tournament#prizeModelChanged"
+          .radio-card.p-4
+            div class="text-sm font-semibold mb-1" style="color:var(--text-normal)" Pooled
+            div class="text-xs" style="color:var(--text-faint)" All entry fees collected upfront into a prize pool. Winner takes the full pot.
+
+    / Private Toggle
+    div data-field="private"
+      label class="flex items-center justify-between cursor-pointer px-4 py-3 rounded-[var(--radius-md)]" style="background:rgba(139,92,246,0.04);border:1px solid rgba(139,92,246,0.08)"
+        .flex.flex-col
+          span class="text-xs font-bold uppercase tracking-wider" style="color:var(--purple-light)" Private Tournament
+          span class="text-xs mt-0.5" style="color:var(--text-faint)" Only players with the invite link can register
+        .relative
+          input.sr-only.peer type="checkbox" name="private" data-create-tournament-target="privateToggle"
+          div class="w-10 h-5 rounded-full transition-colors duration-200 bg-[rgba(139,92,246,0.2)] peer-checked:bg-[var(--purple)]"
+          div class="absolute top-0.5 left-0.5 w-4 h-4 rounded-full transition-transform duration-200 peer-checked:translate-x-5 bg-[var(--text-normal)]"
+
+    / Summary
+    .surface-inset.p-4 style="border:1px solid rgba(139,92,246,0.08)"
+      .flex.items-center.justify-between.text-sm.mb-2
+        span style="color:var(--text-faint)" Entry fee
+        .text-right
+          span style="color:var(--text-muted)" data-create-tournament-target="entryFeeDisplay" --
+          div
+            span class="hidden text-xs" style="color:var(--text-faint)" data-create-tournament-target="entryFeeUsdSummary"
+      .flex.items-center.justify-between.text-sm.mb-2
+        span style="color:var(--text-faint)" Max players
+        span style="color:var(--text-muted)" data-create-tournament-target="maxParticipantsDisplay" 8
+      .flex.items-center.justify-between.text-sm.mb-2
+        span style="color:var(--text-faint)" Platform commission
+        span style="color:var(--text-muted)" 3.5%
+      .flex.items-center.justify-between.text-sm.font-semibold.mt-2 style="border-top:1px solid rgba(139,92,246,0.08);padding-top:8px"
+        span style="color:var(--text-muted)" Prize pool (pooled model)
+        span style="color:var(--purple-light)" data-create-tournament-target="prizePoolDisplay" --
+
+    / Submit
+    button.w-full.btn-primary.py-3.text-base.font-semibold data-action="create-tournament#submit"
+      | Create Tournament
+
+    .hidden.text-center.text-sm data-create-tournament-target="status"

@@ -1,15 +1,114 @@
 - content_for :title, @tournament.title
 
-section.container.mx-auto.px-4.py-8
-  = turbo_stream_from "tournament_#{@tournament.id}"
+= turbo_stream_from "tournament_#{@tournament.id}"
 
-  .mb-6
-    h1.text-3xl.font-bold = @tournament.title
-    .flex.gap-4.mt-2.text-gray-400
-      span = @tournament.game.name
-      span = @tournament.status.humanize
-      span = "#{@tournament.participants_count}/#{@tournament.max_participants} players"
-      span = @tournament.entry_fee_display
+.max-w-6xl.mx-auto.px-4.py-8
+  / Back link
+  .mb-5
+    = link_to tournaments_path, class: "btn-ghost text-sm px-2 py-1 inline-flex items-center gap-1" do
+      | &larr; Back to Tournaments
 
-  #bracket_content
-    = render "tournaments/bracket", tournament: @tournament
+  / Tournament Header
+  .surface.p-6.mb-4
+    .flex.items-center.gap-3.mb-4.flex-wrap
+      span class="text-sm font-semibold" style="color:var(--purple-light)" = @tournament.game.name
+      span class="text-xs font-medium px-2.5 py-1 rounded-[var(--radius-full)] #{tournament_status_class(@tournament.status)}"
+        = @tournament.status.humanize
+      - if @tournament.private?
+        span class="text-xs font-medium px-2.5 py-1 rounded-[var(--radius-full)] inline-flex items-center gap-1" style="background:rgba(139,92,246,0.15);color:var(--purple-light)"
+          span aria-hidden="true" &#x1F512;
+          | Private
+
+    h1 class="text-2xl font-bold mb-2" style="color:var(--text-normal)" = @tournament.title
+
+    div class="text-3xl font-bold mb-2" style="color:var(--text-normal)" = @tournament.entry_fee_display
+    p class="text-xs mb-4" style="color:var(--text-faint)" Entry fee per player
+
+    .flex.flex-wrap.gap-x-4.gap-y-1 style="color:var(--text-muted)"
+      span class="text-sm"
+        | Players:
+        span class="font-semibold ml-1" style="color:var(--text-normal)" = "#{@tournament.participants_count}/#{@tournament.max_participants}"
+      - if @tournament.current_round > 0
+        span class="text-sm"
+          | Round:
+          span class="font-semibold ml-1" style="color:var(--text-normal)" = "#{@tournament.current_round} of #{@tournament.total_rounds}"
+      span class="text-sm"
+        | Format:
+        span class="font-semibold ml-1" style="color:var(--text-normal)" Single Elimination
+      span class="text-sm"
+        | Prize:
+        span class="font-semibold ml-1" style="color:var(--text-normal)" = @tournament.prize_pool_model.humanize
+
+  / Invite Link (private tournaments)
+  - if @tournament.private? && @tournament.invite_code.present?
+    .surface.p-4.mb-4 style="border:1px solid rgba(139,92,246,0.2);background:rgba(139,92,246,0.06)"
+      .flex.items-center.gap-2.mb-3
+        span style="font-size:16px" &#x1F517;
+        span class="text-xs font-bold uppercase tracking-wider" style="color:var(--purple-light)" Invite Link
+      p class="text-xs mb-3" style="color:var(--text-faint)" Share this link with players to invite them to the tournament:
+      div class="flex items-center gap-2" data-controller="clipboard" data-clipboard-text-value=tournament_invite_url(code: @tournament.invite_code) data-action="click->clipboard#copy" style="cursor:pointer;padding:10px 14px;background:rgba(0,0,0,0.2);border-radius:8px;border:1px solid rgba(139,92,246,0.1)"
+        span class="text-sm font-mono flex-1" style="color:var(--purple-light);word-break:break-all" = tournament_invite_url(code: @tournament.invite_code)
+        svg.w-4.h-4.flex-shrink-0 data-clipboard-target="icon" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" style="color:var(--text-faint)"
+          path stroke-linecap="round" stroke-linejoin="round" d="M15.666 3.888A2.25 2.25 0 0 0 13.5 2.25h-3c-1.03 0-1.9.693-2.166 1.638m7.332 0c.055.194.084.4.084.612v0a.75.75 0 0 1-.75.75H9.75a.75.75 0 0 1-.75-.75v0c0-.212.03-.418.084-.612m7.332 0c.646.049 1.288.11 1.927.184 1.1.128 1.907 1.077 1.907 2.185V19.5a2.25 2.25 0 0 1-2.25 2.25H6.75A2.25 2.25 0 0 1 4.5 19.5V6.257c0-1.108.806-2.057 1.907-2.185a48.208 48.208 0 0 1 1.927-.184"
+
+  / Registration Panel — shown to unauthenticated or eligible users
+  - if @tournament.registration?
+    .surface.p-5.mb-4 data-controller="tournament-register" data-tournament-register-tournament-id-value=@tournament.id data-tournament-register-game-slug-value=@tournament.game.slug
+      .flex.items-center.gap-3.mb-3
+        span style="font-size:18px" &#x1F3AE;
+        span class="text-sm font-semibold" style="color:var(--text-normal)" Register for Tournament
+
+      / Not authenticated
+      div data-tournament-register-target="unauthenticated"
+        p class="text-xs mb-4" style="color:var(--text-faint)"
+          | Connect your Starknet wallet to register and pay the entry fee on-chain.
+        button class="btn-primary px-5 py-2.5 text-sm" data-action="tournament-register#connectWallet"
+          | Connect Wallet to Register
+
+      / Authenticated — registration form
+      div class="hidden" data-tournament-register-target="authenticated"
+        p class="text-xs mb-4" style="color:var(--text-faint)"
+          | Enter your in-game name to register. The entry fee of
+          span class="font-semibold" style="color:var(--purple-light)"  = @tournament.entry_fee_display
+          |  will be collected when the bracket locks.
+        .space-y-3
+          div
+            label class="block text-xs font-bold uppercase tracking-wider mb-2" style="color:var(--purple-light)"
+              | Your In-Game Name
+              span class="text-xs font-normal ml-1" style="color:var(--text-faint)" = "(#{@tournament.game.api_identifier_label || 'In-Game Name'})"
+            input.input-field type="text" placeholder=(@tournament.game.api_identifier_hint || "e.g. Player#12345") data-tournament-register-target="inGameName"
+          button class="w-full btn-primary py-3 text-sm font-semibold" data-action="tournament-register#register" data-tournament-register-target="registerButton"
+            | Register Now
+          .hidden.text-center.text-sm data-tournament-register-target="status"
+
+      / Already registered notice
+      div class="hidden" data-tournament-register-target="registered"
+        .flex.items-center.gap-2 style="padding:12px 16px;background:rgba(35,165,90,0.08);border:1px solid rgba(35,165,90,0.2);border-radius:8px"
+          span style="font-size:18px" &#x2714;
+          span class="text-sm font-semibold" style="color:var(--green)" You are registered
+
+  / Participants
+  .surface.p-5.mb-4
+    .flex.items-center.gap-2.mb-4
+      span style="font-size:16px" &#x1F465;
+      span class="text-sm font-bold uppercase tracking-wider" style="color:var(--purple-light)"
+        | Players (#{@tournament.participants_count}/#{@tournament.max_participants})
+    - if @tournament.tournament_participants.any?
+      .grid.grid-cols-1.sm:grid-cols-2.gap-2
+        - @tournament.tournament_participants.order(:created_at).each do |tp|
+          div class="flex items-center justify-between px-3 py-2 rounded-[var(--radius-md)]" style="background:rgba(139,92,246,0.06);border:1px solid rgba(139,92,246,0.08)"
+            .flex.items-center.gap-2
+              div class="w-6 h-6 rounded-full flex items-center justify-center text-xs font-bold" style="background:var(--purple);color:white"
+                = tp.user.display_name[0].upcase
+              span class="text-sm font-medium" style="color:var(--text-secondary)" = tp.user.display_name
+            span class="text-xs font-mono" style="color:var(--text-faint)" = tp.in_game_name
+    - else
+      p class="text-sm text-center py-4" style="color:var(--text-faint)" No players registered yet. Be the first!
+
+  / Bracket Section
+  .surface.p-5.mb-4
+    .flex.items-center.gap-2.mb-4
+      span style="font-size:16px" &#x1F3C6;
+      span class="text-sm font-bold uppercase tracking-wider" style="color:var(--purple-light)" Bracket
+    #bracket_content
+      = render "tournaments/bracket", tournament: @tournament
