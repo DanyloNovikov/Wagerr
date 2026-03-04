@@ -45,5 +45,32 @@ Use `allow(record).to receive(:broadcast_prepend_to) { |stream, **| array << str
 - Chess.com and Supercell API calls only happen when `game.provider` is active
 - WebMock/VCR needed only when provider is active in test setup
 
+## DB Constraints to Know
+- `chk_tournaments_max_participants_power_of_2`: max_participants must be 4, 8, 16, or 32. Never use 1, 2, 3, etc. in tournament factory overrides.
+- `idx_tournament_matches_on_tid_round_slot`: unique index on (tournament_id, round_number, slot_number). Never call BracketGenerator twice on the same tournament in a test.
+
+## TimeHelpers
+`freeze_time` and `travel_to` require `ActiveSupport::Testing::TimeHelpers` included in `rails_helper.rb`. Added: `config.include ActiveSupport::Testing::TimeHelpers`. This is now in the project.
+
+## Tournament Architecture Notes
+- Route: `get "tournament-invite/:code", as: :tournament_invite` — helper: `tournament_invite_path(code: ...)`
+- `Tournament.open_lobby`: WHERE status='registration' AND private=false, ordered by created_at DESC
+- `TournamentBroadcastable#broadcast_lobby_prepend` returns early if private? (same as LobbyBroadcastable)
+- `TournamentBroadcastable#broadcast_bracket_update` calls `broadcast_replace_to("tournament_#{id}", ...)`
+- Invite code uniqueness: checks BOTH Tournament.exists?(invite_code:) AND Match.exists?(invite_code:)
+- `Tournament.cancel!` sets `completed_at` (not just `cancelled_at`) via AASM after callback
+
+## Bracket Generator Test Patterns
+- 5-player tournament (max: 8): slots=[p1..p5,nil,nil,nil] → 2 seeded matches + 1 bye + 1 empty match in round 1
+- 6-player tournament (max: 8): slots=[p1..p6,nil,nil] → 3 seeded matches + 0 byes + 1 empty match in round 1
+- When testing BracketGenerator, use `before { call_generator(tournament) }` and never call the generator again in `it` blocks — unique index violation.
+- For advancement tests, build the bracket manually (don't call BracketGenerator) to control player slots precisely.
+
+## AdvancementEngine Notes
+- Accepts `skip_broadcast: true` to suppress `broadcast_bracket_update` in tests
+- Idempotency: returns early if `tournament_match.winner_participant_id` is already set
+- On final match: sets `tournament.winner`, calls `tournament.complete!`, calls `Trust::ScoreCalculator.new(event: :clean_match)`
+- `MATCH_CREATION_THRESHOLD = 30.0` (minimum trust_score to participate in tournaments)
+
 ## Detailed Notes
 See `patterns.md` for shared_examples and factory trait patterns.

@@ -30,6 +30,18 @@ Rails.application.routes.draw do
   # Invite links for private matches
   get "invite/:code", to: "matches#show_by_invite", as: :match_invite
 
+  # Tournaments
+  resources :tournaments, only: [ :index, :show, :create ] do
+    collection do
+      post :validate
+    end
+    member do
+      post :register
+      post :cancel
+    end
+  end
+  get "tournament-invite/:code", to: "tournaments#show_by_invite", as: :tournament_invite
+
   # Prices (cached CoinGecko proxy)
   get "prices", to: "prices#index"
 

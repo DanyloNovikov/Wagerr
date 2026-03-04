@@ -25,6 +25,7 @@ See topic files for detail. Lines after 200 are truncated — keep this concise.
 - `config/initializers/rack_attack.rb` exists as of 2026-03-04.
 - Throttles: auth/nonce 10/60s, auth/verify 5/20s, matches/create 3/60s, invite/lookup 20/60s, api/writes 60/60s.
 - Returns 429 with `Retry-After` header.
+- KNOWN GAP (2026-03-04): `invite/lookup` throttle only covers `/invite/` prefix, NOT `/tournament-invite/` — must be patched.
 
 ## Invite Code Security (Private Matches feature, 2026-03-04)
 - Codes are 8-char uppercase alphanumeric (SecureRandom.alphanumeric(8).upcase) — ~2.8 trillion combinations.
@@ -42,5 +43,19 @@ See topic files for detail. Lines after 200 are truncated — keep this concise.
 - `MatchSerializer.many(...)` in `BaseSerializer` does not forward `viewer:` context — always use `.map` for viewer-sensitive lists.
 - `show_by_invite` is unauthenticated and publicly routable at `GET /invite/:code` — any future data added to the show view must be audited for unauthenticated access.
 - Private match Turbo Stream (`turbo_stream_from "match_#{id}"`) is not auth-gated at the channel level — stream name is guessable by ID. Track for future fix (ActionCable signed streams).
+- Validator `&.` nil-guard on security gates: `p[:user]&.banned?` / `p[:user]&.can_create_match?` silently passes when user is nil — use explicit nil checks on all security predicates.
+- `before_action :set_tournament` is overridden inside `show` action body — security checks placed in `set_tournament` will not apply to `show`. Watch this pattern in all resource controllers.
+- `starknet_address` should NEVER appear in participant serializers (TournamentParticipantSerializer emits it — flagged CRITICAL in 2026-03-04 tournament audit).
+- Registration race condition pattern: validate capacity BEFORE transaction, then re-check INSIDE transaction after acquiring row lock. Both checks are required.
+- When adding a new route with invite-code lookup, always extend Rack::Attack to cover it.
+
+## Tournament Feature Security (2026-03-04 audit — BLOCKED, 3 CRITICAL 4 HIGH unresolved)
+- Race condition: capacity check in validator fires before row lock in Registrar (CRITICAL)
+- IDOR: show action unauthenticated, starknet_address in TournamentParticipantSerializer (CRITICAL)
+- Nil-user passthrough in validators via &. guards (CRITICAL)
+- Private tournament show accessible by ID without invite code (HIGH)
+- /tournament-invite/:code unthrottled (HIGH)
+- AdvancementEngine accepts arbitrary winner_participant with no match-membership check (HIGH)
+- generate_unique_invite_code cross-checks Match model — TOCTOU and hidden dependency (HIGH)
 
 See: security-findings.md for full audit trail.

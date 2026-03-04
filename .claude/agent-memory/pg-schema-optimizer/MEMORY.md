@@ -70,6 +70,18 @@ Uses up/down (not change). FK rebuild pattern: remove_foreign_key → change_col
 - add_check_constraint supports validate: true and is reversible via change; raw execute needed for POSIX regex (~) operators
 - open_lobby scope optimal index: partial on (created_at DESC) WHERE (status='waiting' AND private=false) — not a composite (status, private) index
 
+## Tournament Feature (2026-03-04)
+
+- tournaments / tournament_participants / tournament_matches — all bigint FKs (no type mismatch)
+- BracketGenerator: 77 individual SQL statements for 32-bracket — should use insert_all + upsert_all
+- Registrar: pessimistic lock on tournaments row is correct but does NOT re-check full? inside the lock — race condition allows over-registration
+- AdvancementEngine round_complete check: uses (tournament_id, round_number) index, then filters bye/winner in heap — partial composite index on (tournament_id, round_number, winner_participant_id) WHERE bye=false added in 20260304220000
+- open_lobby scope on tournaments: same pattern as matches — replaced (status,created_at) composite with partial index WHERE (status='registration' AND private=false)
+- winner_participant_id CHECK: (bye=true) OR (winner IS NULL) OR (winner = player1 OR player2) — enforces referential correctness within the row
+- generate_unique_invite_code cross-checks Match.exists? — cross-table uniqueness NOT enforced at DB level; code-level check is defensive noise unless global uniqueness is actually required
+- counter cache opportunity: Tournament#full? and #participants_count both COUNT tournament_participants — duplicated query if both rendered together
+- Corrective migration: db/migrate/20260304220000_fix_tournament_schema_issues.rb
+
 ## Private Matches Feature (2026-03-04)
 
 - matches.private boolean, default: false, null: false — added in 20260304190000

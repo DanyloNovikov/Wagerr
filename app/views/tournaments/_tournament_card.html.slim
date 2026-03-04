@@ -1,0 +1,11 @@
+= turbo_frame_tag dom_id(tournament)
+  .bg-gray-900.rounded-lg.p-4.border.border-gray-800
+    .flex.justify-between.items-start
+      div
+        h3.font-semibold.text-lg = link_to tournament.title, tournament_path(tournament)
+        .text-sm.text-gray-400
+          span = tournament.game.name
+          span.ml-2 = "#{tournament.participants_count}/#{tournament.max_participants}"
+      .text-right
+        .text-indigo-400.font-mono = tournament.entry_fee_display
+        .text-xs.text-gray-500 = tournament.prize_pool_model.humanize

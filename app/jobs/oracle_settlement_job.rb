@@ -35,6 +35,8 @@ class OracleSettlementJob < ApplicationJob
       partial: "matches/match_content",
       locals: { match: match.reload }
     )
+
+    TournamentAdvancementJob.perform_later(match.id) if match.metadata&.dig("tournament_match_id")
   rescue Starknet::TransactionSender::TransactionError, ApiClients::StarknetRpc::RpcError => e
     oracle_tx&.update!(status: "failed", error_message: e.message)
     raise
