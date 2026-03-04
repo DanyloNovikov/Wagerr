@@ -18,13 +18,17 @@ export default class extends Controller {
     if (isMe && this.hasButtonTarget) {
       // Highlight and scroll to the deposit button
       this.buttonTarget.classList.add("pulse-glow")
-      setTimeout(() => {
+      this._scrollTimer = setTimeout(() => {
         this.buttonTarget.scrollIntoView({ behavior: "smooth", block: "center" })
       }, 300)
     } else if (!isMe) {
       // Hide deposit button for other players
       this.element.classList.add("hidden")
     }
+  }
+
+  disconnect() {
+    clearTimeout(this._scrollTimer)
   }
 
   async deposit() {

@@ -42,21 +42,25 @@ class MatchesController < ApplicationController
 
     verify_player_exists!(game, params[:in_game_name])
 
-    reserved_id = ActiveRecord::Base.connection.select_value("SELECT nextval('matches_id_seq')")
+    reserved_id = Match.reserve_id
+    profile = fetch_player_profile(game, params[:in_game_name])
 
     render json: {
       reserved_match_id: reserved_id,
-      token: token_record ? TokenSerializer.new(token_record).compact : nil
+      token: token_record ? TokenSerializer.new(token_record).compact : nil,
+      player_profile: profile
     }
   end
 
   def create
     game = Game.active.find_by(slug: params[:game_slug])
+    profile = fetch_player_profile(game, params[:in_game_name])
+
     match = Matches::Creator.new(
       user: current_jwt_user, game: game,
       wager_amount_wei: params[:wager_amount_wei], in_game_name: params[:in_game_name],
       currency: params[:currency], reserved_id: params[:reserved_match_id],
-      deposit_tx_hash: params[:deposit_tx_hash]
+      deposit_tx_hash: params[:deposit_tx_hash], profile_data: profile
     ).call
 
     render json: { match: MatchSerializer.new(match).as_json }, status: :created
@@ -64,9 +68,11 @@ class MatchesController < ApplicationController
 
   def join
     verify_player_exists!(@match.game, params[:in_game_name])
+    profile = fetch_player_profile(@match.game, params[:in_game_name])
 
     match = Matches::Joiner.new(
-      user: current_jwt_user, match: @match, in_game_name: params[:in_game_name]
+      user: current_jwt_user, match: @match, in_game_name: params[:in_game_name],
+      profile_data: profile
     ).call
 
     render json: { match: MatchSerializer.new(match).as_json }
@@ -124,8 +130,8 @@ class MatchesController < ApplicationController
     matches = current_jwt_user.matches
       .includes(:game, :token, match_players: :user)
       .order(created_at: :desc)
-      .limit(params[:per_page] || 20)
-      .offset(params[:offset] || 0)
+      .limit([ (params[:per_page].to_i.nonzero? || 20), 100 ].min)
+      .offset([ params[:offset].to_i, 0 ].max)
 
     render json: { matches: MatchSerializer.many(matches) }
   end
@@ -139,9 +145,16 @@ class MatchesController < ApplicationController
   def verify_player_exists!(game, in_game_name)
     return unless game&.provider
 
-    unless GameApi::PlayerLookup.new(game).exists?(in_game_name)
+    lookup = GameApi::PlayerLookup.new(game)
+    unless lookup.exists?(in_game_name)
       raise ::BaseValidator::ValidationError.new({ in_game_name: "Player not found in #{game.name}. Check your in-game name." })
     end
+  end
+
+  def fetch_player_profile(game, in_game_name)
+    return nil unless game&.provider
+
+    GameApi::PlayerLookup.new(game).fetch_profile(in_game_name)
   end
 
   def broadcast_match_update(match)

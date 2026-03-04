@@ -31,7 +31,7 @@ ActiveAdmin.register Provider do
       row :base_url
       row(:api_key) { |p| p.api_key.present? ? "***configured***" : "none" }
       row :active
-      row("Games") { |p| p.games.map { |g| link_to(g.name, admin_game_path(g)) }.join(", ").html_safe }
+      row("Games") { |p| safe_join(p.games.map { |g| link_to(g.name, admin_game_path(g)) }, ", ") }
       row :created_at
       row :updated_at
     end

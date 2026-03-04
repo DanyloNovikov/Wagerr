@@ -4,14 +4,16 @@ export default class extends Controller {
   static targets = ["authenticated", "unauthenticated"]
 
   connect() {
+    this._onConnected = () => this.checkAuth()
+    this._onDisconnected = () => this.checkAuth()
+    window.addEventListener("wallet:connected", this._onConnected)
+    window.addEventListener("wallet:disconnected", this._onDisconnected)
     this.checkAuth()
-    window.addEventListener("wallet:connected", () => this.checkAuth())
-    window.addEventListener("wallet:disconnected", () => this.checkAuth())
   }
 
   disconnect() {
-    window.removeEventListener("wallet:connected", () => this.checkAuth())
-    window.removeEventListener("wallet:disconnected", () => this.checkAuth())
+    window.removeEventListener("wallet:connected", this._onConnected)
+    window.removeEventListener("wallet:disconnected", this._onDisconnected)
   }
 
   checkAuth() {
@@ -42,6 +44,6 @@ export default class extends Controller {
   }
 
   connectWallet() {
-    document.querySelector("[data-action*='wallet#connectWallet']")?.click()
+    window.dispatchEvent(new CustomEvent("wallet:request-connect"))
   }
 }

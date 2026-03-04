@@ -10,6 +10,13 @@ export default class extends Controller {
     if (this.token && this.walletAddress) {
       this.showConnected()
     }
+
+    this._onRequestConnect = () => this.connectWallet()
+    window.addEventListener("wallet:request-connect", this._onRequestConnect)
+  }
+
+  disconnect() {
+    window.removeEventListener("wallet:request-connect", this._onRequestConnect)
   }
 
   // Detect wallet across different injection patterns

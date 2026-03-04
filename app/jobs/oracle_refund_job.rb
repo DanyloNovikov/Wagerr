@@ -6,7 +6,7 @@ class OracleRefundJob < ApplicationJob
 
   def perform(match_id)
     match = Match.find(match_id)
-    return unless match.cancelled?
+    return unless match.cancelled? || match.disputed?
 
     oracle_tx = OracleTransaction.create!(
       match: match,

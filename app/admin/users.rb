@@ -51,7 +51,7 @@ ActiveAdmin.register User do
     end
 
     panel "Match History" do
-      table_for resource.matches.includes(:game).order(created_at: :desc).limit(20) do
+      table_for resource.matches.includes(:game, :match_players).order(created_at: :desc).limit(20) do
         column(:id) { |m| link_to m.id, admin_match_path(m) }
         column :game
         column :status

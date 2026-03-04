@@ -1,10 +1,11 @@
 # frozen_string_literal: true
 
 class Matches::Joiner
-  def initialize(user:, match:, in_game_name:)
+  def initialize(user:, match:, in_game_name:, profile_data: nil)
     @user = user
     @match = match
     @in_game_name = in_game_name
+    @profile_data = profile_data || {}
   end
 
   def call
@@ -21,7 +22,8 @@ class Matches::Joiner
         match: match,
         user: @user,
         role: "challenger",
-        in_game_name: @in_game_name
+        in_game_name: @in_game_name,
+        profile_data: @profile_data
       )
 
       match.join_match!

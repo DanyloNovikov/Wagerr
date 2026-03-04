@@ -1,17 +1,7 @@
-- status_class = { \
-    "waiting" => "status-waiting", \
-    "pending_deposits" => "status-pending", \
-    "matched" => "status-matched", \
-    "pending_verification" => "status-pending", \
-    "verified" => "status-verified", \
-    "settled" => "status-settled", \
-    "disputed" => "status-disputed", \
-    "cancelled" => "status-cancelled" }
-
 = link_to match_path(match), id: dom_id(match), class: "match-card"
   .flex.items-center.justify-between.mb-3
     span class="text-xs font-semibold uppercase tracking-wider" style="color:var(--purple-light)" = match.game.name
-    span class="text-xs font-medium px-2 py-0.5 rounded-[var(--radius-full)] #{status_class[match.status] || 'status-cancelled'}"
+    span class="text-xs font-medium px-2 py-0.5 rounded-[var(--radius-full)] #{match_status_class(match.status)}"
       = match.status.humanize
 
   div class="text-xl font-bold mb-3" style="color:var(--text-normal)"

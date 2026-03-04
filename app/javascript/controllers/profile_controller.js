@@ -174,7 +174,7 @@ export default class extends Controller {
             </div>
             <div class="flex-1 min-w-0">
               <div class="flex items-center justify-between mb-1">
-                <span class="text-sm font-semibold" style="color:var(--text-normal)">${g.game_name}</span>
+                <span class="text-sm font-semibold" style="color:var(--text-normal)">${this.escape(g.game_name)}</span>
                 <span class="text-xs font-medium" style="color:var(--text-faint)">${g.total} match${g.total === 1 ? "" : "es"}</span>
               </div>
               <div class="flex items-center gap-3">
@@ -222,12 +222,12 @@ export default class extends Controller {
               &#127918;
             </div>
             <div>
-              <div class="text-sm font-semibold" style="color:var(--text-normal)">${match.game?.name || "Match"}</div>
-              <div class="text-xs" style="color:var(--text-faint)">${match.wager_display || "--"}</div>
+              <div class="text-sm font-semibold" style="color:var(--text-normal)">${this.escape(match.game?.name || "Match")}</div>
+              <div class="text-xs" style="color:var(--text-faint)">${this.escape(match.wager_display || "--")}</div>
             </div>
           </div>
           <div class="flex items-center gap-3">
-            <span class="text-xs font-medium px-2 py-1 rounded-full status-${match.status}">${match.status}</span>
+            <span class="text-xs font-medium px-2 py-1 rounded-full status-${this.escape(match.status)}">${this.escape(match.status)}</span>
           </div>
         </a>
       `).join("")
@@ -340,6 +340,15 @@ export default class extends Controller {
     } catch (error) {
       console.error("Failed to save game default:", error)
     }
+  }
+
+  // ── Escape ──
+
+  escape(str) {
+    if (!str) return ""
+    const div = document.createElement("div")
+    div.textContent = str
+    return div.innerHTML
   }
 
   // ── Initials ──

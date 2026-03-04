@@ -18,6 +18,8 @@
 #  updated_at       :datetime         not null
 #
 class Token < ApplicationRecord
+  STARKNET_ADDRESS_RE = /\A0x[0-9a-fA-F]{1,64}\z/
+
   has_many :matches, dependent: :restrict_with_error
 
   validates :code, presence: true, uniqueness: true
@@ -25,7 +27,7 @@ class Token < ApplicationRecord
   validates :symbol, presence: true
   validates :decimals, presence: true, numericality: { only_integer: true, greater_than_or_equal_to: 0 }
   validates :contract_address, presence: true, uniqueness: true,
-    format: { with: /\A0x[0-9a-f]{1,64}\z/i, message: "must be a valid Starknet address" }
+    format: { with: STARKNET_ADDRESS_RE, message: "must be a valid Starknet address" }
   validates :network, presence: true, inclusion: { in: %w[all mainnet sepolia] }
 
   scope :active, -> { where(active: true) }

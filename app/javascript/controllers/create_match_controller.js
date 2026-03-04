@@ -27,12 +27,17 @@ export default class extends Controller {
                      "identifierLabel", "identifierHint"]
 
   connect() {
-    this.wagerInputTarget.addEventListener("input", () => this.updateSummary())
+    this._onWagerInput = () => this.updateSummary()
+    this.wagerInputTarget.addEventListener("input", this._onWagerInput)
     const firstRadio = this.currencyRadioTargets.find(r => r.checked)
     this.selectedCurrency = firstRadio?.value || "STRK"
     this.selectedDecimals = parseInt(firstRadio?.dataset.decimals || "18")
     this.prices = {}
     this.fetchPrices()
+  }
+
+  disconnect() {
+    this.wagerInputTarget.removeEventListener("input", this._onWagerInput)
   }
 
   async fetchPrices() {
@@ -52,9 +57,10 @@ export default class extends Controller {
     const selected = this.gameRadioTargets.find(r => r.checked)
     if (!selected) return
 
-    const rules = selected.dataset.rules
-    if (rules && this.hasRulesDisplayTarget) {
-      this.rulesTextTarget.textContent = rules
+    const rulesId = selected.dataset.rulesId
+    if (rulesId && this.hasRulesDisplayTarget) {
+      const rulesEl = document.getElementById(rulesId)
+      this.rulesTextTarget.innerHTML = rulesEl ? rulesEl.innerHTML : ""
       this.rulesDisplayTarget.classList.remove("hidden")
     } else if (this.hasRulesDisplayTarget) {
       this.rulesDisplayTarget.classList.add("hidden")

@@ -36,11 +36,15 @@ class Match < ApplicationRecord
 
   scope :open_lobby, -> {
     where(status: "waiting")
-      .where(id: MatchPlayer.where(role: "creator", deposited: true).select(:match_id))
+      .where("EXISTS (SELECT 1 FROM match_players WHERE match_players.match_id = matches.id AND match_players.role = 'creator' AND match_players.deposited = TRUE)")
       .order(created_at: :desc)
   }
 
   after_create :set_contract_match_id
+
+  def self.reserve_id
+    ActiveRecord::Base.connection.select_value("SELECT nextval('matches_id_seq')")
+  end
 
   aasm column: :status do
     state :waiting, initial: true
@@ -93,15 +97,15 @@ class Match < ApplicationRecord
   end
 
   def creator
-    match_players.find_by(role: "creator")&.user
+    creator_mp&.user
   end
 
   def challenger
-    match_players.find_by(role: "challenger")&.user
+    challenger_mp&.user
   end
 
   def full?
-    match_players.count >= game.max_players
+    match_players.size >= game.max_players
   end
 
   def currency
@@ -121,11 +125,11 @@ class Match < ApplicationRecord
   end
 
   def creator_mp
-    match_players.find_by(role: "creator")
+    @creator_mp ||= match_players.find_by(role: "creator")
   end
 
   def challenger_mp
-    match_players.find_by(role: "challenger")
+    @challenger_mp ||= match_players.find_by(role: "challenger")
   end
 
   def both_deposited?

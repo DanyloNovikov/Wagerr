@@ -13,12 +13,16 @@ ActiveAdmin.register_page "Treasury" do
       return
     end
 
-    if amount.blank? || BigDecimal(amount) <= 0
-      redirect_to admin_treasury_path, alert: "Invalid amount"
+    parsed_amount = begin
+      parsed = BigDecimal(amount)
+      raise ArgumentError if parsed <= 0
+      parsed
+    rescue ArgumentError, TypeError
+      redirect_to admin_treasury_path, alert: "Invalid amount — must be a positive number"
       return
     end
 
-    amount_wei = (BigDecimal(amount) * (10**token.decimals)).to_i.to_s
+    amount_wei = (parsed_amount * (10**token.decimals)).to_i.to_s
 
     transfer = Starknet::TokenTransfer.new
     tx_hash = transfer.transfer(
@@ -96,7 +100,7 @@ ActiveAdmin.register_page "Treasury" do
     div style: "margin-bottom: 24px;" do
       h3 style: "font-size: 16px; font-weight: 600; color: #374151; margin-bottom: 12px; display: flex; align-items: center; gap: 8px;" do
         span style: "font-size: 20px;" do
-          text_node "&#x1F3E6;".html_safe
+          text_node "\u{1F3E6}"
         end
         text_node "Escrow Contract Balances"
       end
@@ -136,7 +140,7 @@ ActiveAdmin.register_page "Treasury" do
     div style: "margin-bottom: 24px;" do
       h3 style: "font-size: 16px; font-weight: 600; color: #374151; margin-bottom: 12px; display: flex; align-items: center; gap: 8px;" do
         span style: "font-size: 20px;" do
-          text_node "&#x1F4B0;".html_safe
+          text_node "\u{1F4B0}"
         end
         text_node "Oracle / Treasury Wallet"
       end
@@ -256,7 +260,7 @@ ActiveAdmin.register_page "Treasury" do
     div style: "background: #fff; border-radius: 10px; padding: 24px; box-shadow: 0 1px 3px rgba(0,0,0,0.08); border-top: 3px solid #f59e0b;" do
       h3 style: "font-size: 16px; font-weight: 600; color: #374151; margin-bottom: 4px; display: flex; align-items: center; gap: 8px;" do
         span style: "font-size: 20px;" do
-          text_node "&#x1F4E4;".html_safe
+          text_node "\u{1F4E4}"
         end
         text_node "Withdraw from Oracle Wallet"
       end
@@ -296,7 +300,7 @@ ActiveAdmin.register_page "Treasury" do
         end
 
         script do
-          text_node "function fillMaxBalance() { var sel = document.getElementById('withdraw_token'); var opt = sel.options[sel.selectedIndex]; document.getElementById('withdraw_amount').value = opt.dataset.balance || '0'; } function updateMaxBalance() {}".html_safe
+          text_node raw("function fillMaxBalance() { var sel = document.getElementById('withdraw_token'); var opt = sel.options[sel.selectedIndex]; document.getElementById('withdraw_amount').value = opt.dataset.balance || '0'; } function updateMaxBalance() {}")
         end
 
         # Warning

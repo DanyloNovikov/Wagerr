@@ -5,6 +5,12 @@ ActiveAdmin.register Match do
 
   permit_params :status, :winner_id, :dispute_reason
 
+  controller do
+    def scoped_collection
+      super.includes(:match_players, :game, :token, :winner)
+    end
+  end
+
   scope :all
   scope("Waiting") { |s| s.where(status: "waiting") }
   scope("Active") { |s| s.where(status: "matched") }

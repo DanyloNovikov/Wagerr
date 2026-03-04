@@ -6,15 +6,21 @@
       .grid.grid-cols-2.gap-3
         - @games.each do |game|
           label.cursor-pointer
-            input.hidden.peer type="radio" name="game_slug" value=game.slug data-create-match-target="gameRadio" data-action="create-match#gameChanged" data-rules=game.rules data-identifier-label=(game.api_identifier_label || "In-Game Name") data-identifier-hint=(game.api_identifier_hint || "e.g. Player#12345")
+            input.hidden.peer type="radio" name="game_slug" value=game.slug data-create-match-target="gameRadio" data-action="create-match#gameChanged" data-rules-id="rules-#{game.slug}" data-identifier-label=(game.api_identifier_label || "In-Game Name") data-identifier-hint=(game.api_identifier_hint || "e.g. Player#12345")
             .radio-card
               div class="text-sm font-semibold" style="color:var(--text-normal)" = game.name
               div class="text-xs mt-0.5" style="color:var(--text-faint)" 1v1
 
+      / Pre-rendered rules blocks (hidden, used as source for JS)
+      - @games.each do |game|
+        - next unless game.rules.present?
+        template id="rules-#{game.slug}"
+          = render "shared/rules_block", rules_text: game.rules
+
       / Game Rules (shown when a game is selected)
       div data-create-match-target="rulesDisplay" class="hidden" style="margin-top:12px;padding:12px 16px;background:rgba(139,92,246,0.06);border:1px solid rgba(139,92,246,0.12);border-radius:8px;"
         div class="text-xs font-bold uppercase tracking-wider mb-2" style="color:var(--purple-light)" Rules
-        div data-create-match-target="rulesText" class="text-xs leading-relaxed whitespace-pre-line" style="color:var(--text-muted)"
+        div data-create-match-target="rulesText"
 
     / Currency Selection
     div data-field="currency"
@@ -38,11 +44,11 @@
         span data-create-match-target="currencyLabel" = default_token&.code
         | )
       .relative
-        input.input-field type="text" inputmode="decimal" pattern="[0-9]*\.?[0-9]*" placeholder="0.10" data-create-match-target="wagerInput"
+        input.input-field type="text" inputmode="decimal" pattern="[0-9]*\.?[0-9]*" placeholder="10" data-create-match-target="wagerInput"
         span class="absolute right-3 top-1/2 -translate-y-1/2 text-xs font-medium" style="color:var(--text-faint)" data-create-match-target="currencySuffix" = default_token&.code
       span class="hidden block text-xs mt-1.5" style="color:var(--text-faint)" data-create-match-target="wagerUsd"
       .flex.items-center.gap-2.mt-3 data-create-match-target="presets"
-        - [0.1, 0.5, 1, 5, 10].each do |amount|
+        - [10, 25, 50, 100, 250].each do |amount|
           button class="text-xs font-medium px-3 py-1.5 rounded-[var(--radius-md)] transition-all duration-200" style="background:var(--purple-muted);color:var(--purple-light);border:1px solid rgba(139,92,246,0.1)" type="button" data-action="create-match#setWager" data-amount=amount
             span.preset-amount = amount
             |

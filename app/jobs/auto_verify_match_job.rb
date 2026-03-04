@@ -78,6 +78,7 @@ class AutoVerifyMatchJob < ApplicationJob
     create_verification(match, "rejected", result, "Game ended in a draw")
     match.update!(dispute_reason: "Game ended in a draw — refund required")
     match.dispute!
+    enqueue_refund(match)
 
     Rails.logger.info("[AutoVerify] Match ##{match.id} ended in draw (via #{result[:source]})")
   end
@@ -92,6 +93,7 @@ class AutoVerifyMatchJob < ApplicationJob
       create_verification(match, "rejected", result, "Game not found after #{max_attempts} attempts")
       match.update!(dispute_reason: "Could not find game result via API after 30 minutes")
       match.dispute!
+      enqueue_refund(match)
       Rails.logger.warn("[AutoVerify] Match ##{match.id} gave up after #{max_attempts} attempts")
     end
   end
@@ -106,6 +108,7 @@ class AutoVerifyMatchJob < ApplicationJob
       create_verification(match, "error", result, error_msg)
       match.update!(dispute_reason: "API verification failed: #{error_msg.truncate(200)}")
       match.dispute!
+      enqueue_refund(match)
     end
   end
 
@@ -120,6 +123,12 @@ class AutoVerifyMatchJob < ApplicationJob
       error_message: error_message,
       verified_at: Time.current
     )
+  end
+
+  def enqueue_refund(match)
+    return unless match.match_players.where(deposited: true).exists?
+
+    OracleRefundJob.perform_later(match.id)
   end
 
   def broadcast_update(match)

@@ -9,6 +9,7 @@ class OracleSettlementJob < ApplicationJob
     match = Match.find(match_id)
     return unless match.verified?
     return unless match.winner
+    return if OracleTransaction.where(match: match, action: "settle_winner").where(status: %w[pending confirmed]).exists?
 
     oracle_tx = OracleTransaction.create!(
       match: match,

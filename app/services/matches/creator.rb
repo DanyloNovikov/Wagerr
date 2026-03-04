@@ -1,7 +1,7 @@
 # frozen_string_literal: true
 
 class Matches::Creator
-  def initialize(user:, game:, wager_amount_wei:, in_game_name:, token: nil, currency: nil, reserved_id: nil, deposit_tx_hash: nil, **_opts)
+  def initialize(user:, game:, wager_amount_wei:, in_game_name:, token: nil, currency: nil, reserved_id: nil, deposit_tx_hash: nil, profile_data: nil, **_opts)
     @user = user
     @game = game
     @wager_amount_wei = wager_amount_wei
@@ -9,6 +9,7 @@ class Matches::Creator
     @token = token || Token.available.find_by(code: currency || "STRK")
     @reserved_id = reserved_id
     @deposit_tx_hash = deposit_tx_hash
+    @profile_data = profile_data || {}
   end
 
   def call
@@ -36,7 +37,8 @@ class Matches::Creator
         role: "creator",
         in_game_name: @in_game_name,
         deposited: @deposit_tx_hash.present?,
-        deposit_tx_hash: @deposit_tx_hash
+        deposit_tx_hash: @deposit_tx_hash,
+        profile_data: @profile_data
       )
 
       # Confirm deposit on-chain if tx_hash provided
