@@ -6,15 +6,22 @@ class Starknet::ContractReader
   class ReadError < StandardError; end
 
   STARKLI_PATH = File.expand_path("~/.starkli/bin/starkli")
+  STARKNET_ADDRESS_RE = /\A0x[0-9a-fA-F]{1,64}\z/
+  URL_RE = /\Ahttps?:\/\/[\w.\-]+(:\d+)?(\/[\w.\-\/]*)?\z/
 
   def initialize
     @rpc_url = Chain.current_rpc_url
     raise ReadError, "No RPC URL configured" unless @rpc_url
     raise ReadError, "starkli not found at #{STARKLI_PATH}" unless File.exist?(STARKLI_PATH)
+
+    validate_url!(@rpc_url, "rpc_url")
   end
 
   # Returns raw u256 (BigInteger) balance of a wallet for a given token
   def token_balance_of(token_address, wallet_address)
+    validate_address!(token_address, "token_address")
+    validate_address!(wallet_address, "wallet_address")
+
     result = call_function(token_address, "balance_of", [ wallet_address ])
     parse_u256(result)
   end
@@ -24,6 +31,7 @@ class Starknet::ContractReader
     escrow = Chain.current_escrow_contract_address
     raise ReadError, "No escrow contract address configured" unless escrow
 
+    validate_address!(escrow, "escrow_contract_address")
     token_balance_of(token_address, escrow)
   end
 
@@ -32,10 +40,23 @@ class Starknet::ContractReader
     oracle = Chain.current_oracle_wallet_address
     raise ReadError, "No oracle wallet address configured" unless oracle
 
+    validate_address!(oracle, "oracle_wallet_address")
     token_balance_of(token_address, oracle)
   end
 
   private
+
+  def validate_address!(addr, name)
+    return if STARKNET_ADDRESS_RE.match?(addr.to_s)
+
+    raise ReadError, "Invalid Starknet address for #{name}: #{addr.inspect}"
+  end
+
+  def validate_url!(url, name)
+    return if URL_RE.match?(url.to_s)
+
+    raise ReadError, "Invalid URL for #{name}: #{url.inspect}"
+  end
 
   def call_function(contract_address, function, calldata = [])
     cmd = [

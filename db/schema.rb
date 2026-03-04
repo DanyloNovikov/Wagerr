@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_03_01_150700) do
+ActiveRecord::Schema[8.1].define(version: 2026_03_04_180000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
 
@@ -80,6 +80,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_03_01_150700) do
     t.string "rpc_url", null: false
     t.datetime "updated_at", null: false
     t.index ["active"], name: "index_chains_on_active"
+    t.index ["active"], name: "index_chains_on_active_true", unique: true, where: "(active = true)"
     t.index ["network"], name: "index_chains_on_network", unique: true
   end
 
@@ -109,13 +110,15 @@ ActiveRecord::Schema[8.1].define(version: 2026_03_01_150700) do
     t.boolean "deposited", default: false, null: false
     t.string "in_game_name"
     t.datetime "joined_at"
-    t.integer "match_id", null: false
+    t.bigint "match_id", null: false
+    t.jsonb "profile_data", default: {}, null: false
     t.string "result"
     t.string "role", default: "challenger", null: false
     t.datetime "updated_at", null: false
-    t.integer "user_id", null: false
+    t.bigint "user_id", null: false
     t.index ["match_id", "user_id"], name: "index_match_players_on_match_id_and_user_id", unique: true
     t.index ["match_id"], name: "index_match_players_on_match_id"
+    t.index ["role", "deposited", "match_id"], name: "index_match_players_on_role_deposited_match_id"
     t.index ["user_id"], name: "index_match_players_on_user_id"
   end
 
@@ -126,16 +129,18 @@ ActiveRecord::Schema[8.1].define(version: 2026_03_01_150700) do
     t.string "contract_match_id"
     t.datetime "created_at", null: false
     t.string "dispute_reason"
-    t.integer "game_id", null: false
-    t.json "metadata"
+    t.bigint "game_id", null: false
+    t.jsonb "metadata"
     t.datetime "started_at"
     t.string "status", default: "waiting", null: false
-    t.bigint "token_id"
+    t.bigint "token_id", null: false
     t.datetime "updated_at", null: false
     t.string "wager_amount_wei", null: false
-    t.integer "winner_id"
+    t.bigint "winner_id"
     t.index ["contract_match_id"], name: "index_matches_on_contract_match_id"
     t.index ["game_id"], name: "index_matches_on_game_id"
+    t.index ["status", "created_at"], name: "index_matches_on_status_and_created_at_desc", order: { created_at: :desc }
+    t.index ["status", "updated_at"], name: "index_matches_on_status_and_updated_at"
     t.index ["status"], name: "index_matches_on_status"
     t.index ["token_id"], name: "index_matches_on_token_id"
     t.index ["winner_id"], name: "index_matches_on_winner_id"
@@ -145,14 +150,16 @@ ActiveRecord::Schema[8.1].define(version: 2026_03_01_150700) do
     t.string "action", null: false
     t.datetime "created_at", null: false
     t.string "error_message"
-    t.integer "match_id", null: false
-    t.json "payload"
+    t.bigint "match_id", null: false
+    t.jsonb "payload"
     t.text "signature"
     t.string "status", default: "pending", null: false
     t.string "tx_hash"
     t.datetime "updated_at", null: false
-    t.integer "verification_id"
+    t.bigint "verification_id"
+    t.index ["match_id", "action"], name: "index_oracle_transactions_on_match_action_active", unique: true, where: "((status)::text = ANY ((ARRAY['pending'::character varying, 'confirmed'::character varying])::text[]))"
     t.index ["match_id"], name: "index_oracle_transactions_on_match_id"
+    t.index ["status", "action"], name: "index_oracle_transactions_on_status_and_action"
     t.index ["tx_hash"], name: "index_oracle_transactions_on_tx_hash"
     t.index ["verification_id"], name: "index_oracle_transactions_on_verification_id"
   end
@@ -171,11 +178,12 @@ ActiveRecord::Schema[8.1].define(version: 2026_03_01_150700) do
 
   create_table "screenshots", force: :cascade do |t|
     t.datetime "created_at", null: false
-    t.integer "match_id", null: false
+    t.bigint "match_id", null: false
     t.string "status", default: "pending", null: false
     t.datetime "updated_at", null: false
-    t.integer "user_id", null: false
+    t.bigint "user_id", null: false
     t.index ["match_id"], name: "index_screenshots_on_match_id"
+    t.index ["status"], name: "index_screenshots_on_status"
     t.index ["user_id"], name: "index_screenshots_on_user_id"
   end
 
@@ -209,7 +217,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_03_01_150700) do
 
   create_table "users", force: :cascade do |t|
     t.string "ban_reason"
-    t.boolean "banned", default: false
+    t.boolean "banned", default: false, null: false
     t.datetime "created_at", null: false
     t.integer "matches_drawn", default: 0
     t.integer "matches_lost", default: 0
@@ -228,16 +236,19 @@ ActiveRecord::Schema[8.1].define(version: 2026_03_01_150700) do
     t.decimal "confidence_score", precision: 5, scale: 2
     t.datetime "created_at", null: false
     t.string "error_message"
-    t.integer "match_id", null: false
+    t.bigint "match_id", null: false
     t.text "raw_ai_response"
     t.string "source"
     t.string "status", default: "pending", null: false
     t.datetime "updated_at", null: false
     t.datetime "verified_at"
     t.string "winner_detected"
-    t.integer "winner_user_id"
+    t.bigint "winner_user_id"
+    t.index ["match_id", "created_at"], name: "index_verifications_on_match_id_and_created_at_desc", order: { created_at: :desc }
     t.index ["match_id"], name: "index_verifications_on_match_id"
+    t.index ["status"], name: "index_verifications_on_status"
     t.index ["winner_user_id"], name: "index_verifications_on_winner_user_id"
+    t.check_constraint "status::text <> 'confirmed'::text OR winner_user_id IS NOT NULL", name: "chk_verifications_confirmed_has_winner"
   end
 
   add_foreign_key "active_storage_attachments", "active_storage_blobs", column: "blob_id"

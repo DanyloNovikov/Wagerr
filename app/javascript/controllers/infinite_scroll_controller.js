@@ -31,7 +31,11 @@ export default class extends Controller {
       }
     } catch (error) {
       console.error("[InfiniteScroll] Failed:", error)
+      this.observer.observe(this.element)
+      return
     }
+
+    this.observer.observe(this.element)
   }
 
   deduplicateCards() {

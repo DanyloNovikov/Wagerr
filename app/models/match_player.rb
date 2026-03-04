@@ -9,6 +9,7 @@
 #  deposited       :boolean          default(FALSE), not null
 #  in_game_name    :string
 #  joined_at       :datetime
+#  profile_data    :jsonb            default({}), not null
 #  result          :string
 #  role            :string           default("challenger"), not null
 #  created_at      :datetime         not null

@@ -22,11 +22,7 @@ export default class extends Controller {
   showForm() {
     const token = localStorage.getItem("starkzeal_token")
     if (!token) {
-      // Trigger wallet connection via navbar controller
-      const walletBtn = document.querySelector('[data-action="wallet#connectWallet"]')
-      if (walletBtn) {
-        walletBtn.click()
-      }
+      window.dispatchEvent(new CustomEvent("wallet:request-connect"))
       return
     }
 
@@ -57,8 +53,7 @@ export default class extends Controller {
   async join() {
     const authToken = localStorage.getItem("starkzeal_token")
     if (!authToken) {
-      const walletBtn = document.querySelector('[data-action="wallet#connectWallet"]')
-      if (walletBtn) walletBtn.click()
+      window.dispatchEvent(new CustomEvent("wallet:request-connect"))
       return
     }
 
@@ -99,7 +94,7 @@ export default class extends Controller {
       const account = getWalletAccount()
       if (!account) {
         this.showStatusMessage("Joined! Connect wallet to deposit.", "success")
-        setTimeout(() => window.location.reload(), 1500)
+        setTimeout(() => Turbo.visit(window.location.href, { action: "replace" }), 1500)
         return
       }
 
@@ -119,11 +114,11 @@ export default class extends Controller {
       await confirmDeposit(this.matchIdValue, txHash, authToken)
 
       this.showStatusMessage("Deposit confirmed!", "success")
-      setTimeout(() => window.location.reload(), 1000)
+      setTimeout(() => Turbo.visit(window.location.href, { action: "replace" }), 1000)
     } catch (error) {
       if (error.message?.includes("User abort") || error.message?.includes("rejected")) {
         this.showStatusMessage("Deposit skipped. You can deposit later.", "error")
-        setTimeout(() => window.location.reload(), 2000)
+        setTimeout(() => Turbo.visit(window.location.href, { action: "replace" }), 2000)
       } else {
         this.showStatusMessage(`Error: ${error.message || "Unknown error"}`, "error")
         this.resetButton()

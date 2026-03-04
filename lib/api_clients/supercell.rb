@@ -10,14 +10,41 @@ module ApiClients
     end
 
     def player_exists?(player_tag)
-      encoded_tag = player_tag.sub("#", "%23")
-      response = connection.get("/players/#{encoded_tag}")
+      encoded_tag = URI.encode_uri_component(player_tag.delete_prefix("#"))
+      response = connection.get("players/%23#{encoded_tag}")
       response.success?
+    rescue URI::InvalidURIError
+      false
+    end
+
+    def fetch_profile(player_tag)
+      encoded_tag = URI.encode_uri_component(player_tag.delete_prefix("#"))
+      response = connection.get("players/%23#{encoded_tag}")
+      return nil unless response.success?
+
+      data = response.body
+      {
+        name: data["name"],
+        tag: data["tag"],
+        trophies: data["trophies"],
+        best_trophies: data["bestTrophies"] || data["highestTrophies"],
+        exp_level: data["expLevel"],
+        wins: data["wins"],
+        losses: data["losses"],
+        battle_count: data["battleCount"],
+        clan_name: data.dig("clan", "name") || data.dig("club", "name"),
+        arena: data.dig("arena", "name"),
+        solo_victories: data["soloVictories"],
+        duo_victories: data["duoVictories"],
+        three_vs_three_victories: data["3vs3Victories"]
+      }.compact
+    rescue URI::InvalidURIError
+      nil
     end
 
     def fetch_battlelog(player_tag)
-      encoded_tag = player_tag.sub("#", "%23")
-      path = "/players/#{encoded_tag}/battlelog"
+      encoded_tag = URI.encode_uri_component(player_tag.delete_prefix("#"))
+      path = "players/%23#{encoded_tag}/battlelog"
       response = connection.get(path)
 
       unless response.success?

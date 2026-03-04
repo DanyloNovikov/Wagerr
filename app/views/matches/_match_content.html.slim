@@ -1,69 +1,66 @@
-- status_class = { \
-    "waiting" => "status-waiting", \
-    "pending_deposits" => "status-pending", \
-    "matched" => "status-matched", \
-    "pending_verification" => "status-pending", \
-    "verified" => "status-verified", \
-    "settled" => "status-settled", \
-    "disputed" => "status-disputed", \
-    "cancelled" => "status-cancelled" }
+#match_content data-controller="match-privacy" data-match-privacy-addresses-value=(match.match_players.map { |mp| mp.user.starknet_address }.to_json)
+  / Match Header
+  .surface.p-6.mb-4
+    .flex.items-center.justify-between.mb-4
+      .flex.items-center.gap-3
+        span class="text-sm font-semibold" style="color:var(--purple-light)" = match.game.name
+        span class="text-xs font-medium px-2.5 py-1 rounded-[var(--radius-full)] #{match_status_class(match.status)}"
+          = match.status.humanize
+      span class="text-xs font-medium" style="color:var(--text-faint)" Match ##{match.id}
 
-/ Match Header
-.surface.p-6.mb-4
-  .flex.items-center.justify-between.mb-4
-    .flex.items-center.gap-3
-      span class="text-sm font-semibold" style="color:var(--purple-light)" = match.game.name
-      span class="text-xs font-medium px-2.5 py-1 rounded-[var(--radius-full)] #{status_class[match.status] || 'status-cancelled'}"
-        = match.status.humanize
-    span class="text-xs font-medium" style="color:var(--text-faint)" Match ##{match.id}
+    div class="text-3xl font-bold mb-2" style="color:var(--text-normal)" = match.wager_display
+    div class="text-sm" style="color:var(--text-faint)"
+      | Commission: #{match.commission_rate}% &middot; Created:
+      time data-controller="local-time" data-local-time-format-value="short" datetime=match.created_at.iso8601 = match.created_at.strftime("%b %d, %H:%M UTC")
 
-  div class="text-3xl font-bold mb-2" style="color:var(--text-normal)" = match.wager_display
-  div class="text-sm" style="color:var(--text-faint)"
-    | Commission: #{match.commission_rate}% &middot; Created:
-    time data-controller="local-time" data-local-time-format-value="short" datetime=match.created_at.iso8601 = match.created_at.strftime("%b %d, %H:%M UTC")
+  / Deposit Status (only shown when challenger joined and deposits are pending)
+  - if match.pending_deposits?
+    = render "matches/deposit_status", match: match
 
-/ Deposit Status (only shown when challenger joined and deposits are pending)
-- if match.pending_deposits?
-  = render "matches/deposit_status", match: match
+  / Game Rules
+  - if match.game.rules.present?
+    .surface.p-4.mb-4 style="border:1px solid rgba(139,92,246,0.12);background:rgba(139,92,246,0.04)"
+      .flex.items-center.gap-2.mb-3
+        span style="font-size:16px" &#x1F3AE;
+        span class="text-xs font-bold uppercase tracking-wider" style="color:var(--purple-light)" Rules — #{match.game.name}
+      = render "shared/rules_block", rules_text: match.game.rules
 
-/ Game Rules
-- if match.game.rules.present?
-  .surface.p-4.mb-4 style="border:1px solid rgba(139,92,246,0.12);background:rgba(139,92,246,0.04)"
-    .flex.items-center.gap-2.mb-3
-      span style="font-size:16px" &#x1F3AE;
-      span class="text-xs font-bold uppercase tracking-wider" style="color:var(--purple-light)" Rules — #{match.game.name}
-    ul style="list-style:none;padding:0;margin:0;display:flex;flex-direction:column;gap:6px"
-      - match.game.rules.strip.split("\n").each do |line|
-        - line = line.strip
-        - next if line.blank?
-        li style="display:flex;align-items:flex-start;gap:8px;font-size:0.8rem;line-height:1.5;color:var(--text-muted)"
-          span style="color:var(--purple-light);font-weight:600;flex-shrink:0" &#x2022;
-          span = line.sub(/\A\d+\.\s*/, "")
+  / Players
+  .grid.grid-cols-1.sm:grid-cols-2.gap-3.mb-4
+    - match.match_players.order(:role).each do |mp|
+      = render "matches/player_card", mp: mp
 
-/ Players
-.grid.grid-cols-1.sm:grid-cols-2.gap-3.mb-4
-  - match.match_players.order(:role).each do |mp|
-    = render "matches/player_card", mp: mp
+    - if match.waiting?
+      = render "matches/waiting_slot", match: match
 
-  - if match.waiting?
-    = render "matches/waiting_slot", match: match
+  / Cancel Match (creator only, before match starts)
+  - if (match.waiting? || match.pending_deposits?) && match.creator_mp
+    .surface.p-5.mb-4.match-private data-controller="match-cancel" data-match-cancel-match-id-value=match.id data-participant=match.creator_mp.user.starknet_address
+      .flex.items-center.gap-3.mb-3
+        span style="font-size:18px" &#x2716;
+        span class="text-sm font-semibold" style="color:var(--text-normal)" Cancel Match
+      p class="text-xs mb-4" style="color:var(--text-faint)"
+        | Changed your mind? Cancel the match and all deposits will be refunded. Note: you cannot cancel more than 3 matches in a row.
+      button.w-full.py-2.5.text-sm.font-semibold data-match-cancel-target="button" data-action="match-cancel#cancel" style="background:rgba(218,55,60,0.12);color:#DA373C;border:1px solid rgba(218,55,60,0.25);border-radius:var(--radius-md);cursor:pointer"
+        | Cancel Match
+      .hidden data-match-cancel-target="status"
 
-/ Surrender
-- if match.matched? || match.pending_verification?
-  .surface.p-5.mb-4.match-private data-controller="match-surrender" data-match-surrender-match-id-value=match.id
-    .flex.items-center.gap-3.mb-3
-      span style="font-size:18px" &#x1F3F3;
-      span class="text-sm font-semibold" style="color:var(--text-normal)" Give Up?
-    p class="text-xs mb-4" style="color:var(--text-faint)"
-      | The match result will be verified automatically. If you want to forfeit, click below — your opponent wins the wager.
-    button.w-full.py-2.5.text-sm.font-semibold data-match-surrender-target="button" data-action="match-surrender#surrender" style="background:rgba(218,55,60,0.12);color:#DA373C;border:1px solid rgba(218,55,60,0.25);border-radius:var(--radius-md);cursor:pointer"
-      | Surrender
-    .hidden data-match-surrender-target="status"
+  / Surrender
+  - if match.matched? || match.pending_verification?
+    .surface.p-5.mb-4.match-private data-controller="match-surrender" data-match-surrender-match-id-value=match.id
+      .flex.items-center.gap-3.mb-3
+        span style="font-size:18px" &#x1F3F3;
+        span class="text-sm font-semibold" style="color:var(--text-normal)" Give Up?
+      p class="text-xs mb-4" style="color:var(--text-faint)"
+        | The match result will be verified automatically. If you want to forfeit, click below — your opponent wins the wager.
+      button.w-full.py-2.5.text-sm.font-semibold data-match-surrender-target="button" data-action="match-surrender#surrender" style="background:rgba(218,55,60,0.12);color:#DA373C;border:1px solid rgba(218,55,60,0.25);border-radius:var(--radius-md);cursor:pointer"
+        | Surrender
+      .hidden data-match-surrender-target="status"
 
-/ Verification Results
-- match.verifications.order(created_at: :desc).each do |verification|
-  = render "matches/verification_result", verification: verification
+  / Verification Results
+  - match.verifications.order(created_at: :desc).each do |verification|
+    = render "matches/verification_result", verification: verification
 
-/ Winner announcement
-- if match.winner
-  = render "matches/winner_announcement", winner: match.winner, settled: match.settled?
+  / Winner announcement
+  - if match.winner
+    = render "matches/winner_announcement", winner: match.winner, settled: match.settled?

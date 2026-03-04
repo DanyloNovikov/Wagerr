@@ -19,14 +19,16 @@ class Trust::ScoreCalculator
 
   def call
     adjustment = ADJUSTMENTS[@event] || 0.0
-    new_score = (@user.trust_score + adjustment).clamp(0.0, 100.0)
 
-    @user.update!(trust_score: new_score)
+    @user.with_lock do
+      new_score = (@user.trust_score + adjustment).clamp(0.0, 100.0)
+      @user.update!(trust_score: new_score)
 
-    if new_score < AUTO_BAN_THRESHOLD && !@user.banned?
-      @user.update!(banned: true, ban_reason: "Trust score dropped below #{AUTO_BAN_THRESHOLD}")
+      if new_score < AUTO_BAN_THRESHOLD && !@user.banned?
+        @user.update!(banned: true, ban_reason: "Trust score dropped below #{AUTO_BAN_THRESHOLD}")
+      end
+
+      new_score
     end
-
-    new_score
   end
 end

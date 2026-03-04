@@ -107,12 +107,12 @@ ActiveAdmin.register_page "Dashboard" do
     # ── Main Stats Cards (6 cards) ──
     div style: "display: grid; grid-template-columns: repeat(6, 1fr); gap: 12px; margin-bottom: 24px;" do
       [
-        { label: "Users", value: total_users, sub: "+#{today_users} today", color: "#3b82f6", bg: "#eff6ff", icon: "&#x1F464;" },
-        { label: "Total Matches", value: total_matches, sub: "+#{today_matches} today", color: "#8b5cf6", bg: "#f5f3ff", icon: "&#x2694;&#xFE0F;" },
-        { label: "Active", value: active_matches, sub: "in progress", color: "#f59e0b", bg: "#fffbeb", icon: "&#x1F525;" },
-        { label: "Settled", value: settled_matches, color: "#22c55e", bg: "#f0fdf4", icon: "&#x2705;" },
-        { label: "Cancelled", value: cancelled_matches, color: "#6b7280", bg: "#f9fafb", icon: "&#x274C;" },
-        { label: "Disputed", value: disputed_matches, color: disputed_matches > 0 ? "#ef4444" : "#6b7280", bg: disputed_matches > 0 ? "#fef2f2" : "#f9fafb", icon: "&#x26A0;&#xFE0F;" }
+        { label: "Users", value: total_users, sub: "+#{today_users} today", color: "#3b82f6", bg: "#eff6ff", icon: "\u{1F464}" },
+        { label: "Total Matches", value: total_matches, sub: "+#{today_matches} today", color: "#8b5cf6", bg: "#f5f3ff", icon: "\u{2694}\u{FE0F}" },
+        { label: "Active", value: active_matches, sub: "in progress", color: "#f59e0b", bg: "#fffbeb", icon: "\u{1F525}" },
+        { label: "Settled", value: settled_matches, color: "#22c55e", bg: "#f0fdf4", icon: "\u{2705}" },
+        { label: "Cancelled", value: cancelled_matches, color: "#6b7280", bg: "#f9fafb", icon: "\u{274C}" },
+        { label: "Disputed", value: disputed_matches, color: disputed_matches > 0 ? "#ef4444" : "#6b7280", bg: disputed_matches > 0 ? "#fef2f2" : "#f9fafb", icon: "\u{26A0}\u{FE0F}" }
       ].each do |card|
         div style: "background: #fff; border-radius: 10px; padding: 16px; border-left: 4px solid #{card[:color]}; box-shadow: 0 1px 3px rgba(0,0,0,0.08);" do
           div style: "display: flex; justify-content: space-between; align-items: flex-start;" do
@@ -130,7 +130,7 @@ ActiveAdmin.register_page "Dashboard" do
               end
             end
             div style: "width: 40px; height: 40px; background: #{card[:bg]}; border-radius: 10px; display: flex; align-items: center; justify-content: center; font-size: 20px;" do
-              text_node card[:icon].html_safe
+              text_node card[:icon]
             end
           end
         end
@@ -196,7 +196,7 @@ ActiveAdmin.register_page "Dashboard" do
         end
         div style: "margin-top: 12px; text-align: center;" do
           a href: admin_treasury_path, style: "font-size: 12px; color: #3b82f6; text-decoration: none; font-weight: 500;" do
-            text_node "View Treasury Details &#x2192;".html_safe
+            text_node "View Treasury Details \u2192"
           end
         end
       end

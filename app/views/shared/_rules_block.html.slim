@@ -1,0 +1,9 @@
+- rules_text.strip.split("\n").each do |line|
+  - line = line.strip
+  - next if line.blank?
+  - if line.match?(/\A[A-Z ]+:\z/)
+    div style="font-size:0.7rem;font-weight:700;text-transform:uppercase;letter-spacing:0.05em;color:var(--purple-light);margin-top:10px;margin-bottom:4px" = line.chomp(":")
+  - else
+    div style="display:flex;align-items:flex-start;gap:8px;font-size:0.75rem;line-height:1.6;color:var(--text-muted)"
+      span style="color:var(--purple-light);font-weight:600;flex-shrink:0" &#x2022;
+      span = line.sub(/\A[\d.•]+\s*/, "")

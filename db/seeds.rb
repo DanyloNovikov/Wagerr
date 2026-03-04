@@ -74,12 +74,20 @@ games = [
     api_identifier_label: "Chess.com Username",
     api_identifier_hint: "e.g. hikaru",
     rules: <<~RULES.strip,
-      1. CHECKMATE: the player who delivers checkmate WINS.
-      2. RESIGNATION: if a player resigns, the opponent WINS.
-      3. TIMEOUT: if a player runs out of time, the opponent WINS (unless insufficient material — then draw).
-      4. DRAW (stalemate, repetition, agreement, 50-move rule, insufficient material): NO WINNER — match will be disputed and wagers refunded.
-      5. Must be a rated or unrated game on Chess.com (not puzzle, not analysis, not bot game).
-      6. Both players' Chess.com usernames must match their in-game names.
+      HOW IT WORKS:
+      1. Both players enter their Chess.com usernames when joining.
+      2. Find your opponent on Chess.com and play a 1v1 match.
+      3. After the game, sit back — we automatically fetch the result from Chess.com and settle the wager.
+
+      WIN CONDITIONS:
+      • CHECKMATE — the player who delivers checkmate wins.
+      • RESIGNATION — if a player resigns, the opponent wins.
+      • TIMEOUT — if a player runs out of time, the opponent wins (unless insufficient material — then draw).
+      • DRAW (stalemate, repetition, agreement, 50-move rule, insufficient material) — no winner, wagers are refunded.
+
+      RULES:
+      • Must be a rated or unrated game on Chess.com (not puzzle, not analysis, not bot game).
+      • Both players' Chess.com usernames must match their in-game names.
     RULES
     verification_prompt: nil
   },
@@ -91,11 +99,20 @@ games = [
     api_identifier_label: "Player Tag",
     api_identifier_hint: "e.g. #ABC123",
     rules: <<~RULES.strip,
-      1. The player with MORE CROWNS at the end of the match wins.
-      2. A 3-crown victory (all towers destroyed) always beats fewer crowns.
-      3. If both players have equal crowns, the player who destroyed the King Tower first wins.
-      4. If overtime ends with equal crowns, it is a draw — match will be disputed.
-      5. Both players must play a 1v1 ladder or friendly match (not 2v2, not party mode).
+      HOW IT WORKS:
+      1. Both players enter their Player Tags when joining.
+      2. Find your opponent in Clash Royale and play a 1v1 match.
+      3. After the game, sit back — we automatically fetch the result from the Clash Royale API and settle the wager.
+
+      WIN CONDITIONS:
+      • The player with MORE CROWNS at the end wins.
+      • A 3-crown victory (all towers destroyed) always beats fewer crowns.
+      • Equal crowns — the player who destroyed the King Tower first wins.
+      • Overtime ends with equal crowns — draw, wagers are refunded.
+
+      RULES:
+      • Must be a 1v1 ladder or friendly match (not 2v2, not party mode).
+      • Both players' tags must match the ones entered when joining.
     RULES
     verification_prompt: nil
   },
@@ -107,11 +124,20 @@ games = [
     api_identifier_label: "Player Tag",
     api_identifier_hint: "e.g. #XYZ789",
     rules: <<~RULES.strip,
-      1. The player (or team) shown under the "Victory" banner WINS.
-      2. The player shown under the "Defeat" banner LOSES.
-      3. In solo Showdown: the player with higher placement wins (1st beats 2nd, etc.).
-      4. Both players must play the same mode and be in the same match.
-      5. Star Player status does not affect the outcome — only Victory/Defeat matters.
+      HOW IT WORKS:
+      1. Both players enter their Player Tags when joining.
+      2. Find your opponent in Brawl Stars and play a match together.
+      3. After the game, sit back — we automatically fetch the result from the Brawl Stars API and settle the wager.
+
+      WIN CONDITIONS:
+      • The player shown under the "Victory" banner wins.
+      • The player shown under the "Defeat" banner loses.
+      • In solo Showdown: the player with higher placement wins.
+
+      RULES:
+      • Both players must play the same mode and be in the same match.
+      • Star Player status does not affect the outcome — only Victory/Defeat matters.
+      • Both players' tags must match the ones entered when joining.
     RULES
     verification_prompt: nil
   }
