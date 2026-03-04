@@ -1,0 +1,15 @@
+- content_for :title, @tournament.title
+
+section.container.mx-auto.px-4.py-8
+  = turbo_stream_from "tournament_#{@tournament.id}"
+
+  .mb-6
+    h1.text-3xl.font-bold = @tournament.title
+    .flex.gap-4.mt-2.text-gray-400
+      span = @tournament.game.name
+      span = @tournament.status.humanize
+      span = "#{@tournament.participants_count}/#{@tournament.max_participants} players"
+      span = @tournament.entry_fee_display
+
+  #bracket_content
+    = render "tournaments/bracket", tournament: @tournament

@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_03_04_200000) do
+ActiveRecord::Schema[8.1].define(version: 2026_03_04_220000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
 
@@ -163,7 +163,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_03_04_200000) do
     t.string "tx_hash"
     t.datetime "updated_at", null: false
     t.bigint "verification_id"
-    t.index ["match_id", "action"], name: "index_oracle_transactions_on_match_action_active", unique: true, where: "((status)::text = ANY (ARRAY[('pending'::character varying)::text, ('confirmed'::character varying)::text]))"
+    t.index ["match_id", "action"], name: "index_oracle_transactions_on_match_action_active", unique: true, where: "((status)::text = ANY ((ARRAY['pending'::character varying, 'confirmed'::character varying])::text[]))"
     t.index ["match_id"], name: "index_oracle_transactions_on_match_id"
     t.index ["status", "action"], name: "index_oracle_transactions_on_status_and_action"
     t.index ["tx_hash"], name: "index_oracle_transactions_on_tx_hash"
@@ -208,6 +208,90 @@ ActiveRecord::Schema[8.1].define(version: 2026_03_04_200000) do
     t.index ["active", "network"], name: "index_tokens_on_active_and_network"
     t.index ["code"], name: "index_tokens_on_code", unique: true
     t.index ["contract_address"], name: "index_tokens_on_contract_address", unique: true
+  end
+
+  create_table "tournament_matches", force: :cascade do |t|
+    t.boolean "bye", default: false, null: false
+    t.datetime "created_at", null: false
+    t.bigint "match_id"
+    t.bigint "next_match_id"
+    t.bigint "player1_participant_id"
+    t.bigint "player2_participant_id"
+    t.integer "round_number", null: false
+    t.integer "slot_number", null: false
+    t.bigint "tournament_id", null: false
+    t.datetime "updated_at", null: false
+    t.bigint "winner_participant_id"
+    t.index ["match_id"], name: "index_tournament_matches_on_match_id"
+    t.index ["next_match_id"], name: "index_tournament_matches_on_next_match_id", where: "(next_match_id IS NOT NULL)"
+    t.index ["player1_participant_id"], name: "index_tournament_matches_on_player1_participant_id"
+    t.index ["player2_participant_id"], name: "index_tournament_matches_on_player2_participant_id"
+    t.index ["tournament_id", "round_number", "slot_number"], name: "idx_tournament_matches_on_tid_round_slot", unique: true
+    t.index ["tournament_id", "round_number", "winner_participant_id"], name: "index_tournament_matches_on_round_completion_check", where: "(bye = false)"
+    t.index ["tournament_id", "round_number"], name: "index_tournament_matches_on_tournament_id_and_round_number"
+    t.index ["tournament_id"], name: "index_tournament_matches_on_tournament_id"
+    t.index ["winner_participant_id"], name: "index_tournament_matches_on_winner_participant_id", where: "(winner_participant_id IS NOT NULL)"
+    t.check_constraint "round_number > 0", name: "chk_tournament_matches_round_number_positive"
+    t.check_constraint "slot_number > 0", name: "chk_tournament_matches_slot_number_positive"
+    t.check_constraint "winner_participant_id IS NULL OR bye = true OR winner_participant_id = player1_participant_id OR winner_participant_id = player2_participant_id", name: "chk_tournament_matches_winner_is_a_player"
+  end
+
+  create_table "tournament_participants", force: :cascade do |t|
+    t.datetime "created_at", null: false
+    t.string "deposit_tx_hash"
+    t.boolean "deposited", default: false, null: false
+    t.integer "eliminated_at_round"
+    t.string "in_game_name", null: false
+    t.integer "seed"
+    t.bigint "tournament_id", null: false
+    t.datetime "updated_at", null: false
+    t.bigint "user_id", null: false
+    t.index ["eliminated_at_round"], name: "index_tournament_participants_on_eliminated_at_round", where: "(eliminated_at_round IS NOT NULL)"
+    t.index ["tournament_id", "id"], name: "index_tournament_participants_on_undeposited", where: "(deposited = false)"
+    t.index ["tournament_id", "seed"], name: "index_tournament_participants_on_tournament_id_and_seed"
+    t.index ["tournament_id", "user_id"], name: "index_tournament_participants_on_tournament_id_and_user_id", unique: true
+    t.index ["tournament_id"], name: "index_tournament_participants_on_tournament_id"
+    t.index ["user_id"], name: "index_tournament_participants_on_user_id"
+    t.check_constraint "eliminated_at_round IS NULL OR eliminated_at_round > 0", name: "chk_tournament_participants_eliminated_at_round_positive"
+  end
+
+  create_table "tournaments", force: :cascade do |t|
+    t.decimal "commission_rate", precision: 4, scale: 2, default: "3.5", null: false
+    t.datetime "completed_at"
+    t.datetime "created_at", null: false
+    t.bigint "creator_id", null: false
+    t.integer "current_round", default: 0, null: false
+    t.string "entry_fee_wei", null: false
+    t.bigint "game_id", null: false
+    t.string "invite_code"
+    t.integer "max_participants", null: false
+    t.jsonb "metadata"
+    t.boolean "private", default: false, null: false
+    t.string "prize_pool_model", null: false
+    t.string "prize_pool_wei", default: "0", null: false
+    t.datetime "started_at"
+    t.string "status", default: "draft", null: false
+    t.string "title", null: false
+    t.bigint "token_id", null: false
+    t.integer "total_rounds", null: false
+    t.datetime "updated_at", null: false
+    t.bigint "winner_id"
+    t.index ["created_at"], name: "index_tournaments_on_open_lobby_created_at", order: :desc, where: "(((status)::text = 'registration'::text) AND (private = false))"
+    t.index ["creator_id"], name: "index_tournaments_on_creator_id"
+    t.index ["game_id", "status"], name: "index_tournaments_on_game_id_and_status"
+    t.index ["game_id"], name: "index_tournaments_on_game_id"
+    t.index ["invite_code"], name: "index_tournaments_on_invite_code", unique: true, where: "(invite_code IS NOT NULL)"
+    t.index ["prize_pool_model"], name: "index_tournaments_on_prize_pool_model"
+    t.index ["status"], name: "index_tournaments_on_status"
+    t.index ["token_id"], name: "index_tournaments_on_token_id"
+    t.index ["winner_id"], name: "index_tournaments_on_winner_id"
+    t.check_constraint "commission_rate >= 0::numeric AND commission_rate <= 100::numeric", name: "chk_tournaments_commission_rate_range"
+    t.check_constraint "invite_code IS NULL OR length(invite_code::text) = 8 AND invite_code::text ~ '^[A-Z0-9]{8}$'::text", name: "chk_tournaments_invite_code_format"
+    t.check_constraint "max_participants = ANY (ARRAY[4, 8, 16, 32])", name: "chk_tournaments_max_participants_power_of_2"
+    t.check_constraint "private = false OR invite_code IS NOT NULL", name: "chk_tournaments_private_requires_invite_code"
+    t.check_constraint "prize_pool_model::text = ANY (ARRAY['per_match'::character varying, 'pooled'::character varying]::text[])", name: "chk_tournaments_prize_pool_model"
+    t.check_constraint "status::text = ANY (ARRAY['draft'::character varying, 'registration'::character varying, 'locked'::character varying, 'in_progress'::character varying, 'completed'::character varying, 'cancelled'::character varying]::text[])", name: "chk_tournaments_status_valid"
+    t.check_constraint "total_rounds = ANY (ARRAY[2, 3, 4, 5])", name: "chk_tournaments_total_rounds_valid"
   end
 
   create_table "user_game_settings", force: :cascade do |t|
@@ -269,6 +353,18 @@ ActiveRecord::Schema[8.1].define(version: 2026_03_04_200000) do
   add_foreign_key "oracle_transactions", "verifications"
   add_foreign_key "screenshots", "matches"
   add_foreign_key "screenshots", "users"
+  add_foreign_key "tournament_matches", "matches", on_delete: :nullify
+  add_foreign_key "tournament_matches", "tournament_matches", column: "next_match_id", on_delete: :nullify
+  add_foreign_key "tournament_matches", "tournament_participants", column: "player1_participant_id", on_delete: :nullify
+  add_foreign_key "tournament_matches", "tournament_participants", column: "player2_participant_id", on_delete: :nullify
+  add_foreign_key "tournament_matches", "tournament_participants", column: "winner_participant_id", on_delete: :nullify
+  add_foreign_key "tournament_matches", "tournaments", on_delete: :cascade
+  add_foreign_key "tournament_participants", "tournaments", on_delete: :cascade
+  add_foreign_key "tournament_participants", "users", on_delete: :restrict
+  add_foreign_key "tournaments", "games", on_delete: :restrict
+  add_foreign_key "tournaments", "tokens", on_delete: :restrict
+  add_foreign_key "tournaments", "users", column: "creator_id", on_delete: :restrict
+  add_foreign_key "tournaments", "users", column: "winner_id", on_delete: :nullify
   add_foreign_key "user_game_settings", "games"
   add_foreign_key "user_game_settings", "users"
   add_foreign_key "verifications", "matches"

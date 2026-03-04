@@ -38,6 +38,25 @@ See `patterns.md` for full architectural notes.
 
 - No vulnerabilities found as of 2026-03-04.
 
+## Tournaments Feature Audit (2026-03-04)
+
+- **MEDIUM: Race condition in Registrar** — `@tournament.reload.full?` is called outside the lock after the transaction commits. Multiple concurrent registrations can all see `full? == true` and each enqueue `LockTournamentJob`. The job is idempotent (checks `full?` and `registration?` before acting) so this is safe, but wasteful. The `full?` check should use the locked tournament object inside the transaction.
+- **MEDIUM: `generate_unique_invite_code` cross-table uniqueness check** — `Tournament.generate_unique_invite_code` also checks `Match.exists?(invite_code: code)`. This is a cross-table uniqueness guarantee; it is not enforced at the DB level. The DB unique index on `tournaments.invite_code` is table-scoped only. Acceptable for MVP but the cross-table check is untested logic.
+- **MEDIUM: `total_rounds` set on creation but not recomputed** — `Creator` calculates `total_rounds` as `Math.log2(max_participants).to_i` using the declared max. `BracketGenerator` recalculates from the actual number of participants using `next_power_of_2`. If a tournament is created for 16 but only 10 register before locking, the stored `total_rounds` (4) disagrees with the actual bracket rounds (4 — padded to 16, so same result here, but the two values come from different sources and could diverge under non-power-of-2 participant counts if ALLOWED_SIZES constraints are ever relaxed).
+- **MEDIUM: `next_power_of_2(0)` returns 0** — `0 & -1 == 0` evaluates true, returning 0. If a tournament somehow starts bracket generation with 0 participants, `Math.log2(0)` raises `Math::DomainError`. Defensive guard needed.
+- **LOW: Duplicate invite code generation logic** — `Tournament.generate_unique_invite_code` is a near-copy of `Match.generate_unique_invite_code`. Should be extracted to a shared module (e.g., `Concerns::InviteCodeGeneratable`).
+- **LOW: `cancel` AASM after callback sets `completed_at`** — semantically wrong: `completed_at` should record when a tournament completes, not when it is cancelled. Should use a dedicated `cancelled_at` column.
+- **LOW: `|| false` redundant on Boolean cast** — `TournamentsController#create` line 83: same pattern seen in previous private-matches audit. `ActiveModel::Type::Boolean.new.cast(params[:private])` already returns nil/false for falsey input; `|| false` is noise.
+- **LOW: `TournamentSerializer#viewer_is_participant?` iterates loaded association in Ruby** — calls `@record.tournament_participants.any? { |tp| tp.user_id == @viewer.id }`. If the association is not loaded this fires a query per serializer call. Should use `@record.tournament_participants.loaded? ? ... : exists?`.
+- **LOW: `TournamentMatch#fill_player_slot!` raises bare RuntimeError** — should raise a named error class (e.g., `TournamentMatch::SlotFullError < StandardError`) consistent with the rest of the codebase using specific error classes.
+- **LOW: `BracketGenerator#call` seeds participants in a separate loop before the main transaction** — the `each_with_index { p.update!(seed:) }` loop runs outside the transaction block, so seed assignment is not rolled back if bracket creation fails.
+- **LOW: `TournamentMatchSerializer#serialize_participant` triggers N+1 on `participant.user`** — each TournamentMatch serialization calls `participant.user.id` and `.display_name`. If `tournament_matches` are not eager-loaded with `player1_participant: :user` etc., this is an N+1. The `show` action does eager-load but `as_json_with_bracket` does not guard against unloaded associations.
+- **LOW: `AdvancementEngine#complete_tournament!` fires `:clean_match` trust event for the winner only** — no trust event is fired for any loser or other participants. Inconsistent with match-level trust scoring. Intentional or oversight?
+- **PATTERN: `LockTournamentJob` is idempotent** — guards with `return unless tournament.registration?` and `return unless tournament.full?`. Safe for re-enqueue from multiple concurrent Registrar calls.
+- **PATTERN: `AdvancementEngine` uses `with_lock` double-checked locking** — correct pattern, consistent with how other services handle concurrency.
+- **RUBOCOP: 8 `Layout/SpaceInsideArrayLiteralBrackets` offenses in `bracket_generator.rb`** — all auto-corrected with `rubocop -A`. No remaining offenses in tournament files.
+- **BRAKEMAN: No new warnings** — tournament code adds 0 new Brakeman findings.
+
 ## Private Matches Feature Audit (2026-03-04)
 
 - **MEDIUM: invite_code brute-force enumeration** — `show_by_invite` originally did `find_by!(invite_code:)` without scoping to `private: true`. A public match with a leaked invite code slug would have been discoverable. Fixed by adding `private: true` to the finder condition.

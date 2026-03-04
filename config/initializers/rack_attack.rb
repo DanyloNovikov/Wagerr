@@ -26,7 +26,7 @@ class Rack::Attack
   # Invite-code lookups — 20 per minute per IP.
   # This throttle is the primary defence against brute-forcing 8-char codes.
   throttle("invite/lookup", limit: 20, period: 60) do |req|
-    req.ip if req.path.start_with?("/invite/") && req.get?
+    req.ip if (req.path.start_with?("/invite/") || req.path.start_with?("/tournament-invite/")) && req.get?
   end
 
   # General API write throttle — 60 requests per minute per IP.

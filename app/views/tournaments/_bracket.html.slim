@@ -1,0 +1,21 @@
+- if tournament.tournament_matches.any?
+  .overflow-x-auto
+    .flex.gap-8.min-w-max.p-4
+      - (1..tournament.total_rounds).each do |round|
+        .flex.flex-col.gap-4
+          h4.text-sm.font-semibold.text-gray-400.mb-2 = "Round #{round}"
+          - tournament.tournament_matches.select { |m| m.round_number == round }.sort_by(&:slot_number).each do |tm|
+            .bg-gray-800.rounded.p-3.min-w-48
+              .flex.justify-between.text-sm
+                span = tm.player1_participant&.user&.display_name || "TBD"
+                - if tm.winner_participant_id == tm.player1_participant_id
+                  span.text-green-400 W
+              .flex.justify-between.text-sm.mt-1
+                span = tm.player2_participant&.user&.display_name || "TBD"
+                - if tm.winner_participant_id == tm.player2_participant_id
+                  span.text-green-400 W
+              - if tm.bye?
+                .text-xs.text-gray-500.mt-1 BYE
+- else
+  .text-center.text-gray-500.py-8
+    p Bracket will be generated when all players have registered.

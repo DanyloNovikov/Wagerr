@@ -1,0 +1,19 @@
+- content_for :title, "Tournaments"
+
+section.container.mx-auto.px-4.py-8
+  h1.text-3xl.font-bold.mb-6 Tournaments
+
+  .flex.gap-2.mb-6
+    - @games.each do |game|
+      = link_to game.name, tournaments_path(game: game.slug), \
+        class: "px-3 py-1 rounded-full text-sm #{game == @selected_game ? 'bg-indigo-600 text-white' : 'bg-gray-800 text-gray-300'}"
+
+  #tournament_list.grid.gap-4
+    = turbo_stream_from "tournaments_lobby"
+    - @tournaments.each do |tournament|
+      = render "tournaments/tournament_card", tournament: tournament
+
+  - if @has_next_page
+    .text-center.mt-6
+      = link_to "Load more", tournaments_path(cursor: @next_cursor, game: @selected_game&.slug), \
+        data: { turbo_stream: true }, class: "text-indigo-400 hover:text-indigo-300"
