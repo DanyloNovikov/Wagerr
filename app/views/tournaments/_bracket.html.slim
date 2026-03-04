@@ -1,21 +1,76 @@
 - if tournament.tournament_matches.any?
   .overflow-x-auto
-    .flex.gap-8.min-w-max.p-4
+    .tournament-bracket style="display:flex;gap:0;align-items:flex-start;padding:8px 4px;min-width:max-content"
       - (1..tournament.total_rounds).each do |round|
-        .flex.flex-col.gap-4
-          h4.text-sm.font-semibold.text-gray-400.mb-2 = "Round #{round}"
-          - tournament.tournament_matches.select { |m| m.round_number == round }.sort_by(&:slot_number).each do |tm|
-            .bg-gray-800.rounded.p-3.min-w-48
-              .flex.justify-between.text-sm
-                span = tm.player1_participant&.user&.display_name || "TBD"
-                - if tm.winner_participant_id == tm.player1_participant_id
-                  span.text-green-400 W
-              .flex.justify-between.text-sm.mt-1
-                span = tm.player2_participant&.user&.display_name || "TBD"
-                - if tm.winner_participant_id == tm.player2_participant_id
-                  span.text-green-400 W
-              - if tm.bye?
-                .text-xs.text-gray-500.mt-1 BYE
+        - round_matches = tournament.tournament_matches.select { |m| m.round_number == round }.sort_by(&:slot_number)
+        - is_last_round = round == tournament.total_rounds
+
+        / Round column — add right gap except for last column
+        .tournament-round style="display:flex;flex-direction:column;min-width:200px;margin-right:#{is_last_round ? '0' : '40px'}"
+          / Round header
+          div class="text-xs font-bold uppercase tracking-wider text-center mb-3 px-2 py-1.5 rounded-[var(--radius-md)]" style="color:var(--purple-light);background:rgba(139,92,246,0.1);border:1px solid rgba(139,92,246,0.15)"
+            - if is_last_round
+              | Final
+            - elsif round == tournament.total_rounds - 1
+              | Semi-Final
+            - else
+              = "Round #{round}"
+
+          / Match slots with connector lines
+          .tournament-round-slots style="display:flex;flex-direction:column;gap:0;flex:1"
+            - round_matches.each_with_index do |tm, idx|
+              - is_winner_p1 = tm.winner_participant_id.present? && tm.winner_participant_id == tm.player1_participant_id
+              - is_winner_p2 = tm.winner_participant_id.present? && tm.winner_participant_id == tm.player2_participant_id
+
+              / Slot wrapper with connector
+              div class="tournament-slot-wrapper" style="display:flex;align-items:center;margin-bottom:#{round_slot_gap(tournament.total_rounds, round)}"
+                / Match card
+                div class="tournament-slot surface" style="min-width:192px;padding:10px 12px;flex-shrink:0;#{tm.bye? ? 'opacity:0.6' : ''}"
+                  / Player 1
+                  .flex.items-center.justify-between.py-1
+                    .flex.items-center.gap-2.flex-1.min-w-0
+                      - if is_winner_p1
+                        span style="color:var(--green);font-size:12px" &#x2714;
+                      - elsif tm.winner_participant_id.present?
+                        span style="color:var(--text-faint);font-size:12px" &#x2715;
+                      - else
+                        span style="color:var(--text-faint);font-size:12px;opacity:0.4" &#x25CB;
+                      span class="text-xs truncate" style="color:#{is_winner_p1 ? 'var(--text-normal)' : (tm.winner_participant_id.present? ? 'var(--text-faint)' : 'var(--text-secondary)')};font-weight:#{is_winner_p1 ? '600' : 'normal'}"
+                        = tm.player1_participant&.user&.display_name || "TBD"
+                    - if tm.bye?
+                      span class="text-xs font-semibold px-1.5 py-0.5 rounded ml-2" style="background:rgba(139,92,246,0.15);color:var(--purple-light)" BYE
+
+                  / Divider
+                  div style="height:1px;background:rgba(139,92,246,0.08);margin:2px 0"
+
+                  / Player 2
+                  .flex.items-center.justify-between.py-1
+                    .flex.items-center.gap-2.flex-1.min-w-0
+                      - if is_winner_p2
+                        span style="color:var(--green);font-size:12px" &#x2714;
+                      - elsif tm.winner_participant_id.present?
+                        span style="color:var(--text-faint);font-size:12px" &#x2715;
+                      - else
+                        span style="color:var(--text-faint);font-size:12px;opacity:0.4" &#x25CB;
+                      span class="text-xs truncate" style="color:#{is_winner_p2 ? 'var(--text-normal)' : (tm.winner_participant_id.present? ? 'var(--text-faint)' : 'var(--text-secondary)')};font-weight:#{is_winner_p2 ? '600' : 'normal'}"
+                        = tm.player2_participant&.user&.display_name || "TBD"
+
+                  / Match status if linked
+                  - if tm.match.present?
+                    .flex.justify-end.mt-1.pt-1 style="border-top:1px solid rgba(139,92,246,0.06)"
+                      span class="text-xs px-1.5 py-0.5 rounded-[var(--radius-full)] #{match_status_class(tm.match.status)}"
+                        = tm.match.status.humanize
+
+                / Connector lines between rounds
+                - unless is_last_round
+                  div class="bracket-connector" style="width:32px;height:2px;background:rgba(139,92,246,0.2);flex-shrink:0"
+
 - else
-  .text-center.text-gray-500.py-8
-    p Bracket will be generated when all players have registered.
+  .text-center.py-12
+    .text-4xl.mb-3 &#x1F3C6;
+    p class="text-sm font-medium mb-1" style="color:var(--text-secondary)" Bracket not generated yet
+    p class="text-sm" style="color:var(--text-faint)"
+      - if tournament.registration?
+        | Bracket will be generated when all #{tournament.max_participants} players have registered.
+      - else
+        | Bracket will appear here once the tournament begins.

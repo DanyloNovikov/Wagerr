@@ -1,11 +1,37 @@
-= turbo_frame_tag dom_id(tournament)
-  .bg-gray-900.rounded-lg.p-4.border.border-gray-800
-    .flex.justify-between.items-start
-      div
-        h3.font-semibold.text-lg = link_to tournament.title, tournament_path(tournament)
-        .text-sm.text-gray-400
-          span = tournament.game.name
-          span.ml-2 = "#{tournament.participants_count}/#{tournament.max_participants}"
-      .text-right
-        .text-indigo-400.font-mono = tournament.entry_fee_display
-        .text-xs.text-gray-500 = tournament.prize_pool_model.humanize
+= link_to tournament_path(tournament), id: dom_id(tournament), class: "match-card"
+  .flex.items-center.justify-between.mb-3
+    span class="text-xs font-semibold uppercase tracking-wider" style="color:var(--purple-light)" = tournament.game.name
+    span class="text-xs font-medium px-2 py-0.5 rounded-[var(--radius-full)] #{tournament_status_class(tournament.status)}"
+      = tournament.status.humanize
+
+  div class="text-xl font-bold mb-3" style="color:var(--text-normal)"
+    = tournament.entry_fee_display
+  p class="text-xs mb-1" style="color:var(--text-faint)" Entry fee per player
+
+  .space-y-2.mt-3
+    / Player count with progress bar
+    div
+      .flex.items-center.justify-between.mb-1
+        span class="text-xs" style="color:var(--text-secondary)" Players
+        span class="text-xs font-semibold" style="color:var(--text-normal)"
+          = "#{tournament.participants_count}/#{tournament.max_participants}"
+      .w-full.rounded-full style="background:rgba(139,92,246,0.12);height:4px"
+        div style="height:4px;border-radius:9999px;background:var(--gradient-purple);width:#{[(tournament.participants_count.to_f / tournament.max_participants * 100).round, 100].min}%"
+
+    .flex.items-center.justify-between
+      span class="text-xs" style="color:var(--text-muted)" Format
+      span class="text-xs font-medium" style="color:var(--text-secondary)" Single Elimination
+
+    .flex.items-center.justify-between
+      span class="text-xs" style="color:var(--text-muted)" Prize
+      span class="text-xs font-medium" style="color:var(--text-secondary)" = tournament.prize_pool_model.humanize
+
+  .flex.items-center.justify-between.pt-3 style="border-top:1px solid rgba(139,92,246,0.1)"
+    span class="text-xs" style="color:var(--text-faint)"
+      | Created by
+      |
+      = tournament.creator.display_name
+    - if tournament.private?
+      span class="text-xs font-medium px-2 py-0.5 rounded-[var(--radius-full)] inline-flex items-center gap-1" style="background:rgba(139,92,246,0.15);color:var(--purple-light)"
+        span aria-hidden="true" &#x1F512;
+        | Private

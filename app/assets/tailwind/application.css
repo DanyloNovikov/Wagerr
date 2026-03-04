@@ -755,4 +755,59 @@ input[type="number"] {
   ::-webkit-scrollbar-thumb:hover {
     background: var(--purple-deep);
   }
+
+  /* ============ TOURNAMENT BRACKET ============ */
+
+  /* Status badges for tournament states */
+  .status-registration {
+    color: var(--yellow);
+    background: var(--yellow-muted);
+  }
+
+  .status-locked {
+    color: var(--orange);
+    background: var(--orange-muted);
+  }
+
+  .status-in-progress {
+    color: var(--purple-light);
+    background: var(--purple-muted);
+  }
+
+  .status-completed {
+    color: var(--green);
+    background: var(--green-muted);
+  }
+
+  /* Bracket layout — horizontal scroll container */
+  .tournament-bracket {
+    min-width: max-content;
+  }
+
+  /* A single round column */
+  .tournament-round {
+    display: flex;
+    flex-direction: column;
+    min-width: 200px;
+  }
+
+  /* Connector line between bracket rounds */
+  .bracket-connector {
+    width: 32px;
+    height: 2px;
+    background: rgba(139, 92, 246, 0.2);
+    flex-shrink: 0;
+    align-self: center;
+  }
+
+  /* Match slot card inside the bracket */
+  .tournament-slot {
+    min-width: 192px;
+    flex-shrink: 0;
+    transition: border-color 0.2s ease;
+  }
+
+  .tournament-slot:hover {
+    border-color: rgba(139, 92, 246, 0.25);
+  }
 }

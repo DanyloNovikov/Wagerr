@@ -1,19 +1,38 @@
-- content_for :title, "Tournaments"
+- content_for :title, "Tournament Lobby"
 
-section.container.mx-auto.px-4.py-8
-  h1.text-3xl.font-bold.mb-6 Tournaments
+/ Real-time tournament lobby stream
+= turbo_stream_from "tournaments_lobby"
 
-  .flex.gap-2.mb-6
+.max-w-6xl.mx-auto.px-4.py-8 data-controller="tournament-lobby-grid"
+  .flex.flex-col.sm:flex-row.items-start.sm:items-center.justify-between.mb-6
+    div
+      h1 class="text-xl font-bold" style="color:var(--text-normal)" Tournament Lobby
+      p class="text-sm mt-1" style="color:var(--text-muted)" Join a tournament and compete for the prize pool
+    = link_to create_tournament_path, class: "mt-3 sm:mt-0 btn-primary px-5 py-2.5 text-sm" do
+      | + Create Tournament
+
+  / Game Filter
+  .flex.items-center.gap-2.mb-6.overflow-x-auto.pb-1
+    = link_to "All Games", tournaments_path, class: (params[:game].blank? ? "filter-pill-active" : "filter-pill-inactive")
     - @games.each do |game|
-      = link_to game.name, tournaments_path(game: game.slug), \
-        class: "px-3 py-1 rounded-full text-sm #{game == @selected_game ? 'bg-indigo-600 text-white' : 'bg-gray-800 text-gray-300'}"
+      = link_to game.name, tournaments_path(game: game.slug), class: (params[:game] == game.slug ? "filter-pill-active" : "filter-pill-inactive")
 
-  #tournament_list.grid.gap-4
-    = turbo_stream_from "tournaments_lobby"
+  / Tournament Grid
+  #tournament_list.grid.grid-cols-1.sm:grid-cols-2.lg:grid-cols-3.gap-3
     - @tournaments.each do |tournament|
       = render "tournaments/tournament_card", tournament: tournament
 
-  - if @has_next_page
-    .text-center.mt-6
-      = link_to "Load more", tournaments_path(cursor: @next_cursor, game: @selected_game&.slug), \
-        data: { turbo_stream: true }, class: "text-indigo-400 hover:text-indigo-300"
+    - if @has_next_page
+      div#tournament_sentinel.col-span-full data-controller="infinite-scroll" \
+        data-infinite-scroll-url-value=tournaments_path(cursor: @next_cursor, game: @selected_game&.slug, format: :turbo_stream) \
+        data-infinite-scroll-grid-id-value="tournament_list" \
+        data-infinite-scroll-card-prefix-value="tournament_"
+        .flex.justify-center.py-6
+          .animate-pulse.text-sm style="color:var(--text-faint)" Loading...
+
+  / Empty state
+  .lobby-glass-panel.text-center.py-20 data-tournament-lobby-grid-target="empty" class=("hidden" if @tournaments.any?)
+    .text-5xl.mb-4 &#127942;
+    h3 class="text-base font-semibold mb-2" style="color:var(--text-secondary)" No open tournaments yet
+    p class="text-sm mb-6" style="color:var(--text-muted)" Be the first to create one!
+    = link_to "Create Tournament", create_tournament_path, class: "btn-primary px-6 py-2.5 text-sm"
