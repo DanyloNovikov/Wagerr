@@ -33,6 +33,21 @@
 
 ## Turbo Drive
 - `window.location.reload()` is banned — use `Turbo.visit(window.location.href, { action: "replace" })` instead
+- `window.location.href = url` is also banned — use `Turbo.visit(url)` for all navigation post-action
+
+## Tailwind Peer-Checked Toggle Pattern
+- The checkbox `peer` and its styled siblings must be in the same parent `.relative` div
+- **Critical:** Siblings that use `peer-checked:` variants must NOT have inline `style=` overriding the same property — inline styles win over Tailwind classes regardless of check state
+- Correct pattern: use Tailwind arbitrary value classes for the unchecked state (e.g., `bg-[rgba(139,92,246,0.2)]`) and `peer-checked:bg-[var(--purple)]` for the checked state — no `style=` on those elements
+- The radio-card pattern uses raw CSS (`.peer:checked ~ .radio-card` in `app/assets/tailwind/application.css`) rather than Tailwind variants — do not mix approaches
+
+## Partials Used in broadcast_replace_to
+- Never use `request.base_url` or `request.*` in partials that are targets of ActionCable broadcasts — `request` is not available in that context and raises `ActionView::Template::Error`
+- Use `*_url` route helpers instead (e.g., `match_invite_url(code: match.invite_code)`) — these work in both request and broadcast contexts if `default_url_options` is configured
+- Invite route: `match_invite_path/url(code: match.invite_code)` → `GET /invite/:code`
+
+## Accessibility
+- Emoji rendered as text via HTML entities (e.g., `&#x1F512;`) should have `aria-hidden="true"` on their wrapping span so screen readers don't announce them redundantly
 
 ## Key File Paths
 - `app/views/matches/show.html.slim` — match detail page, no wrapper div around partial

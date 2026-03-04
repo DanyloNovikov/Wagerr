@@ -21,7 +21,7 @@ const FIELD_MAP = {
 
 export default class extends Controller {
   static targets = ["gameRadio", "currencyRadio", "currencyLabel", "currencySuffix",
-                     "wagerInput", "inGameNameInput",
+                     "wagerInput", "inGameNameInput", "privateToggle",
                      "feeDisplay", "winningsDisplay", "wagerUsd", "feeUsd", "winningsUsd",
                      "status", "presets", "rulesDisplay", "rulesText",
                      "identifierLabel", "identifierHint"]
@@ -174,6 +174,7 @@ export default class extends Controller {
     const wagerWei = wager > 0 ? BigInt(Math.round(wager * (10 ** this.selectedDecimals))).toString() : "0"
     const inGameName = this.inGameNameInputTarget.value.trim()
     const currency = this.selectedCurrency
+    const isPrivate = this.hasPrivateToggleTarget && this.privateToggleTarget.checked
 
     // Step 1: Validate on backend + reserve match ID
     this.showStatus("Validating...", "loading")
@@ -190,6 +191,7 @@ export default class extends Controller {
           wager_amount_wei: wagerWei,
           in_game_name: inGameName,
           currency: currency,
+          private: isPrivate,
         })
       })
 
@@ -229,6 +231,7 @@ export default class extends Controller {
           currency: currency,
           reserved_match_id: reserved_match_id,
           deposit_tx_hash: txHash,
+          private: isPrivate,
         })
       })
 
@@ -236,7 +239,7 @@ export default class extends Controller {
 
       if (createResp.ok) {
         this.showStatus("Match created! Redirecting...", "success")
-        setTimeout(() => { window.location.href = `/matches/${createData.match.id}` }, 1000)
+        setTimeout(() => { Turbo.visit(`/matches/${createData.match.id}`) }, 1000)
       } else {
         this.showStatus("Match creation failed after deposit. Contact support.", "error")
       }

@@ -6,12 +6,28 @@
         span class="text-sm font-semibold" style="color:var(--purple-light)" = match.game.name
         span class="text-xs font-medium px-2.5 py-1 rounded-[var(--radius-full)] #{match_status_class(match.status)}"
           = match.status.humanize
+        - if match.private?
+          span class="text-xs font-medium px-2.5 py-1 rounded-[var(--radius-full)] inline-flex items-center gap-1" style="background:rgba(139,92,246,0.15);color:var(--purple-light)"
+            span aria-hidden="true" &#x1F512;
+            | Private
       span class="text-xs font-medium" style="color:var(--text-faint)" Match ##{match.id}
 
     div class="text-3xl font-bold mb-2" style="color:var(--text-normal)" = match.wager_display
     div class="text-sm" style="color:var(--text-faint)"
       | Commission: #{match.commission_rate}% &middot; Created:
       time data-controller="local-time" data-local-time-format-value="short" datetime=match.created_at.iso8601 = match.created_at.strftime("%b %d, %H:%M UTC")
+
+  / Invite Link (private matches, waiting for opponent)
+  - if match.private? && match.invite_code.present? && match.waiting?
+    .surface.p-4.mb-4 style="border:1px solid rgba(139,92,246,0.2);background:rgba(139,92,246,0.06)"
+      .flex.items-center.gap-2.mb-3
+        span style="font-size:16px" &#x1F517;
+        span class="text-xs font-bold uppercase tracking-wider" style="color:var(--purple-light)" Invite Link
+      p class="text-xs mb-3" style="color:var(--text-faint)" Share this link with your opponent to join the match:
+      div class="flex items-center gap-2" data-controller="clipboard" data-clipboard-text-value=match_invite_url(code: match.invite_code) data-action="click->clipboard#copy" style="cursor:pointer;padding:10px 14px;background:rgba(0,0,0,0.2);border-radius:8px;border:1px solid rgba(139,92,246,0.1)"
+        span class="text-sm font-mono flex-1" style="color:var(--purple-light);word-break:break-all" = match_invite_url(code: match.invite_code)
+        svg.w-4.h-4.flex-shrink-0 data-clipboard-target="icon" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" style="color:var(--text-faint)"
+          path stroke-linecap="round" stroke-linejoin="round" d="M15.666 3.888A2.25 2.25 0 0 0 13.5 2.25h-3c-1.03 0-1.9.693-2.166 1.638m7.332 0c.055.194.084.4.084.612v0a.75.75 0 0 1-.75.75H9.75a.75.75 0 0 1-.75-.75v0c0-.212.03-.418.084-.612m7.332 0c.646.049 1.288.11 1.927.184 1.1.128 1.907 1.077 1.907 2.185V19.5a2.25 2.25 0 0 1-2.25 2.25H6.75A2.25 2.25 0 0 1 4.5 19.5V6.257c0-1.108.806-2.057 1.907-2.185a48.208 48.208 0 0 1 1.927-.184"
 
   / Deposit Status (only shown when challenger joined and deposits are pending)
   - if match.pending_deposits?

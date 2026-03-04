@@ -24,6 +24,8 @@ gem "aasm"
 gem "jwt"
 # HTTP client for Game API verification
 gem "faraday"
+# Rate limiting and throttling
+gem "rack-attack"
 # Tailwind CSS
 gem "tailwindcss-rails"
 # Slim template engine (faster than HAML/ERB)

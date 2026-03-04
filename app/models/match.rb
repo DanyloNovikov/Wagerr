@@ -10,7 +10,9 @@
 #  completed_at      :datetime
 #  contract_match_id :string
 #  dispute_reason    :string
+#  invite_code       :string
 #  metadata          :json
+#  private           :boolean          default(FALSE), not null
 #  started_at        :datetime
 #  status            :string           default("waiting"), not null
 #  wager_amount_wei  :string           not null
@@ -35,7 +37,7 @@ class Match < ApplicationRecord
   validates :commission_rate, numericality: { greater_than_or_equal_to: 0, less_than_or_equal_to: 100 }
 
   scope :open_lobby, -> {
-    where(status: "waiting")
+    where(status: "waiting", private: false)
       .where("EXISTS (SELECT 1 FROM match_players WHERE match_players.match_id = matches.id AND match_players.role = 'creator' AND match_players.deposited = TRUE)")
       .order(created_at: :desc)
   }
@@ -134,6 +136,23 @@ class Match < ApplicationRecord
 
   def both_deposited?
     match_players.where(deposited: true).count >= 2
+  end
+
+  def self.generate_unique_invite_code
+    loop do
+      code = SecureRandom.alphanumeric(8).upcase
+      return code unless exists?(invite_code: code)
+    end
+  end
+
+  def generate_invite_code!
+    update!(invite_code: self.class.generate_unique_invite_code)
+  rescue ActiveRecord::RecordNotUnique
+    retry
+  end
+
+  def invite_path
+    Rails.application.routes.url_helpers.match_invite_path(code: invite_code) if invite_code.present?
   end
 
   private

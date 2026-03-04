@@ -37,3 +37,14 @@ See `patterns.md` for full architectural notes.
 ## Bundler Audit
 
 - No vulnerabilities found as of 2026-03-04.
+
+## Private Matches Feature Audit (2026-03-04)
+
+- **MEDIUM: invite_code brute-force enumeration** — `show_by_invite` originally did `find_by!(invite_code:)` without scoping to `private: true`. A public match with a leaked invite code slug would have been discoverable. Fixed by adding `private: true` to the finder condition.
+- **LOW: `invite_path` returned a hard-coded string** — `"/invite/#{invite_code}"` bypasses the router; path helpers should be used. Fixed to use `Rails.application.routes.url_helpers.match_invite_path`.
+- **LOW: `|| false` on Boolean cast is redundant** — `ActiveModel::Type::Boolean.new.cast(nil)` already returns `nil` (falsey); the `|| false` coercion was harmless but noisy. Removed.
+- **LOW: `generate_invite_code!` used `unless` inside a loop** — `next if` is the idiomatic Ruby form for loop guard clauses. Refactored.
+- **PATTERN: `generate_invite_code!` is called inside the transaction in `Matches::Creator`** — correct placement; ensures invite code is always set before the transaction commits or rolls back atomically.
+- **PATTERN: `private` column name** — `private` is a Ruby reserved keyword on Object; AR generates `private?` predicate correctly but the column name is not intrinsically dangerous in Rails. No change needed.
+- **DB: partial unique index on `invite_code`** — `WHERE invite_code IS NOT NULL` is correct and efficient; NULL rows don't compete.
+- **Serializer: `invite_code` exposed to all callers** — `MatchSerializer` returns `invite_code` unconditionally. For opponents who haven't joined yet this is fine (they need it to join); post-match the code is inert. Acceptable risk, monitor if feature expands.

@@ -4,6 +4,8 @@ module LobbyBroadcastable
   extend ActiveSupport::Concern
 
   def broadcast_lobby_prepend
+    return if self.private?
+
     broadcast_prepend_to("lobby", target: "lobby_matches", partial: "matches/match_card", locals: { match: self })
     broadcast_prepend_to("lobby_game_#{game.slug}", target: "lobby_matches", partial: "matches/match_card", locals: { match: self })
   rescue => e

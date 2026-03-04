@@ -31,6 +31,26 @@ class MatchesController < ApplicationController
 
   def show; end
 
+  def show_by_invite
+    code = params[:code].to_s
+
+    # Reject malformed codes before hitting the database.  Valid codes are
+    # exactly 8 uppercase alphanumeric characters (A-Z0-9) — any other input
+    # is a probe or a typo.  Returning 404 here is indistinguishable from a
+    # missing code, so no information is leaked.
+    unless code.match?(/\A[A-Z0-9]{8}\z/)
+      raise ActiveRecord::RecordNotFound
+    end
+
+    # Scope to private: true so that a public match's numeric ID (or other
+    # data) cannot be surfaced through this unauthenticated endpoint.
+    # find_by! raises RecordNotFound automatically, which ApplicationController
+    # rescues uniformly.
+    @match = Match.includes(:game, :token, :winner, :verifications, match_players: :user)
+                  .find_by!(invite_code: code, private: true)
+    render :show
+  end
+
   def validate
     game = Game.active.find_by(slug: params[:game_slug])
     token_record = Token.available.find_by(code: params[:currency] || "STRK")
@@ -60,10 +80,11 @@ class MatchesController < ApplicationController
       user: current_jwt_user, game: game,
       wager_amount_wei: params[:wager_amount_wei], in_game_name: params[:in_game_name],
       currency: params[:currency], reserved_id: params[:reserved_match_id],
-      deposit_tx_hash: params[:deposit_tx_hash], profile_data: profile
+      deposit_tx_hash: params[:deposit_tx_hash], profile_data: profile,
+      private_match: ActiveModel::Type::Boolean.new.cast(params[:private]) || false
     ).call
 
-    render json: { match: MatchSerializer.new(match).as_json }, status: :created
+    render json: { match: MatchSerializer.new(match, viewer: current_jwt_user).as_json }, status: :created
   end
 
   def join
@@ -75,12 +96,12 @@ class MatchesController < ApplicationController
       profile_data: profile
     ).call
 
-    render json: { match: MatchSerializer.new(match).as_json }
+    render json: { match: MatchSerializer.new(match, viewer: current_jwt_user).as_json }
   end
 
   def cancel
     match = Matches::Canceller.new(user: current_jwt_user, match: @match).call
-    render json: { match: MatchSerializer.new(match).as_json }
+    render json: { match: MatchSerializer.new(match, viewer: current_jwt_user).as_json }
   end
 
   def confirm_deposit
@@ -133,7 +154,7 @@ class MatchesController < ApplicationController
       .limit([ (params[:per_page].to_i.nonzero? || 20), 100 ].min)
       .offset([ params[:offset].to_i, 0 ].max)
 
-    render json: { matches: MatchSerializer.many(matches) }
+    render json: { matches: matches.map { |m| MatchSerializer.new(m, viewer: current_jwt_user).as_json } }
   end
 
   private
