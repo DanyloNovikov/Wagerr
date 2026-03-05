@@ -4,11 +4,11 @@ export default class extends Controller {
   static targets = ["empty"]
 
   connect() {
+    const grid = document.getElementById("lobby_matches")
+    if (!grid) return
+
     this.observer = new MutationObserver(() => this.toggleEmpty())
-    this.observer.observe(
-      document.getElementById("lobby_matches"),
-      { childList: true }
-    )
+    this.observer.observe(grid, { childList: true })
     this.toggleEmpty()
   }
 

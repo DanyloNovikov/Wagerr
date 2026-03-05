@@ -2,13 +2,13 @@
   .space-y-6
     / Title
     div data-field="title"
-      label class="block text-xs font-bold uppercase tracking-wider mb-3" style="color:var(--purple-light)" for="tournament_title" Tournament Title
+      label.block.text-xs.font-bold.uppercase.tracking-wider.mb-3 for="tournament_title" style="color:var(--purple-light)" Tournament Title
       input.input-field#tournament_title type="text" placeholder="e.g. Friday Night Chess Open" maxlength="60" data-create-tournament-target="titleInput"
       p class="text-xs mt-1.5" style="color:var(--text-faint)" 2–60 characters
 
     / Game Selection
-    div data-field="game_slug"
-      label class="block text-xs font-bold uppercase tracking-wider mb-3" style="color:var(--purple-light)" Game
+    fieldset data-field="game_slug"
+      legend class="text-xs font-bold uppercase tracking-wider mb-3" style="color:var(--purple-light)" Game
       .grid.grid-cols-2.gap-3
         - @games.each do |game|
           label.cursor-pointer
@@ -29,8 +29,8 @@
         div data-create-tournament-target="rulesText"
 
     / Max Participants
-    div data-field="max_participants"
-      label class="block text-xs font-bold uppercase tracking-wider mb-3" style="color:var(--purple-light)" Max Players
+    fieldset data-field="max_participants"
+      legend class="text-xs font-bold uppercase tracking-wider mb-3" style="color:var(--purple-light)" Max Players
       .grid.grid-cols-4.gap-3
         - [4, 8, 16, 32].each do |n|
           label.cursor-pointer
@@ -41,8 +41,8 @@
                 = "#{(Math.log2(n)).to_i} rounds"
 
     / Currency Selection
-    div data-field="currency"
-      label class="block text-xs font-bold uppercase tracking-wider mb-3" style="color:var(--purple-light)" Currency
+    fieldset data-field="currency"
+      legend class="text-xs font-bold uppercase tracking-wider mb-3" style="color:var(--purple-light)" Currency
       .grid.grid-cols-3.gap-3
         - @tokens.each_with_index do |token, i|
           label.cursor-pointer
@@ -57,24 +57,24 @@
     / Entry Fee Amount
     - default_token = @tokens.first
     div data-field="entry_fee_amount"
-      label class="block text-xs font-bold uppercase tracking-wider mb-3" style="color:var(--purple-light)"
+      label.block.text-xs.font-bold.uppercase.tracking-wider.mb-3 for="tournament_entry_fee" style="color:var(--purple-light)"
         | Entry Fee (
         span data-create-tournament-target="currencyLabel" = default_token&.code
         | )
       .relative
-        input.input-field type="text" inputmode="decimal" pattern="[0-9]*\.?[0-9]*" placeholder="10" data-create-tournament-target="entryFeeInput"
+        input.input-field#tournament_entry_fee type="text" inputmode="decimal" pattern="[0-9]*\.?[0-9]*" placeholder="10" data-create-tournament-target="entryFeeInput"
         span class="absolute right-3 top-1/2 -translate-y-1/2 text-xs font-medium" style="color:var(--text-faint)" data-create-tournament-target="currencySuffix" = default_token&.code
-      span class="hidden block text-xs mt-1.5" style="color:var(--text-faint)" data-create-tournament-target="entryFeeUsd"
+      span class="hidden text-xs mt-1.5" style="color:var(--text-faint)" data-create-tournament-target="entryFeeUsd"
       .flex.items-center.gap-2.mt-3 data-create-tournament-target="presets"
         - [10, 25, 50, 100, 250].each do |amount|
-          button class="btn-preset" type="button" data-action="create-tournament#setEntryFee" data-amount=amount
+          button.btn-preset type="button" data-action="create-tournament#setEntryFee" data-amount=amount
             span.preset-amount = amount
             |
             span.preset-currency = default_token&.code
 
     / Prize Pool Model
-    div data-field="prize_pool_model"
-      label class="block text-xs font-bold uppercase tracking-wider mb-3" style="color:var(--purple-light)" Prize Pool Model
+    fieldset data-field="prize_pool_model"
+      legend class="text-xs font-bold uppercase tracking-wider mb-3" style="color:var(--purple-light)" Prize Pool Model
       .grid.grid-cols-1.gap-3.sm:grid-cols-2
         label.cursor-pointer
           input.hidden.peer type="radio" name="prize_pool_model" value="per_match" data-create-tournament-target="prizeModelRadio" data-action="create-tournament#prizeModelChanged" checked=true

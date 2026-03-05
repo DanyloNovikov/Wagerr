@@ -14,8 +14,6 @@ class PagesController < ApplicationController
   end
 
   def my_matches
-    @status_filter = params[:status]
-    @games = Game.active.order(:position, :name)
   end
 
   def create_match

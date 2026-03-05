@@ -10,6 +10,7 @@ html.h-full
     meta name="escrow-contract-address" content=(Chain.current_escrow_contract_address || "")
     = csrf_meta_tags
     = csp_meta_tag
+    = action_cable_meta_tag
     = yield :head
     link rel="icon" href="/icon.png" type="image/png"
     link rel="icon" href="/icon.svg" type="image/svg+xml"

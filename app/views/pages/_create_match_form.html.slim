@@ -1,8 +1,8 @@
 .surface.p-6 data-controller="create-match"
   .space-y-6
     / Game Selection
-    div data-field="game"
-      label class="block text-xs font-bold uppercase tracking-wider mb-3" style="color:var(--purple-light)" Game
+    fieldset data-field="game"
+      legend class="text-xs font-bold uppercase tracking-wider mb-3" style="color:var(--purple-light)" Game
       .grid.grid-cols-2.gap-3
         - @games.each do |game|
           label.cursor-pointer
@@ -23,8 +23,8 @@
         div data-create-match-target="rulesText"
 
     / Currency Selection
-    div data-field="currency"
-      label class="block text-xs font-bold uppercase tracking-wider mb-3" style="color:var(--purple-light)" Currency
+    fieldset data-field="currency"
+      legend class="text-xs font-bold uppercase tracking-wider mb-3" style="color:var(--purple-light)" Currency
       .grid.grid-cols-3.gap-3
         - @tokens.each_with_index do |token, i|
           label.cursor-pointer
@@ -39,14 +39,14 @@
     / Wager Amount
     - default_token = @tokens.first
     div data-field="wager_amount"
-      label class="block text-xs font-bold uppercase tracking-wider mb-3" style="color:var(--purple-light)"
+      label.block.text-xs.font-bold.uppercase.tracking-wider.mb-3 for="match_wager" style="color:var(--purple-light)"
         | Wager Amount (
         span data-create-match-target="currencyLabel" = default_token&.code
         | )
       .relative
-        input.input-field type="text" inputmode="decimal" pattern="[0-9]*\.?[0-9]*" placeholder="10" data-create-match-target="wagerInput"
+        input.input-field#match_wager type="text" inputmode="decimal" pattern="[0-9]*\.?[0-9]*" placeholder="10" data-create-match-target="wagerInput"
         span class="absolute right-3 top-1/2 -translate-y-1/2 text-xs font-medium" style="color:var(--text-faint)" data-create-match-target="currencySuffix" = default_token&.code
-      span class="hidden block text-xs mt-1.5" style="color:var(--text-faint)" data-create-match-target="wagerUsd"
+      span class="hidden text-xs mt-1.5" style="color:var(--text-faint)" data-create-match-target="wagerUsd"
       .flex.items-center.gap-2.mt-3 data-create-match-target="presets"
         - [10, 25, 50, 100, 250].each do |amount|
           button.btn-preset type="button" data-action="create-match#setWager" data-amount=amount
@@ -56,10 +56,10 @@
 
     / In-Game Name
     div data-field="in_game_name"
-      label class="block text-xs font-bold uppercase tracking-wider mb-3" style="color:var(--purple-light)"
+      label.block.text-xs.font-bold.uppercase.tracking-wider.mb-3 for="match_in_game_name" style="color:var(--purple-light)"
         | Your
         span data-create-match-target="identifierLabel"  In-Game Name
-      input.input-field type="text" placeholder="e.g. Player#12345" data-create-match-target="inGameNameInput"
+      input.input-field#match_in_game_name type="text" placeholder="e.g. Player#12345" data-create-match-target="inGameNameInput"
       p class="text-xs mt-2" style="color:var(--text-faint)" data-create-match-target="identifierHint" Must match exactly what appears on the game's result screen
 
     / Private Match Toggle
