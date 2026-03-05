@@ -1,11 +1,12 @@
 import { Controller } from "@hotwired/stimulus"
+import { confirmModal } from "helpers/confirm_modal"
 
 export default class extends Controller {
   static targets = ["button", "status"]
   static values = { matchId: Number }
 
   async cancel() {
-    if (!window.confirm("Are you sure you want to cancel this match? Deposits will be refunded.")) return
+    if (!await confirmModal("Are you sure you want to cancel this match? Deposits will be refunded.", { confirm: "Cancel Match", variant: "danger" })) return
 
     const authToken = localStorage.getItem("starkzeal_token")
     if (!authToken) {

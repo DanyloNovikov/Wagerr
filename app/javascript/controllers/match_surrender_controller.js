@@ -1,11 +1,12 @@
 import { Controller } from "@hotwired/stimulus"
+import { confirmModal } from "helpers/confirm_modal"
 
 export default class extends Controller {
   static targets = ["button", "status"]
   static values = { matchId: Number }
 
   async surrender() {
-    if (!window.confirm("Are you sure you want to surrender? Your opponent will win the wager.")) return
+    if (!await confirmModal("Are you sure you want to surrender? Your opponent will win the wager.", { confirm: "Surrender", variant: "danger" })) return
 
     const authToken = localStorage.getItem("starkzeal_token")
     if (!authToken) {
