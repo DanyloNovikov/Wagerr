@@ -6,7 +6,7 @@
   / Not authenticated — connect wallet prompt
   div data-auth-gate-target="unauthenticated"
     .surface.p-10.text-center
-      .text-4xl.mb-4 &#128274;
+      div.text-4xl.mb-4 aria-hidden="true" &#128274;
       h3 class="text-base font-semibold mb-2" style="color:var(--text-secondary)" Connect your wallet
       p class="text-sm mb-6" style="color:var(--text-muted)" You need to connect a Starknet wallet to create a tournament
       button class="btn-primary px-6 py-2.5 text-sm" data-action="auth-gate#connectWallet"

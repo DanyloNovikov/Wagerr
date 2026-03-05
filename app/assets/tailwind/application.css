@@ -189,6 +189,7 @@ input[type="number"] {
 
   .surface-inset {
     background: var(--bg-darkest);
+    border: 1px solid rgba(139, 92, 246, 0.08);
     border-radius: var(--radius-md);
   }
 
@@ -756,7 +757,128 @@ input[type="number"] {
     background: var(--purple-deep);
   }
 
+  /* ============ TOURNAMENT ============ */
+
+  /* Stat tile — used in tournament show stats grid and similar info grids */
+  .stat-tile {
+    padding: 12px 16px;
+    background: rgba(139, 92, 246, 0.06);
+    border: 1px solid rgba(139, 92, 246, 0.08);
+    border-radius: var(--radius-md);
+  }
+
+  /* Surface highlight — stronger purple border, used for invite links and featured panels */
+  .surface-highlight {
+    background: rgba(139, 92, 246, 0.06);
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+    border: 1px solid rgba(139, 92, 246, 0.2);
+    border-radius: var(--radius-md);
+  }
+
+  /* Surface success — green-bordered surface for registration confirmation, winner panels */
+  .surface-success {
+    background: rgba(35, 165, 90, 0.06);
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+    border: 1px solid rgba(35, 165, 90, 0.3);
+    border-radius: var(--radius-md);
+  }
+
+  /* Surface rules — subtle rules/info block (game rules, contextual info) */
+  .surface-rules {
+    background: rgba(139, 92, 246, 0.06);
+    border: 1px solid rgba(139, 92, 246, 0.12);
+    border-radius: var(--radius-md);
+  }
+
+  /* Participant card — player row inside participant grids */
+  .participant-card {
+    @apply flex items-center justify-between px-3 py-2.5;
+    background: rgba(139, 92, 246, 0.06);
+    border: 1px solid rgba(139, 92, 246, 0.08);
+    border-radius: var(--radius-md);
+  }
+
+  /* Registered notice — green confirmation tile (you are registered, etc.) */
+  .notice-success {
+    @apply flex items-center gap-2;
+    padding: 12px 16px;
+    background: rgba(35, 165, 90, 0.08);
+    border: 1px solid rgba(35, 165, 90, 0.2);
+    border-radius: var(--radius-md);
+  }
+
+  /* Private badge — lock icon + "Private" label pill */
+  .badge-private {
+    @apply inline-flex items-center gap-1 text-xs font-medium px-2.5 py-1;
+    border-radius: var(--radius-full);
+    background: rgba(139, 92, 246, 0.15);
+    color: var(--purple-light);
+  }
+
+  /* Clipboard row — copyable URL row inside invite link panels */
+  .clipboard-row {
+    @apply flex items-center gap-2 cursor-pointer;
+    padding: 10px 14px;
+    background: rgba(0, 0, 0, 0.2);
+    border: 1px solid rgba(139, 92, 246, 0.1);
+    border-radius: var(--radius-md);
+  }
+
+  /* Toggle label row — the row wrapping a toggle switch with label text */
+  .toggle-row {
+    @apply flex items-center justify-between cursor-pointer px-4 py-3;
+    background: rgba(139, 92, 246, 0.04);
+    border: 1px solid rgba(139, 92, 246, 0.08);
+    border-radius: var(--radius-md);
+  }
+
+  /* Preset amount button — quick-pick amount buttons in wager/fee forms */
+  .btn-preset {
+    @apply text-xs font-medium px-3 py-1.5 transition-all duration-200;
+    background: var(--purple-muted);
+    color: var(--purple-light);
+    border: 1px solid rgba(139, 92, 246, 0.1);
+    border-radius: var(--radius-md);
+  }
+
+  .btn-preset:hover {
+    background: rgba(139, 92, 246, 0.25);
+    border-color: rgba(139, 92, 246, 0.3);
+  }
+
+  /* Danger action button — cancel / surrender inside match panels */
+  .btn-danger-soft {
+    @apply w-full py-2.5 text-sm font-semibold cursor-pointer transition-colors duration-200;
+    background: rgba(218, 55, 60, 0.12);
+    color: var(--red);
+    border: 1px solid rgba(218, 55, 60, 0.25);
+    border-radius: var(--radius-md);
+  }
+
+  .btn-danger-soft:hover {
+    background: rgba(218, 55, 60, 0.2);
+    border-color: rgba(218, 55, 60, 0.4);
+  }
+
   /* ============ TOURNAMENT BRACKET ============ */
+
+  /* Bracket round header badge */
+  .bracket-round-header {
+    @apply text-xs font-bold uppercase tracking-wider text-center mb-3 px-2 py-1.5;
+    color: var(--purple-light);
+    background: rgba(139, 92, 246, 0.1);
+    border: 1px solid rgba(139, 92, 246, 0.15);
+    border-radius: var(--radius-md);
+  }
+
+  /* Bracket slot divider line between players */
+  .bracket-divider {
+    height: 1px;
+    background: rgba(139, 92, 246, 0.08);
+    margin: 2px 0;
+  }
 
   /* Status badges for tournament states */
   .status-registration {

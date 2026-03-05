@@ -220,6 +220,12 @@ export default class extends Controller {
     }
   }
 
+  escapeHtml(str) {
+    const div = document.createElement("div")
+    div.textContent = str
+    return div.innerHTML
+  }
+
   formatAmount(value) {
     // Clean display: no trailing zeros, max 4 decimal places
     if (value === 0) return "0"
@@ -353,7 +359,7 @@ export default class extends Controller {
         border:1px solid rgba(218,55,60,0.15);border-radius:6px;
         animation:fadeIn 0.25s ease;
       `
-      errorEl.innerHTML = `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>${message}`
+      errorEl.innerHTML = `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>${this.escapeHtml(message)}`
       container.appendChild(errorEl)
 
       if (!firstField) firstField = el
@@ -385,7 +391,7 @@ export default class extends Controller {
     }
     const s = styles[type] || styles.error
     const el = this.statusTarget
-    el.innerHTML = `<span>${s.icon}</span> ${message}`
+    el.innerHTML = `<span>${s.icon}</span> ${this.escapeHtml(message)}`
     el.style.cssText = `
       display:flex;align-items:center;justify-content:center;gap:0.5rem;
       padding:0.75rem 1rem;margin-top:1rem;font-size:0.875rem;font-weight:500;
