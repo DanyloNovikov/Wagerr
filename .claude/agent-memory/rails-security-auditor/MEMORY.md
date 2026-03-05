@@ -58,4 +58,32 @@ See topic files for detail. Lines after 200 are truncated — keep this concise.
 - AdvancementEngine accepts arbitrary winner_participant with no match-membership check (HIGH)
 - generate_unique_invite_code cross-checks Match model — TOCTOU and hidden dependency (HIGH)
 
+## Starknet Shell Services (2026-03-05 audit)
+- `Open3.capture3(*array)` pattern is correct — no shell injection. Risk is argument injection via unvalidated calldata values.
+- `contract_match_id` is a string column, admin-editable. Always validate with `Integer(val, 10)` before passing to TransactionSender. A zero or non-integer value silently targets wrong on-chain match (HIGH — UNRESOLVED).
+- `JwtSecret.key` returns raw `secret_key_base` — should use `key_generator.generate_key("starkzeal_jwt_signing", 32)` for key isolation (MEDIUM — UNRESOLVED).
+- `URL_RE` regex has potential ReDoS on path segment — replace with `URI.parse` check (MEDIUM — UNRESOLVED).
+- Error messages from `validate_address!` / `validate_url!` / starkli stderr echo input into exceptions and DB oracle_tx.error_message — strip before raising (MEDIUM — UNRESOLVED).
+- `TokenAmountFormatter.display` uses Float division — loses precision for amounts > 2^53 wei. Use BigDecimal (MEDIUM — UNRESOLVED).
+- `broadcast_match_content` is now a model method used broadly — all callers inherit unauthenticated stream risk. Stream name `match_#{id}` is guessable. Use signed streams (LOW — TRACKED).
+- `STARKLI_PATH` uses `File.expand_path("~")` — sensitive to `HOME` env var override in containers (INFO).
+- `FELT_DECIMAL_RE` admits values > Starknet field prime — add numeric range check (LOW — UNRESOLVED).
+- `InviteCodeGenerator.generate_unique` has unbounded loop — add max_attempts guard (LOW — UNRESOLVED).
+
+## Support Feature Security (2026-03-05 audit — FIXED, all actionable findings resolved)
+- Race condition in `SupportTicketChannel#rate_limited?`: read+write not atomic — TTL renewed on every write. FIXED: use `cache.write(key, 0, unless_exist: true)` then `cache.increment(key)`.
+- `initial_body` had no validation in `TicketCreationValidator` (presence + length). FIXED: added `Rules::Presence` + `Rules::Length` rules, and pass `initial_body:` from `TicketCreator` to validator.
+- `match_id` in ticket creation validated only existence, not user membership. FIXED: scoped to `match_players` join on `user_id`.
+- Nil-user guard in validator iterated all rules before raising. FIXED: raise `ValidationError` immediately in first rule so subsequent rules never see nil user.
+- `SupportAdminChannel#reply` allowed writes to closed/resolved tickets. FIXED: added `ticket.accepting_messages?` guard before body processing.
+- `_appendMessage` in JS used `innerHTML` with user data (mitigated by `_escapeHtml`, but fragile). FIXED: replaced with explicit `createElement`/`textContent` DOM construction.
+- `SupportAdminChannel` broadcasts to static `support_admin` stream — correct, admin-only gate is in `subscribed`. No action needed.
+- `ApplicationCable::Connection` dual JWT+Warden auth: correct. JWT via `request.params[:token]`, admin via Warden session. Rejects if neither present.
+- Migration constraints: status check constraint and partial unique index (one active ticket per user) are correct and complete.
+
+## Patterns to Watch (additions from Support audit)
+- ActionCable rate limiting MUST use `cache.write(unless_exist:)` + `cache.increment` — never read-then-write which resets TTL and is non-atomic.
+- Admin channels must guard state-transition methods (reply, resolve) with the same `accepting_messages?` check as user channels.
+- `BaseValidator` nil-user guard pattern: always raise immediately in first rule, do not rely on `&&` guards in subsequent rules.
+
 See: security-findings.md for full audit trail.

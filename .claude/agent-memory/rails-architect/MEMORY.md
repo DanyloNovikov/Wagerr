@@ -1,7 +1,7 @@
 # Rails Architect Memory — StarkZeal
 
-## Codebase Status (as of 2026-03-04)
-Single initial commit. Clean slate beyond core match lifecycle.
+## Codebase Status (as of 2026-03-05)
+Active development. Helper module extraction refactoring completed (reviewed 2026-03-05).
 
 ## Key Patterns (verified against source)
 - Service objects: `ServiceClass.new(...).call` pattern, no `Result` wrapper — raise on failure
@@ -34,6 +34,21 @@ Branches: forfeit (matched/pending_verification -> verified), dispute (pending_v
 
 ## Known Architectural Issues
 - `surrender` action in MatchesController has business logic (Verification.create!, trust score, job enqueue) directly in controller — should be a Matches::Surrenderer service
+- `broadcast_match_content` in MatchesController#broadcast_match_update is fine; it delegates to match.broadcast_match_content (not a violation)
+
+## Lib Helper Modules (verified 2026-03-05)
+- `lib/starknet/constants.rb` — regex + path constants; referenced by models, services
+- `lib/starknet/validations.rb` — module_function; validate_address!/validate_url! accept error_class: kwarg (correct pattern)
+- `lib/starknet/u256.rb` — parse/from_integer; used by ContractReader and TokenTransfer
+- `lib/token_amount_formatter.rb` — module_function; used by Match#wager_display, Tournament#entry_fee_display
+- `lib/invite_code_generator.rb` — module_function; CODE_FORMAT constant used by controllers for validation
+- `lib/chess_com_username.rb` — module_function; normalize only
+- `lib/jwt_secret.rb` — module_function; thin wrapper over secret_key_base (fine, single source of truth)
+- `lib/tournament_math.rb` — module_function; next_power_of_2 for bracket sizing
+- `lib/game_default_updater.rb` — module_function but has ActiveRecord side-effects — naming is misleading
+- `lib/supercell_tag.rb` — module_function; normalize + url_encode
+- autoload: config.autoload_lib(ignore: %w[assets tasks]) covers all of lib/ — no manual require needed
+- FIXED: StarknetAddressable was duplicating STARKNET_ADDRESS_RE locally; now uses Starknet::Constants::STARKNET_ADDRESS_RE
 
 ## Detailed Notes
 - See `patterns.md` for service/validator/serializer patterns

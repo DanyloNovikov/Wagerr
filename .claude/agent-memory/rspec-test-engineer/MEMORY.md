@@ -2,6 +2,38 @@
 
 ## Critical Gotchas
 
+### AASM::InvalidTransition constructor requires a real AASM object
+`raise AASM::InvalidTransition, "message"` fails — the constructor requires `(object, event_name, failures, state_machine_name)`.
+For job specs testing AASM rescue blocks, arrange real bad state transitions instead of constructing the error manually.
+Practical pattern: set DB record to a terminal status to guarantee `cancel!` raises when the job processes it.
+
+### Verification DB constraint: chk_verifications_confirmed_has_winner
+`status = 'confirmed'` requires `winner_user_id IS NOT NULL`. Creating a confirmed Verification without `winner_user_id` raises `ActiveRecord::CheckViolation`.
+In `auto_verify_match_job.rb`, the `create_verification` call inside the transaction now accepts `winner_user_id:` keyword arg and passes it at creation time.
+Verification factory has a `:confirmed` trait: `{ status: "confirmed", winner_user: association(:user) }`. Always use it when you need a confirmed verification.
+
+### find_each yields fresh AR instances — let variable stubs don't work
+`find_each` loads records from DB as new AR objects, NOT the object stored in `let(:record)`.
+`allow(record).to receive(...)` stubs the variable instance only — the stub has NO effect on the fresh instance loaded by `find_each`.
+To stub behavior across `find_each`, you must use `allow_any_instance_of(Model)`.
+
+### AASM rescue test pattern (ExpireMatchesJob)
+The job rescues `AASM::InvalidTransition` per-record. To test this behavior without being able to easily trigger it:
+- Use the simpler approach: verify the job processes all stale records without raising (happy path proves the batch loop works)
+- The rescue guard is defensive; its true test is an integration/mutation test, not practical in unit tests
+
+### Starknet::TransactionSender cannot be instantiated in tests without config
+`Starknet::TransactionSender.new` raises `TransactionError` in tests if chain/starkli config is missing.
+Always stub at the class level: `allow(Starknet::TransactionSender).to receive(:new).and_return(instance_double(...))`
+
+### Job spec: broadcast silencing pattern
+In job specs, silence broadcasts globally in `before`:
+```ruby
+allow_any_instance_of(Match).to receive(:broadcast_match_content)
+allow_any_instance_of(Match).to receive(:broadcast_lobby_prepend)
+allow_any_instance_of(Match).to receive(:broadcast_lobby_remove)
+```
+
 ### let(:match) naming conflict
 Never use `let(:match)` inside an `it` block that also uses the RSpec `match` matcher.
 `match.some_method` resolves to the RSpec built-in `match` method (which requires a pattern
@@ -43,7 +75,25 @@ Use `allow(record).to receive(:broadcast_prepend_to) { |stream, **| array << str
 ## External Services
 - `GameApi::PlayerLookup` calls `provider.active?` — if provider is inactive, `exists?` returns true (no HTTP call)
 - Chess.com and Supercell API calls only happen when `game.provider` is active
-- WebMock/VCR needed only when provider is active in test setup
+- WebMock is NOT in the Gemfile. Use Faraday test adapter instead for all HTTP stubs.
+
+## Faraday Test Adapter Pattern
+WebMock is not available. Use `Faraday::Adapter::Test::Stubs` to stub HTTP calls.
+Build a stubbed connection, then `allow(client).to receive(:connection).and_return(conn)`.
+
+**Critical path resolution rule:** The test adapter matches on the *full path relative to the host*.
+When base_url is `https://api.clashroyale.com/v1`, `conn.get("players/%23TAG")` resolves to
+path `/v1/players/%23TAG`. Stubs must include the path prefix from the base URL:
+
+```ruby
+stubs.get("/v1/players/%23ABC123") { [200, {}, body] }   # correct
+stubs.get("players/%23ABC123")     { [200, {}, body] }   # WRONG — raises Stubs::NotFound
+```
+
+Use `instance_double(Faraday::Connection)` when you want to stub raises (e.g., URI::InvalidURIError,
+Faraday::ConnectionFailed) without a real Faraday connection at all.
+
+Spec location: `spec/lib/api_clients/supercell_spec.rb` (37 examples).
 
 ## DB Constraints to Know
 - `chk_tournaments_max_participants_power_of_2`: max_participants must be 4, 8, 16, or 32. Never use 1, 2, 3, etc. in tournament factory overrides.
@@ -72,5 +122,79 @@ Use `allow(record).to receive(:broadcast_prepend_to) { |stream, **| array << str
 - On final match: sets `tournament.winner`, calls `tournament.complete!`, calls `Trust::ScoreCalculator.new(event: :clean_match)`
 - `MATCH_CREATION_THRESHOLD = 30.0` (minimum trust_score to participate in tournaments)
 
-## Detailed Notes
-See `patterns.md` for shared_examples and factory trait patterns.
+## lib/ Module Specs (spec/lib/)
+- `private_module_function` does not exist in Ruby 3.x — found bug in `token_amount_formatter.rb`, fix with `private :strip_zeros`
+- `Starknet::U256.parse` raises `ArgumentError` for empty arrays and nil — do NOT test `parse([]) => 0`
+- `GameDefaultUpdater` unchanged-name guard: test with `freeze_time` and compare `updated_at`, not stubs
+- No `UserGameSetting` factory — create settings via `GameDefaultUpdater.call(...)` in `before` block
+- Job specs: auto_verify(33), confirm_deposit(19), oracle_settlement(22), oracle_refund(13), expire_matches(13)
+- Lib specs: starknet/constants(36), starknet/validations(34), starknet/u256(18), token_amount_formatter(14), invite_code_generator(12), chess_com_username(9), jwt_secret(2), tournament_math(13), game_default_updater(9)
+
+## Rails.cache in test environment (:null_store)
+`config.cache_store = :null_store` in `config/environments/test.rb`.
+`Rails.cache.fetch` ALWAYS evaluates its block — writes are no-ops, reads always miss.
+Do NOT use `Rails.cache.write` to warm the cache in tests; the next `.fetch` ignores it.
+
+**Pattern for cache-hit tests:** stub `Rails.cache.fetch` directly:
+```ruby
+allow(Rails.cache).to receive(:fetch)
+  .with(Prices::Fetcher::CACHE_KEY, expires_in: Prices::Fetcher::CACHE_TTL)
+  .and_return(cached_value)
+```
+
+**Pattern for "cache called with right key/TTL" tests:** use `.and_call_original` so the block
+still runs (preventing HTTP calls from going unstubbed):
+```ruby
+expect(Rails.cache).to receive(:fetch)
+  .with(key, expires_in: ttl)
+  .and_call_original
+```
+
+## Open3.capture3 Stubbing Pattern
+For `Starknet::ContractReader` and `Starknet::TokenTransfer`, mock `Open3.capture3`.
+Always stub file-existence checks in `before` so `initialize` succeeds:
+```ruby
+before do
+  allow(Chain).to receive(:current_rpc_url).and_return(rpc_url)
+  allow(File).to receive(:exist?).and_call_original
+  allow(File).to receive(:exist?).with(Starknet::Constants::STARKLI_PATH).and_return(true)
+  allow(File).to receive(:exist?).with(Starknet::Constants::ACCOUNT_PATH).and_return(true)
+end
+```
+Use `instance_double(Process::Status, success?: true/false)` for the status object.
+`Open3.capture3` returns `[stdout, stderr, status]` (env hash is first arg for TokenTransfer).
+
+## Auth::SignatureVerifier Production Guard
+`raise NotImplementedError` fires immediately in `Rails.env.production?`.
+To test this in specs: `allow(Rails).to receive(:env).and_return(ActiveSupport::StringInquirer.new("production"))`.
+The production check runs before any signature validation.
+
+## Service / Validator / Serializer / Channel Spec Locations
+All spec counts and detailed patterns are in `support-feature.md` (support), `patterns.md` (GameApi, match, tournament).
+Key service specs: auth(17+12+10+11), oracle(13+8), starknet(14+13), prices(16), game_api(11+35+47+23), matches/canceller(20).
+Key validator specs: base(14), rules/*(10+18+6+15), match_creation(20), match_join(13), tournament_creation(24), tournament_registration(14), support/ticket_creation(26).
+Key serializer specs: base(5), token(11), user(11), match_player(10), match(14), game_stat(11), tournament_*(8+19+24), support/*(10+14+11).
+Key channel specs: support_ticket_channel(21), support_admin_channel(11), connection(8).
+
+## GameApi Verifier Patterns
+- Verifiers use display names (not tags) in result hash — `winner_name: "PlayerOne"` not `"#TAG"`
+- Stub via `instance_double(ApiClients::ChessCom/Supercell)` — NOT Faraday test adapter
+- ChessCom cross-month: stub both months separately with `.with(anything, year, month)`
+- Nil battleTime in Supercell fixtures: use sentinel `:default` to distinguish nil from missing
+
+## Support Feature
+See `support-feature.md`. Key gotchas:
+- `Rails.cache.increment` returns nil in null_store — always stub in channel specs
+- `subscription.streams` not `streams` in RSpec channel specs (NameError otherwise)
+- One active ticket per user DB constraint — use different users in `.many` tests
+- SupportAdminChannel does NOT rescue TicketClosedError (SupportTicketChannel does)
+- Expired JWT needs `travel_to(25.hours.ago)` — `Auth::TokenIssuer::EXPIRY = 24.hours`
+- `rescue` inside `expect { }` block literal is a SyntaxError — use begin/rescue instead
+
+## Validator / Serializer / Match Spec Patterns
+- Test validator rules in isolation: `rule.call(params, errors)` — no full validator needed
+- `let(:the_match)` avoids conflict with RSpec `match` matcher
+- `GameStatSerializer` does NOT inherit BaseSerializer — has own `.many`
+- For `.many` tests with unique-per-user DB constraints: use distinct users per record
+- Matches::Canceller guard order: (1) only creator, (2) not in progress, (3) cancel limit
+- `was_waiting` captured BEFORE `cancel!` for lobby broadcast decision

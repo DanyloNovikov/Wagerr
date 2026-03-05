@@ -20,3 +20,14 @@ Branches: forfeit → verified → settled; disputed → verified/settled; cance
 
 ## Active Sessions / Feature Analysis
 - 2026-03-04: Tournaments feature discovery in progress. See tournaments-discovery.md for questions and preliminary spec.
+- 2026-03-05: Support/Live Chat feature spec completed. See support-chat-spec.md for full spec.
+
+## Support Chat Domain Rules (decided 2026-03-05)
+- SupportTicket owned by User (via user_id). Linked optionally to Match.
+- AdminUser (Devise, email/password) is the support agent — separate from admin? check on User model.
+- Tickets have statuses: open → in_progress → resolved → closed. Can reopen: closed → open.
+- SupportMessage belongs_to SupportTicket, has sender_type (polymorphic: User or AdminUser).
+- Real-time via ActionCable (already configured). User channel scoped to ticket. Admin channel broadcasts to admin panel.
+- Banned users CAN open support tickets (they may be appealing the ban).
+- No email notifications in MVP — real-time only via ActionCable + Turbo Streams.
+- Max 1 open ticket per user at a time (prevents spam; closed/resolved tickets don't count).
