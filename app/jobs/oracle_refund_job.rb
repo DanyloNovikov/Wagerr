@@ -20,12 +20,7 @@ class OracleRefundJob < ApplicationJob
 
     oracle_tx.update!(status: "confirmed", tx_hash: tx_hash)
 
-    match.broadcast_replace_to(
-      "match_#{match.id}",
-      target: "match_content",
-      partial: "matches/match_content",
-      locals: { match: match.reload }
-    )
+    match.broadcast_match_content
   rescue Starknet::TransactionSender::TransactionError => e
     oracle_tx&.update!(status: "failed", error_message: e.message)
     raise

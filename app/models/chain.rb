@@ -17,20 +17,17 @@
 #  updated_at               :datetime         not null
 #
 class Chain < ApplicationRecord
-  STARKNET_ADDRESS_RE = /\A0x[0-9a-fA-F]{1,64}\z/
-  URL_RE = /\Ahttps?:\/\/[\w.\-]+(:\d+)?(\/[\w.\-\/]*)?\z/
-
   validates :name, presence: true
   validates :network, presence: true, uniqueness: true,
     inclusion: { in: %w[mainnet sepolia] }
   validates :chain_id, presence: true
   validates :rpc_url, presence: true,
-    format: { with: URL_RE, message: "must be a valid HTTP/HTTPS URL" }
+    format: { with: Starknet::Constants::URL_RE, message: "must be a valid HTTP/HTTPS URL" }
   validates :escrow_contract_address,
-    format: { with: STARKNET_ADDRESS_RE, message: "must be a valid Starknet address" },
+    format: { with: Starknet::Constants::STARKNET_ADDRESS_RE, message: "must be a valid Starknet address" },
     allow_blank: true
   validates :oracle_wallet_address,
-    format: { with: STARKNET_ADDRESS_RE, message: "must be a valid Starknet address" },
+    format: { with: Starknet::Constants::STARKNET_ADDRESS_RE, message: "must be a valid Starknet address" },
     allow_blank: true
 
   validate :only_one_active_chain

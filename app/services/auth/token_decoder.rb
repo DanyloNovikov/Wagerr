@@ -6,13 +6,7 @@ class Auth::TokenDecoder
   end
 
   def call
-    decoded = JWT.decode(@token, secret_key, true, algorithm: "HS256")
+    decoded = JWT.decode(@token, JwtSecret.key, true, algorithm: "HS256")
     decoded.first.symbolize_keys
-  end
-
-  private
-
-  def secret_key
-    Rails.application.secret_key_base
   end
 end

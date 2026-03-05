@@ -2,6 +2,7 @@
 
 module LobbyBroadcastable
   extend ActiveSupport::Concern
+  include ActionView::RecordIdentifier
 
   def broadcast_lobby_prepend
     return if self.private?
@@ -19,9 +20,4 @@ module LobbyBroadcastable
     Rails.logger.warn("[LobbyBroadcast] remove failed: #{e.message}")
   end
 
-  private
-
-  def dom_id(record)
-    ActionView::RecordIdentifier.dom_id(record)
-  end
 end

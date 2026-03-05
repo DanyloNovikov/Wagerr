@@ -14,12 +14,6 @@ class Auth::TokenIssuer
       exp: EXPIRY.from_now.to_i,
       iat: Time.current.to_i
     }
-    JWT.encode(payload, secret_key, "HS256")
-  end
-
-  private
-
-  def secret_key
-    Rails.application.secret_key_base
+    JWT.encode(payload, JwtSecret.key, "HS256")
   end
 end

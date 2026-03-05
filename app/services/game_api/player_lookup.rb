@@ -29,11 +29,9 @@ class GameApi::PlayerLookup
 
     case @provider.provider_type
     when "chess_com"
-      chess_com_client.fetch_profile(in_game_name.downcase.strip)
+      chess_com_client.fetch_profile(ChessComUsername.normalize(in_game_name))
     when "supercell"
-      tag = in_game_name.strip.upcase
-      tag = "##{tag}" unless tag.start_with?("#")
-      supercell_client.fetch_profile(tag)
+      supercell_client.fetch_profile(SupercellTag.normalize(in_game_name))
     end
   rescue Faraday::Error => e
     Rails.logger.warn("[PlayerLookup] Profile fetch error for '#{in_game_name}': #{e.message}")
@@ -43,20 +41,18 @@ class GameApi::PlayerLookup
   private
 
   def check_chess_com(username)
-    chess_com_client.player_exists?(username.downcase.strip)
+    chess_com_client.player_exists?(ChessComUsername.normalize(username))
   end
 
   def check_supercell(player_tag)
-    tag = player_tag.strip.upcase
-    tag = "##{tag}" unless tag.start_with?("#")
-    supercell_client.player_exists?(tag)
+    supercell_client.player_exists?(SupercellTag.normalize(player_tag))
   end
 
   def chess_com_client
-    ApiClients::ChessCom.new(@provider.base_url)
+    @chess_com_client ||= ApiClients::ChessCom.new(@provider.base_url)
   end
 
   def supercell_client
-    ApiClients::Supercell.new(@provider.base_url, @provider.api_key)
+    @supercell_client ||= ApiClients::Supercell.new(@provider.base_url, @provider.api_key)
   end
 end

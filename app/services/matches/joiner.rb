@@ -30,29 +30,9 @@ class Matches::Joiner
       @match = match
     end
 
-    update_game_default
+    GameDefaultUpdater.call(user: @user, game: @match.game, in_game_name: @in_game_name)
     @match.broadcast_lobby_remove
-    broadcast_update
+    @match.broadcast_match_content
     @match
-  end
-
-  private
-
-  def update_game_default
-    return unless @match.game && @in_game_name.present?
-
-    setting = @user.user_game_settings.find_or_initialize_by(game: @match.game)
-    return if setting.default_in_game_name == @in_game_name
-
-    setting.update(default_in_game_name: @in_game_name)
-  end
-
-  def broadcast_update
-    @match.broadcast_replace_to(
-      "match_#{@match.id}",
-      target: "match_content",
-      partial: "matches/match_content",
-      locals: { match: @match.reload }
-    )
   end
 end

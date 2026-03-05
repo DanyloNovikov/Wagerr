@@ -9,8 +9,8 @@ class GameApi::ChessComVerifier < GameApi::BaseVerifier
   LOSS_RESULTS = %w[checkmated timeout resigned abandoned].freeze
 
   def verify
-    username1 = @player1.in_game_name.downcase.strip
-    username2 = @player2.in_game_name.downcase.strip
+    username1 = ChessComUsername.normalize(@player1.in_game_name)
+    username2 = ChessComUsername.normalize(@player2.in_game_name)
 
     games = fetch_recent_games(username1)
     game = find_matching_game(games, username1, username2)
@@ -78,26 +78,26 @@ class GameApi::ChessComVerifier < GameApi::BaseVerifier
                         game["black"]["username"]
     end
 
-    loser_username = if winner_username&.downcase == game.dig("white", "username")&.downcase
-                      game["black"]["username"]
-    else
-                      game["white"]["username"]
+    unless winner_username
+      return { status: STATUS_ERROR, details: { message: "Could not determine winner from results: #{white_result}/#{black_result}" }, raw_response: game.to_json, source: "chess_com_api" }
     end
 
-    if winner_username
-      {
-        status: STATUS_WINNER_FOUND,
-        winner_name: winner_username,
-        loser_name: loser_username,
-        details: { white: game["white"]["username"], black: game["black"]["username"],
-                   white_result: white_result, black_result: black_result,
-                   end_time: game["end_time"], time_class: game["time_class"],
-                   url: game["url"] },
-        raw_response: game.to_json,
-        source: "chess_com_api"
-      }
+    loser_username = if winner_username.downcase == game.dig("white", "username")&.downcase
+                       game["black"]["username"]
     else
-      { status: STATUS_ERROR, details: { message: "Could not determine winner from results: #{white_result}/#{black_result}" }, raw_response: game.to_json, source: "chess_com_api" }
+                       game["white"]["username"]
     end
+
+    {
+      status: STATUS_WINNER_FOUND,
+      winner_name: winner_username,
+      loser_name: loser_username,
+      details: { white: game["white"]["username"], black: game["black"]["username"],
+                 white_result: white_result, black_result: black_result,
+                 end_time: game["end_time"], time_class: game["time_class"],
+                 url: game["url"] },
+      raw_response: game.to_json,
+      source: "chess_com_api"
+    }
   end
 end

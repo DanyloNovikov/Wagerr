@@ -2,13 +2,20 @@
 
 class AutoVerifyMatchJob < ApplicationJob
   queue_as :default
+  retry_on Faraday::TooManyRequestsError, wait: 5.seconds, attempts: 5
   retry_on Faraday::Error, wait: :polynomially_longer, attempts: 3
+
+  MAX_NOT_FOUND_ATTEMPTS = 10
+  MAX_ERROR_ATTEMPTS = 5
 
   def perform(match_id, attempt: 1)
     match = Match.find(match_id)
     return unless match.matched? || match.pending_verification?
 
-    match.submit_result! if match.matched?
+    match.with_lock do
+      match.reload
+      match.submit_result! if match.matched?
+    end
 
     verifier = build_verifier(match)
     result = verifier.verify
@@ -22,9 +29,11 @@ class AutoVerifyMatchJob < ApplicationJob
       handle_not_found(match, result, attempt)
     when GameApi::BaseVerifier::STATUS_ERROR
       handle_error(match, result, attempt)
+    else
+      Rails.logger.error("[AutoVerify] Match ##{match.id} received unknown verifier status: #{result[:status].inspect}")
     end
 
-    broadcast_update(match)
+    match.broadcast_match_content
   end
 
   private
@@ -53,22 +62,20 @@ class AutoVerifyMatchJob < ApplicationJob
       return
     end
 
-    verification = create_verification(match, "confirmed", result)
+    ActiveRecord::Base.transaction do
+      verification = create_verification(match, "confirmed", result, winner_user_id: mp.user.id)
+      mp.update!(result: "win")
+      match.match_players.where.not(id: mp.id).update_all(result: "loss")
+      verification.update!(winner_user_id: mp.user.id)
+      match.update!(winner: mp.user)
+      match.verify!
+    end
 
-    # Set winner
-    mp.update!(result: "win")
-    match.match_players.where.not(id: mp.id).update_all(result: "loss")
-
-    verification.update!(winner_user_id: mp.user.id)
-    match.update!(winner: mp.user)
-    match.verify!
-
-    # Stats & trust
+    # Stats & trust — outside transaction (non-critical counters)
     mp.user.increment!(:matches_won)
     match.players.where.not(id: mp.user.id).each { |loser| loser.increment!(:matches_lost) }
     Trust::ScoreCalculator.new(user: mp.user, event: :clean_match).call
 
-    # Settle on-chain
     OracleSettlementJob.perform_later(match.id)
 
     Rails.logger.info("[AutoVerify] Match ##{match.id} winner: #{winner_name} (via #{result[:source]})")
@@ -78,23 +85,21 @@ class AutoVerifyMatchJob < ApplicationJob
     create_verification(match, "rejected", result, "Game ended in a draw")
     match.update!(dispute_reason: "Game ended in a draw — refund required")
     match.dispute!
-    enqueue_refund(match)
+    match.enqueue_refund_if_deposited
 
     Rails.logger.info("[AutoVerify] Match ##{match.id} ended in draw (via #{result[:source]})")
   end
 
   def handle_not_found(match, result, attempt)
-    max_attempts = 10
-    if attempt < max_attempts
-      # Retry in 3 minutes
+    if attempt < MAX_NOT_FOUND_ATTEMPTS
       AutoVerifyMatchJob.set(wait: 3.minutes).perform_later(match.id, attempt: attempt + 1)
-      Rails.logger.info("[AutoVerify] Match ##{match.id} game not found yet, retry #{attempt}/#{max_attempts}")
+      Rails.logger.info("[AutoVerify] Match ##{match.id} game not found yet, retry #{attempt}/#{MAX_NOT_FOUND_ATTEMPTS}")
     else
-      create_verification(match, "rejected", result, "Game not found after #{max_attempts} attempts")
+      create_verification(match, "rejected", result, "Game not found after #{MAX_NOT_FOUND_ATTEMPTS} attempts")
       match.update!(dispute_reason: "Could not find game result via API after 30 minutes")
       match.dispute!
-      enqueue_refund(match)
-      Rails.logger.warn("[AutoVerify] Match ##{match.id} gave up after #{max_attempts} attempts")
+      match.enqueue_refund_if_deposited
+      Rails.logger.warn("[AutoVerify] Match ##{match.id} gave up after #{MAX_NOT_FOUND_ATTEMPTS} attempts")
     end
   end
 
@@ -102,17 +107,17 @@ class AutoVerifyMatchJob < ApplicationJob
     error_msg = result.dig(:details, :message) || "Unknown API error"
     Rails.logger.error("[AutoVerify] Match ##{match.id} API error: #{error_msg}")
 
-    if attempt < 5
+    if attempt < MAX_ERROR_ATTEMPTS
       AutoVerifyMatchJob.set(wait: 1.minute).perform_later(match.id, attempt: attempt + 1)
     else
       create_verification(match, "error", result, error_msg)
       match.update!(dispute_reason: "API verification failed: #{error_msg.truncate(200)}")
       match.dispute!
-      enqueue_refund(match)
+      match.enqueue_refund_if_deposited
     end
   end
 
-  def create_verification(match, status, result, error_message = nil)
+  def create_verification(match, status, result, error_message = nil, winner_user_id: nil)
     Verification.create!(
       match: match,
       status: status,
@@ -121,25 +126,8 @@ class AutoVerifyMatchJob < ApplicationJob
       raw_ai_response: result[:raw_response],
       source: result[:source] || "game_api",
       error_message: error_message,
+      winner_user_id: winner_user_id,
       verified_at: Time.current
     )
-  end
-
-  def enqueue_refund(match)
-    return unless match.match_players.where(deposited: true).exists?
-
-    OracleRefundJob.perform_later(match.id)
-  end
-
-  def broadcast_update(match)
-    match.reload
-    match.broadcast_replace_to(
-      "match_#{match.id}",
-      target: "match_content",
-      partial: "matches/match_content",
-      locals: { match: match }
-    )
-  rescue => e
-    Rails.logger.warn("[AutoVerify] Broadcast failed: #{e.message}")
   end
 end

@@ -115,11 +115,22 @@ class Match < ApplicationRecord
   end
 
   def wager_display
-    decimals = token&.decimals || 18
-    sym = token&.symbol || "TOKEN"
-    raw = wager_amount_wei.to_i
-    human = raw.to_f / (10**decimals)
-    "#{human} #{sym}"
+    TokenAmountFormatter.display(wager_amount_wei, decimals: token&.decimals || 18, symbol: token&.symbol || "TOKEN")
+  end
+
+  def broadcast_match_content
+    broadcast_replace_to(
+      "match_#{id}",
+      target: "match_content",
+      partial: "matches/match_content",
+      locals: { match: reload }
+    )
+  end
+
+  def enqueue_refund_if_deposited
+    return unless match_players.where(deposited: true).exists?
+
+    OracleRefundJob.perform_later(id)
   end
 
   def token_contract_address
@@ -139,10 +150,7 @@ class Match < ApplicationRecord
   end
 
   def self.generate_unique_invite_code
-    loop do
-      code = SecureRandom.alphanumeric(8).upcase
-      return code unless exists?(invite_code: code)
-    end
+    InviteCodeGenerator.generate_unique(self)
   end
 
   def generate_invite_code!

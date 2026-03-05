@@ -101,7 +101,7 @@ RSpec.describe Match, type: :model do
     it "handles USDC with 6 decimals" do
       token = create(:token, :usdc)
       match = build(:match, wager_amount_wei: "1000000", token: token)
-      expect(match.wager_display).to eq("1.0 USDC")
+      expect(match.wager_display).to eq("1 USDC")
     end
   end
 

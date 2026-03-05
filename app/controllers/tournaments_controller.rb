@@ -43,7 +43,7 @@ class TournamentsController < ApplicationController
   def show_by_invite
     code = params[:code].to_s
 
-    unless code.match?(/\A[A-Z0-9]{8}\z/)
+    unless code.match?(InviteCodeGenerator::CODE_FORMAT)
       raise ActiveRecord::RecordNotFound
     end
 

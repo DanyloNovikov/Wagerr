@@ -17,12 +17,8 @@ class Matches::Canceller
     @match.cancel!
 
     @match.broadcast_lobby_remove if was_waiting
-
-    if @match.match_players.where(deposited: true).exists?
-      OracleRefundJob.perform_later(@match.id)
-    end
-
-    broadcast_update
+    @match.enqueue_refund_if_deposited
+    @match.broadcast_match_content
     @match
   end
 
@@ -37,14 +33,5 @@ class Matches::Canceller
       .pluck(:status)
 
     recent.size == MAX_CONSECUTIVE_CANCELS && recent.all? { |s| s == "cancelled" }
-  end
-
-  def broadcast_update
-    @match.broadcast_replace_to(
-      "match_#{@match.id}",
-      target: "match_content",
-      partial: "matches/match_content",
-      locals: { match: @match.reload }
-    )
   end
 end

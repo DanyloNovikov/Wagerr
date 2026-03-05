@@ -88,19 +88,11 @@ class Tournament < ApplicationRecord
   end
 
   def entry_fee_display
-    decimals = token&.decimals || 18
-    sym = token&.symbol || "TOKEN"
-    raw = entry_fee_wei.to_i
-    human = raw.to_f / (10**decimals)
-    formatted = human == human.to_i ? human.to_i.to_s : human.to_s.sub(/0+\z/, "").sub(/\.\z/, "")
-    "#{formatted} #{sym}"
+    TokenAmountFormatter.display(entry_fee_wei, decimals: token&.decimals || 18, symbol: token&.symbol || "TOKEN")
   end
 
   def self.generate_unique_invite_code
-    loop do
-      code = SecureRandom.alphanumeric(8).upcase
-      return code unless exists?(invite_code: code)
-    end
+    InviteCodeGenerator.generate_unique(self)
   end
 
   def generate_invite_code!

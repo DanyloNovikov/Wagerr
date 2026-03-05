@@ -15,7 +15,7 @@ class ExpireMatchesJob < ApplicationJob
     Match.where(status: "waiting").where("created_at < ?", 2.hours.ago).find_each do |match|
       match.cancel!
       match.broadcast_lobby_remove
-      refund_if_deposited(match)
+      match.enqueue_refund_if_deposited
     rescue AASM::InvalidTransition => e
       Rails.logger.warn("Could not cancel stale match #{match.id}: #{e.message}")
     end
@@ -26,15 +26,9 @@ class ExpireMatchesJob < ApplicationJob
     Match.where(status: "pending_deposits").where("updated_at < ?", 30.minutes.ago).find_each do |match|
       match.cancel!
       match.broadcast_lobby_remove
-      refund_if_deposited(match)
+      match.enqueue_refund_if_deposited
     rescue AASM::InvalidTransition => e
       Rails.logger.warn("Could not cancel stalled match #{match.id}: #{e.message}")
     end
-  end
-
-  def refund_if_deposited(match)
-    return unless match.match_players.where(deposited: true).exists?
-
-    OracleRefundJob.perform_later(match.id)
   end
 end

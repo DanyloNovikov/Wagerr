@@ -21,17 +21,17 @@ class ConfirmDepositJob < ApplicationJob
         mp.update!(deposited: true)
         broadcast_lobby_prepend(match, mp)
         check_both_deposited(match)
-        broadcast_update(match)
+        match.broadcast_match_content
       else
         mp.update!(deposit_tx_hash: nil)
         broadcast_lobby_remove(match)
-        broadcast_update(match)
+        match.broadcast_match_content
         Rails.logger.error("Deposit tx #{tx_hash} reverted for match #{match_id}")
       end
     elsif finality == "REJECTED"
       mp.update!(deposit_tx_hash: nil)
       broadcast_lobby_remove(match)
-      broadcast_update(match)
+      match.broadcast_match_content
       Rails.logger.error("Deposit tx #{tx_hash} rejected for match #{match_id}")
     else
       # Still pending (RECEIVED or NOT_RECEIVED) — retry
@@ -44,8 +44,16 @@ class ConfirmDepositJob < ApplicationJob
   def check_both_deposited(match)
     return unless match.pending_deposits? && match.both_deposited?
 
-    match.confirm_funded!
-    AutoVerifyMatchJob.set(wait: 5.minutes).perform_later(match.id)
+    advanced = false
+    match.with_lock do
+      match.reload
+      if match.pending_deposits? && match.both_deposited?
+        match.confirm_funded!
+        advanced = true
+      end
+    end
+
+    AutoVerifyMatchJob.set(wait: 5.minutes).perform_later(match.id) if advanced
   end
 
   def broadcast_lobby_prepend(match, mp)
@@ -56,14 +64,5 @@ class ConfirmDepositJob < ApplicationJob
 
   def broadcast_lobby_remove(match)
     match.broadcast_lobby_remove
-  end
-
-  def broadcast_update(match)
-    match.broadcast_replace_to(
-      "match_#{match.id}",
-      target: "match_content",
-      partial: "matches/match_content",
-      locals: { match: match.reload }
-    )
   end
 end

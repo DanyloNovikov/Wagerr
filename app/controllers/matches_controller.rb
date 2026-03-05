@@ -38,7 +38,7 @@ class MatchesController < ApplicationController
     # exactly 8 uppercase alphanumeric characters (A-Z0-9) — any other input
     # is a probe or a typo.  Returning 404 here is indistinguishable from a
     # missing code, so no information is leaked.
-    unless code.match?(/\A[A-Z0-9]{8}\z/)
+    unless code.match?(InviteCodeGenerator::CODE_FORMAT)
       raise ActiveRecord::RecordNotFound
     end
 
@@ -142,7 +142,7 @@ class MatchesController < ApplicationController
     Trust::ScoreCalculator.new(user: winner_mp.user, event: :clean_match).call
 
     OracleSettlementJob.perform_later(@match.id)
-    broadcast_match_update(@match)
+    @match.broadcast_match_content
 
     render json: { status: "surrendered", winner: winner_mp.user.display_name }
   end
@@ -178,12 +178,4 @@ class MatchesController < ApplicationController
     GameApi::PlayerLookup.new(game).fetch_profile(in_game_name)
   end
 
-  def broadcast_match_update(match)
-    match.broadcast_replace_to(
-      "match_#{match.id}",
-      target: "match_content",
-      partial: "matches/match_content",
-      locals: { match: match.reload }
-    )
-  end
 end

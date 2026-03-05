@@ -7,7 +7,10 @@ class Tournaments::BracketGenerator
 
   def call
     participants = @tournament.tournament_participants.to_a.shuffle
-    bracket_size = next_power_of_2(participants.size)
+
+    raise ArgumentError, "Cannot generate bracket with 0 participants" if participants.empty?
+
+    bracket_size = TournamentMath.next_power_of_2(participants.size)
     total_rounds = Math.log2(bracket_size).to_i
 
     # Pad with nil for byes
@@ -74,13 +77,5 @@ class Tournaments::BracketGenerator
     end
 
     @tournament
-  end
-
-  private
-
-  def next_power_of_2(n)
-    return n if n & (n - 1) == 0
-
-    1 << Math.log2(n).ceil
   end
 end

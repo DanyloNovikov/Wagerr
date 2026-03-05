@@ -2,8 +2,8 @@
 
 class GameApi::SupercellVerifier < GameApi::BaseVerifier
   def verify
-    tag1 = normalize_tag(@player1.in_game_name)
-    tag2 = normalize_tag(@player2.in_game_name)
+    tag1 = SupercellTag.normalize(@player1.in_game_name)
+    tag2 = SupercellTag.normalize(@player2.in_game_name)
     game_slug = @match.game.slug
 
     provider = @match.game.provider
@@ -15,17 +15,11 @@ class GameApi::SupercellVerifier < GameApi::BaseVerifier
     return { status: STATUS_NOT_FOUND, details: { message: "No battle found between #{tag1} and #{tag2} after match started" }, raw_response: battles.to_json, source: "supercell_api" } unless battle
 
     determine_result(battle, tag1, tag2, game_slug)
-  rescue Faraday::Error => e
+  rescue VerificationError, Faraday::Error => e
     { status: STATUS_ERROR, details: { message: e.message }, raw_response: "", source: "supercell_api" }
   end
 
   private
-
-  def normalize_tag(tag)
-    tag = tag.strip.upcase
-    tag = "##{tag}" unless tag.start_with?("#")
-    tag
-  end
 
   def fetch_battlelog(api_url, api_key, player_tag)
     client = ApiClients::Supercell.new(api_url, api_key)
@@ -39,7 +33,8 @@ class GameApi::SupercellVerifier < GameApi::BaseVerifier
 
     battles.find do |battle|
       battle_time = parse_battle_time(battle["battleTime"])
-      next false if battle_time && battle_time < cutoff
+      next false unless battle_time
+      next false if battle_time < cutoff
 
       if game_slug == "clash-royale"
         clash_royale_match?(battle, tag1, tag2)
@@ -80,17 +75,17 @@ class GameApi::SupercellVerifier < GameApi::BaseVerifier
 
     return { status: STATUS_ERROR, details: { message: "Could not find both players in battle" }, raw_response: battle.to_json, source: "supercell_api" } unless team_player && opp_player
 
-    team_crowns = team.first&.dig("crowns") || 0
-    opp_crowns = opponent.first&.dig("crowns") || 0
+    team_crowns = team_player.dig("crowns") || 0
+    opp_crowns = opp_player.dig("crowns") || 0
 
     if team_crowns == opp_crowns
       return { status: STATUS_DRAW, details: { team_crowns: team_crowns, opp_crowns: opp_crowns }, raw_response: battle.to_json, source: "supercell_api" }
     end
 
-    # The "team" is from the perspective of the player whose battlelog we fetched (tag1)
-    team_tag = team.first&.dig("tag")&.upcase
-    winner_tag = team_crowns > opp_crowns ? team_tag : opponent.first&.dig("tag")&.upcase
-    loser_tag = winner_tag == team_tag ? opponent.first&.dig("tag")&.upcase : team_tag
+    team_tag = team_player["tag"]&.upcase
+    opp_tag = opp_player["tag"]&.upcase
+    winner_tag = team_crowns > opp_crowns ? team_tag : opp_tag
+    loser_tag = winner_tag == team_tag ? opp_tag : team_tag
 
     winner_name = find_player_name_by_tag(battle, winner_tag)
     loser_name = find_player_name_by_tag(battle, loser_tag)

@@ -44,8 +44,7 @@ class Matches::Creator
         profile_data: @profile_data
       )
 
-      # Auto-update game default if in-game name changed
-      update_game_default
+      GameDefaultUpdater.call(user: @user, game: @game, in_game_name: @in_game_name)
 
       match
     end.tap do |match|
@@ -53,16 +52,5 @@ class Matches::Creator
       ConfirmDepositJob.perform_later(match.id, @user.id, @deposit_tx_hash) if @deposit_tx_hash.present?
       match.broadcast_lobby_prepend if @deposit_tx_hash.present?
     end
-  end
-
-  private
-
-  def update_game_default
-    return unless @game && @in_game_name.present?
-
-    setting = @user.user_game_settings.find_or_initialize_by(game: @game)
-    return if setting.default_in_game_name == @in_game_name
-
-    setting.update(default_in_game_name: @in_game_name)
   end
 end

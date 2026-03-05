@@ -2,8 +2,8 @@
 
 class OracleSettlementJob < ApplicationJob
   queue_as :default
-  retry_on StandardError, wait: 10.seconds, attempts: 5
   retry_on Starknet::TransactionSender::TransactionError, wait: 30.seconds, attempts: 3
+  retry_on StandardError, wait: 10.seconds, attempts: 5
 
   def perform(match_id)
     match = Match.find(match_id)
@@ -29,12 +29,7 @@ class OracleSettlementJob < ApplicationJob
     match.update!(chain_tx_hash: tx_hash)
     match.settle!
 
-    match.broadcast_replace_to(
-      "match_#{match.id}",
-      target: "match_content",
-      partial: "matches/match_content",
-      locals: { match: match.reload }
-    )
+    match.broadcast_match_content
 
     TournamentAdvancementJob.perform_later(match.id) if match.metadata&.dig("tournament_match_id")
   rescue Starknet::TransactionSender::TransactionError, ApiClients::StarknetRpc::RpcError => e
