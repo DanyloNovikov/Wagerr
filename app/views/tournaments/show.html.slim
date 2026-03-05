@@ -86,14 +86,15 @@
           | Enter your in-game name to register. The entry fee of
           span class="font-semibold" style="color:var(--purple-light)"  #{@tournament.entry_fee_display}
           |  will be collected when the bracket locks.
-        .space-y-3
+        .space-y-4
           div
             label class="block text-xs font-bold uppercase tracking-wider mb-2" style="color:var(--purple-light)"
               | Your In-Game Name
               span class="text-xs font-normal ml-1" style="color:var(--text-faint)" = "(#{@tournament.game.api_identifier_label || 'In-Game Name'})"
             input.input-field type="text" placeholder=(@tournament.game.api_identifier_hint || "e.g. Player#12345") data-tournament-register-target="inGameName"
-          button class="w-full btn-primary py-3 text-sm font-semibold" data-action="tournament-register#register" data-tournament-register-target="registerButton"
-            | Register Now
+          .pt-1
+            button class="w-full btn-primary py-3 text-sm font-semibold" data-action="tournament-register#register" data-tournament-register-target="registerButton"
+              | Register Now
           .hidden.text-center.text-sm data-tournament-register-target="status"
 
       / Already registered notice
