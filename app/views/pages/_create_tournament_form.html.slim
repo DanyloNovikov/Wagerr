@@ -113,8 +113,11 @@
         span style="color:var(--text-faint)" Platform commission
         span style="color:var(--text-muted)" 3.5%
       .flex.items-center.justify-between.text-sm.font-semibold.mt-2 style="border-top:1px solid rgba(139,92,246,0.08);padding-top:8px"
-        span style="color:var(--text-muted)" Prize pool (pooled model)
-        span style="color:var(--purple-light)" data-create-tournament-target="prizePoolDisplay" --
+        span style="color:var(--text-muted)" data-create-tournament-target="prizePoolLabel" Winner per match
+        .text-right
+          span style="color:var(--purple-light)" data-create-tournament-target="prizePoolDisplay" --
+          div
+            span class="hidden text-xs font-normal" style="color:var(--text-faint)" data-create-tournament-target="prizePoolUsd"
 
     / Submit
     button.w-full.btn-primary.py-3.text-base.font-semibold data-action="create-tournament#submit"

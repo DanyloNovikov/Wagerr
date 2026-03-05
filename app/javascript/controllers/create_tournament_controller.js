@@ -45,7 +45,7 @@ export default class extends Controller {
     "participantsRadio", "maxParticipantsDisplay",
     "currencyRadio", "currencyLabel", "currencySuffix",
     "entryFeeInput", "entryFeeUsd", "entryFeeDisplay", "entryFeeUsdSummary",
-    "prizeModelRadio", "prizePoolDisplay",
+    "prizeModelRadio", "prizePoolLabel", "prizePoolDisplay", "prizePoolUsd",
     "privateToggle",
     "presets",
     "status"
@@ -167,14 +167,33 @@ export default class extends Controller {
       this.maxParticipantsDisplayTarget.textContent = maxPlayers
     }
 
-    // Prize pool (pooled model — net of commission)
+    // Prize pool calculation depends on model
     const commission = 0.035
-    const totalPool = entryFee * maxPlayers
-    const netPrizePool = totalPool * (1 - commission)
+    const selectedModel = this.prizeModelRadioTargets.find(r => r.checked)
+    const isPooled = selectedModel?.value === "pooled"
+
+    let prizeValue = 0
+    let prizeLabel = ""
+
+    if (isPooled) {
+      // Pooled: all entry fees collected upfront, winner takes total minus commission
+      const totalPool = entryFee * maxPlayers
+      prizeValue = totalPool * (1 - commission)
+      prizeLabel = "Total prize pool"
+    } else {
+      // Per Match: each match = 2x entry fee, winner gets match pot minus commission
+      const matchPot = entryFee * 2
+      prizeValue = matchPot * (1 - commission)
+      prizeLabel = "Winner per match"
+    }
+
+    if (this.hasPrizePoolLabelTarget) {
+      this.prizePoolLabelTarget.textContent = prizeLabel
+    }
 
     if (this.hasPrizePoolDisplayTarget) {
       this.prizePoolDisplayTarget.textContent = entryFee > 0
-        ? `${netPrizePool.toFixed(4)} ${sym}`
+        ? `${this.formatAmount(prizeValue)} ${sym}`
         : "--"
     }
 
@@ -186,12 +205,27 @@ export default class extends Controller {
         this.entryFeeUsdSummaryTarget.textContent = this.formatUsd(entryFee * price)
         this.entryFeeUsdSummaryTarget.classList.remove("hidden")
       }
+      if (this.hasPrizePoolUsdTarget) {
+        this.prizePoolUsdTarget.textContent = this.formatUsd(prizeValue * price)
+        this.prizePoolUsdTarget.classList.remove("hidden")
+      }
     } else {
       this.entryFeeUsdTarget.classList.add("hidden")
       if (this.hasEntryFeeUsdSummaryTarget) {
         this.entryFeeUsdSummaryTarget.classList.add("hidden")
       }
+      if (this.hasPrizePoolUsdTarget) {
+        this.prizePoolUsdTarget.classList.add("hidden")
+      }
     }
+  }
+
+  formatAmount(value) {
+    // Clean display: no trailing zeros, max 4 decimal places
+    if (value === 0) return "0"
+    if (Number.isInteger(value)) return value.toString()
+    const str = value.toFixed(4)
+    return str.replace(/\.?0+$/, "")
   }
 
   async submit() {
