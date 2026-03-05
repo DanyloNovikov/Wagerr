@@ -1,0 +1,39 @@
+section.px-4.py-8.max-w-2xl.mx-auto data-controller="support-chat"
+  h1.text-2xl.font-bold.mb-6.support-page-title Support
+
+  / ── Ticket creation form ──
+  #support-new-ticket data-support-chat-target="newTicketForm"
+    .support-card
+      h2.text-lg.font-semibold.mb-1.support-page-title Open a Support Ticket
+      p.text-sm.mb-5.support-hint Describe your issue and we'll get back to you as soon as possible.
+      form data-action="submit->support-chat#createTicket"
+        .mb-4
+          label.block.mb-1.5.text-xs.font-bold.uppercase.tracking-wider.support-section-label Subject
+          input.input-field(type="text" name="subject" maxlength="255" data-support-chat-target="subject" placeholder="Brief description of your issue")
+        .mb-5
+          label.block.mb-1.5.text-xs.font-bold.uppercase.tracking-wider.support-section-label Describe your issue
+          textarea.input-field(name="body" rows="4" maxlength="4000" data-support-chat-target="body" placeholder="What happened? Include any relevant details...")
+        p.text-sm.mb-3.hidden.support-error data-support-chat-target="error"
+        button.w-full.btn-primary.py-2.5(type="submit" data-support-chat-target="submitBtn") Open Ticket
+
+  / ── Chat window ──
+  #support-chat-window.hidden data-support-chat-target="chatWindow"
+    .support-card--chat
+      / Header
+      .support-header
+        div
+          h2.text-base.font-semibold.support-ticket-subject data-support-chat-target="ticketSubject"
+          span.support-status-badge data-support-chat-target="ticketStatus"
+        .flex.gap-2
+          button.support-btn-close.hidden(data-support-chat-target="closeBtn" data-action="click->support-chat#closeTicket") Close
+          button.support-btn-reopen.hidden(data-support-chat-target="reopenBtn" data-action="click->support-chat#reopenTicket") Reopen
+
+      / Messages
+      .support-messages data-support-chat-target="messages"
+
+      / Input area
+      div data-support-chat-target="inputArea"
+        .support-input-area
+          textarea.support-chat-input(data-support-chat-target="input" rows="2" maxlength="4000" placeholder="Type your message... (Ctrl+Enter to send)" data-action="keydown->support-chat#handleKeydown")
+          button.support-send-btn(data-action="click->support-chat#sendMessage") Send
+        p.text-xs.mt-1.5.support-char-count data-support-chat-target="charCount"
