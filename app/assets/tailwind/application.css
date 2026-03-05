@@ -574,35 +574,7 @@ input[type="number"] {
     75% { transform: translate(20px, -15px); opacity: 0.5; }
   }
 
-  /* ============ TOAST NOTIFICATIONS ============ */
-
-  .toast {
-    @apply flex items-center justify-center gap-2 px-4 py-3 text-sm font-medium;
-    border-radius: var(--radius-md);
-    border: 1px solid transparent;
-  }
-
-  .toast-error {
-    color: var(--red);
-    background: var(--red-muted);
-    border-color: rgba(218, 55, 60, 0.2);
-  }
-
-  .toast-success {
-    color: var(--green);
-    background: var(--green-muted);
-    border-color: rgba(35, 165, 90, 0.2);
-  }
-
-  .toast-loading {
-    color: var(--yellow);
-    background: var(--yellow-muted);
-    border-color: rgba(240, 178, 50, 0.2);
-  }
-
-  .toast-shake {
-    animation: shake 0.4s ease-in-out;
-  }
+  /* ============ ANIMATIONS ============ */
 
   @keyframes shake {
     0%, 100% { transform: translateX(0); }
@@ -610,18 +582,6 @@ input[type="number"] {
     40% { transform: translateX(6px); }
     60% { transform: translateX(-4px); }
     80% { transform: translateX(4px); }
-  }
-
-  /* Input error highlight */
-  .input-error {
-    border-color: var(--red) !important;
-    box-shadow: 0 0 0 2px rgba(218, 55, 60, 0.25) !important;
-  }
-
-  .grid.input-error {
-    border: 1px solid var(--red);
-    border-radius: var(--radius-md);
-    padding: 4px;
   }
 
   /* Field-level error message */

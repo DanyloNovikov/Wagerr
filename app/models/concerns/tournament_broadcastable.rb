@@ -10,13 +10,13 @@ module TournamentBroadcastable
       target: "tournament_list",
       partial: "tournaments/tournament_card",
       locals: { tournament: self })
-  rescue => e
+  rescue StandardError => e
     Rails.logger.warn("[TournamentBroadcast] prepend failed: #{e.message}")
   end
 
   def broadcast_lobby_remove
     broadcast_remove_to("tournaments_lobby", target: dom_id(self))
-  rescue => e
+  rescue StandardError => e
     Rails.logger.warn("[TournamentBroadcast] remove failed: #{e.message}")
   end
 
@@ -30,7 +30,7 @@ module TournamentBroadcastable
       target: "bracket_content",
       partial: "tournaments/bracket",
       locals: { tournament: loaded })
-  rescue => e
+  rescue StandardError => e
     Rails.logger.warn("[TournamentBroadcast] bracket update failed: #{e.message}")
   end
 

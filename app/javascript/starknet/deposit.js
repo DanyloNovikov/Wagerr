@@ -6,7 +6,7 @@ const ESCROW_ADDRESS = () =>
   document.querySelector('meta[name="escrow-contract-address"]')?.content
 
 // Split a BigInt value into Uint256 {low, high} as hex strings
-export function toUint256(value) {
+function toUint256(value) {
   const bn = BigInt(value)
   const low = bn & ((1n << 128n) - 1n)
   const high = bn >> 128n
@@ -14,7 +14,7 @@ export function toUint256(value) {
 }
 
 // Build a multicall: approve + deposit (same for both creator and joiner)
-export function buildDepositMulticall(tokenAddress, matchId, wagerWei) {
+function buildDepositMulticall(tokenAddress, matchId, wagerWei) {
   const escrow = ESCROW_ADDRESS()
   const amount = toUint256(wagerWei)
 

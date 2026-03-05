@@ -2,12 +2,6 @@
 //
 // Watches the #tournament_list grid for child mutations and toggles the
 // empty state element when there are no tournament cards present.
-//
-// Expected HTML structure:
-//   [data-controller="tournament-lobby-grid"]
-//     #tournament_list
-//       [id^="tournament_"]  <-- tournament card elements
-//     [data-tournament-lobby-grid-target="empty"]  <-- empty state panel
 
 import { Controller } from "@hotwired/stimulus"
 
@@ -15,11 +9,11 @@ export default class extends Controller {
   static targets = ["empty"]
 
   connect() {
+    const grid = document.getElementById("tournament_list")
+    if (!grid) return
+
     this.observer = new MutationObserver(() => this.toggleEmpty())
-    this.observer.observe(
-      document.getElementById("tournament_list"),
-      { childList: true }
-    )
+    this.observer.observe(grid, { childList: true })
     this.toggleEmpty()
   }
 

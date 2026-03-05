@@ -34,7 +34,7 @@ class Matches::Creator
 
       match = Match.create!(attrs)
 
-      mp = MatchPlayer.create!(
+      MatchPlayer.create!(
         match: match,
         user: @user,
         role: "creator",
@@ -44,16 +44,13 @@ class Matches::Creator
         profile_data: @profile_data
       )
 
-      # Confirm deposit on-chain if tx_hash provided
-      if @deposit_tx_hash.present?
-        ConfirmDepositJob.perform_later(match.id, @user.id, @deposit_tx_hash)
-      end
-
       # Auto-update game default if in-game name changed
       update_game_default
 
       match
     end.tap do |match|
+      # Enqueue jobs after transaction commits to avoid race conditions
+      ConfirmDepositJob.perform_later(match.id, @user.id, @deposit_tx_hash) if @deposit_tx_hash.present?
       match.broadcast_lobby_prepend if @deposit_tx_hash.present?
     end
   end
