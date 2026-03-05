@@ -12,6 +12,51 @@
 @import "active_admin/base";
 
 // Overriding any non-variable Sass must be done after the fact.
-// For example, to change the default status-tag color:
-//
-//   .status_tag { background: #6090DB; }
+
+// == Support notification bell ==
+
+#support-bell-icon {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  position: relative;
+  cursor: pointer;
+  padding: 4px 8px;
+  border-radius: 4px;
+  transition: background-color 0.2s;
+
+  &:hover {
+    background-color: rgba(0, 0, 0, 0.08);
+  }
+
+  .bell-svg {
+    width: 16px;
+    height: 16px;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 2;
+  }
+}
+
+#support-notif-badge {
+  display: none;
+  background: #ef4444;
+  color: #fff;
+  border-radius: 10px;
+  font-size: 10px;
+  font-weight: 700;
+  padding: 1px 5px;
+  min-width: 16px;
+  text-align: center;
+  line-height: 14px;
+}
+
+@keyframes bellFlash {
+  0%, 100% { background-color: transparent; }
+  25% { background-color: rgba(239, 68, 68, 0.12); }
+  50% { background-color: rgba(239, 68, 68, 0.06); }
+}
+
+.support-bell-flash {
+  animation: bellFlash 0.4s ease 3;
+}

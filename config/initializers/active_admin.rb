@@ -221,19 +221,7 @@ ActiveAdmin.setup do |config|
   # config.create_another = true
 
   # == Register Stylesheets & Javascripts
-  #
-  # We recommend using the built in Active Admin layout and loading
-  # up your own stylesheets / javascripts to customize the look
-  # and feel.
-  #
-  # To load a stylesheet:
-  #   config.register_stylesheet 'my_stylesheet.css'
-  #
-  # You can provide an options hash for more control, which is passed along to stylesheet_link_tag():
-  #   config.register_stylesheet 'my_print_stylesheet.css', media: :print
-  #
-  # To load a javascript file:
-  #   config.register_javascript 'my_javascript.js'
+  config.register_javascript "admin_support_notifications.js"
 
   # == CSV options
   #
@@ -244,25 +232,23 @@ ActiveAdmin.setup do |config|
   # config.csv_options = { force_quotes: true }
 
   # == Menu System
-  #
-  # You can add a navigation menu to be used in your application, or configure a provided menu
-  #
-  # To change the default utility navigation to show a link to your website & a logout btn
-  #
-  #   config.namespace :admin do |admin|
-  #     admin.build_menu :utility_navigation do |menu|
-  #       menu.add label: "My Great Website", url: "http://www.mygreatwebsite.com", html_options: { target: :blank }
-  #       admin.add_logout_button_to_menu menu
-  #     end
-  #   end
-  #
-  # If you wanted to add a static menu item to the default menu provided:
-  #
-  #   config.namespace :admin do |admin|
-  #     admin.build_menu :default do |menu|
-  #       menu.add label: "My Great Website", url: "http://www.mygreatwebsite.com", html_options: { target: "_blank" }
-  #     end
-  #   end
+  config.namespace :admin do |admin|
+    admin.build_menu :utility_navigation do |menu|
+      menu.add(
+        id: "support_notifications",
+        label: proc {
+          bell_svg = '<svg class="bell-svg" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">' \
+                     '<path stroke-linecap="round" stroke-linejoin="round" ' \
+                     'd="M14.857 17.082a23.848 23.848 0 005.454-1.31A8.967 8.967 0 0118 9.75v-.7V9A6 6 0 006 9v.75a8.967 8.967 0 01-2.312 6.022c1.733.64 3.56 1.085 5.455 1.31m5.714 0a24.255 24.255 0 01-5.714 0m5.714 0a3 3 0 11-5.714 0"/>' \
+                     "</svg>"
+          %(<span id="support-bell-icon">#{bell_svg}<span id="support-notif-badge" data-count="0">0</span></span>).html_safe
+        },
+        url: "/admin/support_tickets?scope=Open",
+        html_options: { id: "support-notification-link", title: "Open Support Tickets" }
+      )
+      admin.add_logout_button_to_menu menu
+    end
+  end
 
   # == Download Links
   #

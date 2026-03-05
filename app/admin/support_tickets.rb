@@ -117,6 +117,7 @@ ActiveAdmin.register Support::Ticket, as: "SupportTicket" do
   member_action :resolve_ticket, method: :put do
     resource.resolve!
     ActionCable.server.broadcast("support_ticket_#{resource.id}", { type: "status_change", status: resource.status })
+    ActionCable.server.broadcast("support_admin", { type: "ticket_resolved", ticket_id: resource.id })
     redirect_to admin_support_ticket_path(resource), notice: "Ticket resolved"
   rescue AASM::InvalidTransition
     redirect_to admin_support_ticket_path(resource), alert: "Cannot resolve ticket from its current state"
@@ -125,6 +126,7 @@ ActiveAdmin.register Support::Ticket, as: "SupportTicket" do
   member_action :close_ticket, method: :put do
     resource.close!
     ActionCable.server.broadcast("support_ticket_#{resource.id}", { type: "status_change", status: resource.status })
+    ActionCable.server.broadcast("support_admin", { type: "ticket_closed", ticket_id: resource.id })
     redirect_to admin_support_ticket_path(resource), notice: "Ticket closed"
   rescue AASM::InvalidTransition
     redirect_to admin_support_ticket_path(resource), alert: "Cannot close ticket from its current state"
@@ -136,6 +138,10 @@ ActiveAdmin.register Support::Ticket, as: "SupportTicket" do
     redirect_to admin_support_ticket_path(resource), notice: "Ticket reopened"
   rescue AASM::InvalidTransition
     redirect_to admin_support_ticket_path(resource), alert: "Cannot reopen ticket from its current state"
+  end
+
+  collection_action :open_count, method: :get do
+    render json: { count: Support::Ticket.where(status: "open").count }
   end
 
   action_item :resolve, only: :show, if: -> { resource.open? || resource.in_progress? } do
