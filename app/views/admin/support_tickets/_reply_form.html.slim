@@ -1,0 +1,5 @@
+= form_tag reply_admin_support_ticket_path(ticket), method: :post, class: "admin-reply-form" do
+  .admin-reply-field
+    = text_area_tag :body, nil, rows: 3, placeholder: "Type your reply...", class: "admin-reply-textarea"
+  .admin-reply-actions
+    = submit_tag "Send Reply", class: "admin-reply-submit"

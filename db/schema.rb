@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_03_04_220000) do
+ActiveRecord::Schema[8.1].define(version: 2026_03_05_200001) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
 
@@ -193,6 +193,33 @@ ActiveRecord::Schema[8.1].define(version: 2026_03_04_220000) do
     t.index ["user_id"], name: "index_screenshots_on_user_id"
   end
 
+  create_table "support_messages", force: :cascade do |t|
+    t.text "body", null: false
+    t.datetime "created_at", null: false
+    t.bigint "sender_id", null: false
+    t.string "sender_type", null: false
+    t.bigint "support_ticket_id", null: false
+    t.index ["sender_type", "sender_id"], name: "index_support_messages_on_sender_type_and_sender_id"
+    t.index ["support_ticket_id", "created_at"], name: "index_support_messages_on_support_ticket_id_and_created_at"
+    t.index ["support_ticket_id"], name: "index_support_messages_on_support_ticket_id"
+    t.check_constraint "length(TRIM(BOTH FROM body)) > 0", name: "chk_support_messages_body_not_blank"
+    t.check_constraint "sender_type::text = ANY (ARRAY['User'::character varying, 'AdminUser'::character varying]::text[])", name: "chk_support_messages_sender_type"
+  end
+
+  create_table "support_tickets", force: :cascade do |t|
+    t.datetime "created_at", null: false
+    t.bigint "match_id"
+    t.string "status", default: "open", null: false
+    t.string "subject", null: false
+    t.datetime "updated_at", null: false
+    t.bigint "user_id", null: false
+    t.index ["match_id"], name: "index_support_tickets_on_match_id"
+    t.index ["status"], name: "index_support_tickets_on_status"
+    t.index ["user_id"], name: "index_support_tickets_on_user_id"
+    t.index ["user_id"], name: "index_support_tickets_one_active_per_user", unique: true, where: "((status)::text = ANY ((ARRAY['open'::character varying, 'in_progress'::character varying])::text[]))"
+    t.check_constraint "status::text = ANY (ARRAY['open'::character varying, 'in_progress'::character varying, 'resolved'::character varying, 'closed'::character varying]::text[])", name: "chk_support_tickets_status"
+  end
+
   create_table "tokens", force: :cascade do |t|
     t.boolean "active", default: true, null: false
     t.string "code", null: false
@@ -353,6 +380,9 @@ ActiveRecord::Schema[8.1].define(version: 2026_03_04_220000) do
   add_foreign_key "oracle_transactions", "verifications"
   add_foreign_key "screenshots", "matches"
   add_foreign_key "screenshots", "users"
+  add_foreign_key "support_messages", "support_tickets"
+  add_foreign_key "support_tickets", "matches"
+  add_foreign_key "support_tickets", "users"
   add_foreign_key "tournament_matches", "matches", on_delete: :nullify
   add_foreign_key "tournament_matches", "tournament_matches", column: "next_match_id", on_delete: :nullify
   add_foreign_key "tournament_matches", "tournament_participants", column: "player1_participant_id", on_delete: :nullify

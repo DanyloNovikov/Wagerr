@@ -25,4 +25,7 @@ class PagesController < ApplicationController
     @games = Game.active.order(:position, :name)
     @tokens = Token.available
   end
+
+  def support
+  end
 end

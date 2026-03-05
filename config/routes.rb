@@ -42,6 +42,17 @@ Rails.application.routes.draw do
   end
   get "tournament-invite/:code", to: "tournaments#show_by_invite", as: :tournament_invite
 
+  # Support (user-facing JSON API)
+  namespace :support do
+    resource :ticket, only: [ :show, :create ] do
+      post :close
+      post :reopen
+    end
+  end
+
+  # Support page
+  get "support", to: "pages#support"
+
   # Prices (cached CoinGecko proxy)
   get "prices", to: "prices#index"
 
