@@ -172,7 +172,7 @@ RSpec.describe Tournament, type: :model do
     it "handles USDC with 6 decimals" do
       token = create(:token, :usdc)
       tournament = build(:tournament, entry_fee_wei: "1000000", token: token)
-      expect(tournament.entry_fee_display).to eq("1.0 USDC")
+      expect(tournament.entry_fee_display).to eq("1 USDC")
     end
   end
 

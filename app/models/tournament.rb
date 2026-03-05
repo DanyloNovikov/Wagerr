@@ -92,7 +92,8 @@ class Tournament < ApplicationRecord
     sym = token&.symbol || "TOKEN"
     raw = entry_fee_wei.to_i
     human = raw.to_f / (10**decimals)
-    "#{human} #{sym}"
+    formatted = human == human.to_i ? human.to_i.to_s : human.to_s.sub(/0+\z/, "").sub(/\.\z/, "")
+    "#{formatted} #{sym}"
   end
 
   def self.generate_unique_invite_code
