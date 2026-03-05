@@ -15,26 +15,24 @@
 
 // == Support notification bell ==
 
+#support-notification-link {
+  display: inline-flex !important;
+  align-items: center !important;
+}
+
 #support-bell-icon {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
+  gap: 4px;
   position: relative;
-  cursor: pointer;
-  padding: 4px 8px;
-  border-radius: 4px;
-  transition: background-color 0.2s;
 
-  &:hover {
-    background-color: rgba(0, 0, 0, 0.08);
-  }
-
-  .bell-svg {
+  svg {
     width: 16px;
     height: 16px;
     fill: none;
     stroke: currentColor;
     stroke-width: 2;
+    vertical-align: middle;
   }
 }
 
@@ -45,18 +43,18 @@
   border-radius: 10px;
   font-size: 10px;
   font-weight: 700;
-  padding: 1px 5px;
+  padding: 0 5px;
   min-width: 16px;
   text-align: center;
-  line-height: 14px;
+  line-height: 16px;
+  vertical-align: middle;
 }
 
 @keyframes bellFlash {
-  0%, 100% { background-color: transparent; }
-  25% { background-color: rgba(239, 68, 68, 0.12); }
-  50% { background-color: rgba(239, 68, 68, 0.06); }
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.4; }
 }
 
 .support-bell-flash {
-  animation: bellFlash 0.4s ease 3;
+  animation: bellFlash 0.3s ease 3;
 }
