@@ -16,7 +16,7 @@
       span class="text-xs font-medium px-2.5 py-1 rounded-[var(--radius-full)] #{tournament_status_class(@tournament.status)}"
         = @tournament.status.humanize
       - if @tournament.private?
-        span class="text-xs font-medium px-2.5 py-1 rounded-[var(--radius-full)] inline-flex items-center gap-1" style="background:rgba(139,92,246,0.15);color:var(--purple-light)"
+        span.badge-private
           span aria-hidden="true" &#x1F512;
           | Private
 
@@ -26,12 +26,12 @@
     / Stats grid
     .grid.grid-cols-2.sm:grid-cols-4.gap-3
       / Entry Fee
-      div style="padding:12px 16px;background:rgba(139,92,246,0.06);border:1px solid rgba(139,92,246,0.08);border-radius:var(--radius-md)"
+      div.stat-tile
         div class="text-xs uppercase tracking-wider mb-1" style="color:var(--text-faint)" Entry Fee
         div class="text-lg font-bold" style="color:var(--text-normal)" = @tournament.entry_fee_display
 
       / Players
-      div style="padding:12px 16px;background:rgba(139,92,246,0.06);border:1px solid rgba(139,92,246,0.08);border-radius:var(--radius-md)"
+      div.stat-tile
         div class="text-xs uppercase tracking-wider mb-1" style="color:var(--text-faint)" Players
         div class="text-lg font-bold" style="color:var(--text-normal)"
           = "#{@tournament.participants_count}/#{@tournament.max_participants}"
@@ -40,7 +40,7 @@
           div style="height:3px;border-radius:9999px;background:var(--gradient-purple);width:#{[(@tournament.participants_count.to_f / @tournament.max_participants * 100).round, 100].min}%"
 
       / Format / Round
-      div style="padding:12px 16px;background:rgba(139,92,246,0.06);border:1px solid rgba(139,92,246,0.08);border-radius:var(--radius-md)"
+      div.stat-tile
         - if @tournament.current_round > 0
           div class="text-xs uppercase tracking-wider mb-1" style="color:var(--text-faint)" Round
           div class="text-lg font-bold" style="color:var(--text-normal)" = "#{@tournament.current_round}/#{@tournament.total_rounds}"
@@ -50,18 +50,18 @@
           div class="text-xs" style="color:var(--text-faint)" = "#{@tournament.total_rounds} rounds"
 
       / Prize Model
-      div style="padding:12px 16px;background:rgba(139,92,246,0.06);border:1px solid rgba(139,92,246,0.08);border-radius:var(--radius-md)"
+      div.stat-tile
         div class="text-xs uppercase tracking-wider mb-1" style="color:var(--text-faint)" Prize Model
         div class="text-lg font-bold" style="color:var(--text-normal)" = @tournament.prize_pool_model.humanize
 
   / Invite Link (private tournaments)
   - if @tournament.private? && @tournament.invite_code.present?
-    .surface.p-4.mb-4 style="border:1px solid rgba(139,92,246,0.2);background:rgba(139,92,246,0.06)"
+    .surface-highlight.p-4.mb-4
       .flex.items-center.gap-2.mb-3
-        span style="font-size:16px" &#x1F517;
+        span aria-hidden="true" style="font-size:16px" &#x1F517;
         span class="text-xs font-bold uppercase tracking-wider" style="color:var(--purple-light)" Invite Link
       p class="text-xs mb-3" style="color:var(--text-faint)" Share this link with players to invite them to the tournament:
-      div class="flex items-center gap-2" data-controller="clipboard" data-clipboard-text-value=tournament_invite_url(code: @tournament.invite_code) data-action="click->clipboard#copy" style="cursor:pointer;padding:10px 14px;background:rgba(0,0,0,0.2);border-radius:8px;border:1px solid rgba(139,92,246,0.1)"
+      div.clipboard-row data-controller="clipboard" data-clipboard-text-value=tournament_invite_url(code: @tournament.invite_code) data-action="click->clipboard#copy"
         span class="text-sm font-mono flex-1" style="color:var(--purple-light);word-break:break-all" = tournament_invite_url(code: @tournament.invite_code)
         svg.w-4.h-4.flex-shrink-0 data-clipboard-target="icon" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" style="color:var(--text-faint)"
           path stroke-linecap="round" stroke-linejoin="round" d="M15.666 3.888A2.25 2.25 0 0 0 13.5 2.25h-3c-1.03 0-1.9.693-2.166 1.638m7.332 0c.055.194.084.4.084.612v0a.75.75 0 0 1-.75.75H9.75a.75.75 0 0 1-.75-.75v0c0-.212.03-.418.084-.612m7.332 0c.646.049 1.288.11 1.927.184 1.1.128 1.907 1.077 1.907 2.185V19.5a2.25 2.25 0 0 1-2.25 2.25H6.75A2.25 2.25 0 0 1 4.5 19.5V6.257c0-1.108.806-2.057 1.907-2.185a48.208 48.208 0 0 1 1.927-.184"
@@ -70,7 +70,7 @@
   - if @tournament.registration?
     .surface.p-5.mb-4 data-controller="tournament-register" data-tournament-register-tournament-id-value=@tournament.id data-tournament-register-game-slug-value=@tournament.game.slug
       .flex.items-center.gap-3.mb-3
-        span style="font-size:18px" &#x1F3AE;
+        span aria-hidden="true" style="font-size:18px" &#x1F3AE;
         span class="text-sm font-semibold" style="color:var(--text-normal)" Register for Tournament
 
       / Not authenticated
@@ -99,15 +99,15 @@
 
       / Already registered notice
       div class="hidden" data-tournament-register-target="registered"
-        div class="flex items-center gap-2" style="padding:12px 16px;background:rgba(35,165,90,0.08);border:1px solid rgba(35,165,90,0.2);border-radius:8px"
-          span style="font-size:18px" &#x2714;
+        div.notice-success
+          span aria-hidden="true" style="font-size:18px" &#x2714;
           span class="text-sm font-semibold" style="color:var(--green)" You are registered
 
   / Winner announcement
   - if @tournament.completed? && @tournament.winner
-    .surface.p-5.mb-4 style="border:1px solid rgba(35,165,90,0.3);background:rgba(35,165,90,0.06)"
+    .surface-success.p-5.mb-4
       .text-center
-        .text-4xl.mb-2 &#x1F3C6;
+        div.text-4xl.mb-2 aria-hidden="true" &#x1F3C6;
         h3 class="text-lg font-bold mb-1" style="color:var(--green)" Tournament Champion
         p class="text-xl font-bold" style="color:var(--text-normal)" = @tournament.winner.display_name
 
@@ -115,13 +115,13 @@
   .surface.p-5.mb-4
     .flex.items-center.justify-between.mb-4
       .flex.items-center.gap-2
-        span style="font-size:16px" &#x1F465;
+        span aria-hidden="true" style="font-size:16px" &#x1F465;
         span class="text-sm font-bold uppercase tracking-wider" style="color:var(--purple-light)"
           | Players (#{@tournament.participants_count}/#{@tournament.max_participants})
     - if @tournament.tournament_participants.any?
       .grid.grid-cols-1.sm:grid-cols-2.gap-2
         - @tournament.tournament_participants.order(:created_at).each do |tp|
-          div class="flex items-center justify-between px-3 py-2.5" style="background:rgba(139,92,246,0.06);border:1px solid rgba(139,92,246,0.08);border-radius:var(--radius-md)"
+          div.participant-card
             .flex.items-center.gap-2.5
               div class="w-7 h-7 rounded-full flex items-center justify-center text-xs font-bold" style="background:var(--purple);color:white"
                 = tp.user.display_name[0].upcase
@@ -136,7 +136,7 @@
   / Bracket Section
   .surface.p-5.mb-4
     .flex.items-center.gap-2.mb-4
-      span style="font-size:16px" &#x1F3C6;
+      span aria-hidden="true" style="font-size:16px" &#x1F3C6;
       span class="text-sm font-bold uppercase tracking-wider" style="color:var(--purple-light)" Bracket
     #bracket_content
       = render "tournaments/bracket", tournament: @tournament

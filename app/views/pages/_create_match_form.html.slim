@@ -18,7 +18,7 @@
           = render "shared/rules_block", rules_text: game.rules
 
       / Game Rules (shown when a game is selected)
-      div data-create-match-target="rulesDisplay" class="hidden" style="margin-top:12px;padding:12px 16px;background:rgba(139,92,246,0.06);border:1px solid rgba(139,92,246,0.12);border-radius:8px;"
+      div.surface-rules.mt-3.px-4.py-3 data-create-match-target="rulesDisplay" class="hidden"
         div class="text-xs font-bold uppercase tracking-wider mb-2" style="color:var(--purple-light)" Rules
         div data-create-match-target="rulesText"
 
@@ -49,7 +49,7 @@
       span class="hidden block text-xs mt-1.5" style="color:var(--text-faint)" data-create-match-target="wagerUsd"
       .flex.items-center.gap-2.mt-3 data-create-match-target="presets"
         - [10, 25, 50, 100, 250].each do |amount|
-          button class="text-xs font-medium px-3 py-1.5 rounded-[var(--radius-md)] transition-all duration-200" style="background:var(--purple-muted);color:var(--purple-light);border:1px solid rgba(139,92,246,0.1)" type="button" data-action="create-match#setWager" data-amount=amount
+          button.btn-preset type="button" data-action="create-match#setWager" data-amount=amount
             span.preset-amount = amount
             |
             span.preset-currency = default_token&.code
@@ -64,7 +64,7 @@
 
     / Private Match Toggle
     div data-field="private"
-      label class="flex items-center justify-between cursor-pointer px-4 py-3 rounded-[var(--radius-md)]" style="background:rgba(139,92,246,0.04);border:1px solid rgba(139,92,246,0.08)"
+      label.toggle-row
         .flex.flex-col
           span class="text-xs font-bold uppercase tracking-wider" style="color:var(--purple-light)" Private Match
           span class="text-xs mt-0.5" style="color:var(--text-faint)" Only players with the invite link can join
@@ -74,7 +74,7 @@
           div class="absolute top-0.5 left-0.5 w-4 h-4 rounded-full transition-transform duration-200 peer-checked:translate-x-5 bg-[var(--text-normal)]"
 
     / Summary
-    .surface-inset.p-4 style="border:1px solid rgba(139,92,246,0.08)"
+    .surface-inset.p-4
       .flex.items-center.justify-between.text-sm
         span style="color:var(--text-faint)" Platform fee (3.5%)
         .text-right

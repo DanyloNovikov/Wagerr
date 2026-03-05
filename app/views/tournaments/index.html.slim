@@ -32,7 +32,7 @@
 
   / Empty state
   .lobby-glass-panel.text-center.py-20 data-tournament-lobby-grid-target="empty" class=("hidden" if @tournaments.any?)
-    .text-5xl.mb-4 &#127942;
+    div.text-5xl.mb-4 aria-hidden="true" &#127942;
     h3 class="text-base font-semibold mb-2" style="color:var(--text-secondary)" No open tournaments yet
     p class="text-sm mb-6" style="color:var(--text-muted)" Be the first to create one!
     = link_to "Create Tournament", create_tournament_path, class: "btn-primary px-6 py-2.5 text-sm"
