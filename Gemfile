@@ -24,6 +24,7 @@ gem "aasm"
 gem "jwt"
 # HTTP client for Game API verification
 gem "faraday"
+gem "faraday-retry"
 # Rate limiting and throttling
 gem "rack-attack"
 # Tailwind CSS
