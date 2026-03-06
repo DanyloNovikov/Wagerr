@@ -1,9 +1,13 @@
 # frozen_string_literal: true
 
 ActiveAdmin.register Game do
-  menu priority: 3
+  menu parent: "Config", priority: 1
 
   controller do
+    def scoped_collection
+      super.includes(:provider)
+    end
+
     def find_resource
       scoped_collection.find_by!(slug: params[:id])
     rescue ActiveRecord::RecordNotFound
@@ -28,7 +32,7 @@ ActiveAdmin.register Game do
     column(:provider) { |g| g.provider&.name || tag.span("none", style: "opacity:0.4") }
     column :min_players
     column :max_players
-    column("Open Matches") { |g| g.matches.open_lobby.count }
+    column("Waiting Matches") { |g| g.matches.where(status: "waiting").count }
     column :created_at
     actions
   end
@@ -49,7 +53,7 @@ ActiveAdmin.register Game do
     end
 
     panel "Recent Matches" do
-      table_for resource.matches.order(created_at: :desc).limit(20) do
+      table_for resource.matches.includes(:token).order(created_at: :desc).limit(20) do
         column(:id) { |m| link_to m.id, admin_match_path(m) }
         column :status
         column :wager_display

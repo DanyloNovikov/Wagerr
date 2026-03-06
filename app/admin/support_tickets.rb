@@ -1,7 +1,7 @@
 # frozen_string_literal: true
 
 ActiveAdmin.register Support::Ticket, as: "SupportTicket" do
-  menu label: "Support", priority: 8
+  menu label: "Support", priority: 3
 
   config.sort_order = "updated_at_desc"
 
@@ -10,6 +10,20 @@ ActiveAdmin.register Support::Ticket, as: "SupportTicket" do
   controller do
     def scoped_collection
       super.includes(:user, :match, :messages)
+    end
+
+    private
+
+    def broadcast_ticket_status_change(ticket, extra: nil, channel: nil)
+      ActionCable.server.broadcast(
+        "support_ticket_#{ticket.id}",
+        { type: "status_change", status: ticket.status }
+      )
+      if extra && channel
+        ActionCable.server.broadcast(channel, extra)
+      end
+    rescue StandardError => e
+      Rails.logger.error("[SupportAdmin] Broadcast failed for ticket #{ticket.id}: #{e.class}: #{e.message}")
     end
   end
 
@@ -23,6 +37,17 @@ ActiveAdmin.register Support::Ticket, as: "SupportTicket" do
   filter :status, as: :select, collection: %w[open in_progress resolved closed]
   filter :subject
   filter :created_at
+
+  # ── P2: Batch close resolved tickets ──
+  batch_action :close, confirm: "Close all selected tickets?" do |ids|
+    batch_action_collection.find(ids).each do |ticket|
+      ticket.close! if ticket.may_close?
+      ActionCable.server.broadcast("support_admin", { type: "ticket_closed", ticket_id: ticket.id })
+    rescue AASM::InvalidTransition
+      # skip tickets that can't be closed
+    end
+    redirect_to collection_path, notice: "Closed #{ids.size} tickets"
+  end
 
   index do
     selectable_column
@@ -40,7 +65,20 @@ ActiveAdmin.register Support::Ticket, as: "SupportTicket" do
                                   end
     end
     column("Messages") { |t| t.messages.size }
-    column("Match") { |t| t.match ? link_to("##{t.match_id}", admin_match_path(t.match)) : "-" }
+    # ── P1: Last reply by ──
+    column("Last Reply") do |t|
+      last_msg = t.messages.max_by(&:created_at)
+      if last_msg
+        if last_msg.from_admin?
+          status_tag "Admin", class: "ok"
+        else
+          status_tag "User", class: "warning"
+        end
+      else
+        "-"
+      end
+    end
+    column("Match") { |t| t.match ? link_to("##{t.match_id}", admin_match_path(t.match_id)) : "-" }
     column :updated_at
     actions
   end
@@ -100,14 +138,18 @@ ActiveAdmin.register Support::Ticket, as: "SupportTicket" do
       body: body
     ).call
 
-    ActionCable.server.broadcast(
-      "support_ticket_#{resource.id}",
-      Support::MessageSerializer.new(message).as_json
-    )
-    ActionCable.server.broadcast(
-      "support_admin",
-      { type: "new_message", ticket: Support::TicketSummarySerializer.new(resource.reload).as_json }
-    )
+    begin
+      ActionCable.server.broadcast(
+        "support_ticket_#{resource.id}",
+        Support::MessageSerializer.new(message).as_json
+      )
+      ActionCable.server.broadcast(
+        "support_admin",
+        { type: "new_message", ticket: Support::TicketSummarySerializer.new(resource.reload).as_json }
+      )
+    rescue StandardError => e
+      Rails.logger.error("[SupportAdmin] Broadcast failed for ticket #{resource.id}: #{e.class}: #{e.message}")
+    end
 
     redirect_to admin_support_ticket_path(resource), notice: "Reply sent"
   rescue Support::MessageCreator::TicketClosedError
@@ -116,8 +158,7 @@ ActiveAdmin.register Support::Ticket, as: "SupportTicket" do
 
   member_action :resolve_ticket, method: :put do
     resource.resolve!
-    ActionCable.server.broadcast("support_ticket_#{resource.id}", { type: "status_change", status: resource.status })
-    ActionCable.server.broadcast("support_admin", { type: "ticket_resolved", ticket_id: resource.id })
+    broadcast_ticket_status_change(resource, extra: { type: "ticket_resolved", ticket_id: resource.id }, channel: "support_admin")
     redirect_to admin_support_ticket_path(resource), notice: "Ticket resolved"
   rescue AASM::InvalidTransition
     redirect_to admin_support_ticket_path(resource), alert: "Cannot resolve ticket from its current state"
@@ -125,8 +166,7 @@ ActiveAdmin.register Support::Ticket, as: "SupportTicket" do
 
   member_action :close_ticket, method: :put do
     resource.close!
-    ActionCable.server.broadcast("support_ticket_#{resource.id}", { type: "status_change", status: resource.status })
-    ActionCable.server.broadcast("support_admin", { type: "ticket_closed", ticket_id: resource.id })
+    broadcast_ticket_status_change(resource, extra: { type: "ticket_closed", ticket_id: resource.id }, channel: "support_admin")
     redirect_to admin_support_ticket_path(resource), notice: "Ticket closed"
   rescue AASM::InvalidTransition
     redirect_to admin_support_ticket_path(resource), alert: "Cannot close ticket from its current state"
@@ -134,7 +174,7 @@ ActiveAdmin.register Support::Ticket, as: "SupportTicket" do
 
   member_action :reopen_ticket, method: :put do
     resource.reopen!
-    ActionCable.server.broadcast("support_ticket_#{resource.id}", { type: "status_change", status: resource.status })
+    broadcast_ticket_status_change(resource)
     redirect_to admin_support_ticket_path(resource), notice: "Ticket reopened"
   rescue AASM::InvalidTransition
     redirect_to admin_support_ticket_path(resource), alert: "Cannot reopen ticket from its current state"

@@ -10,7 +10,7 @@ See `patterns.md` for full architectural notes.
 - **HIGH: CSP disabled** — entire `config/initializers/content_security_policy.rb` is commented out.
 - **HIGH: Unbounded pagination** — `params[:per_page]` and `params[:offset]` in `MatchesController#my_matches` have no upper bound; a client can request any limit/offset.
 - **MEDIUM: BigDecimal(user_input) without rescue** — `app/admin/treasury.rb:16` calls `BigDecimal(amount)` on a raw string; raises `ArgumentError` on malformed input.
-- **MEDIUM: html_safe on DB data** — `app/admin/providers.rb:34` calls `.html_safe` on `link_to(...).join(", ")`. Game names come from DB.
+- **MEDIUM: html_safe on DB data** — `app/admin/providers.rb` — RESOLVED: code already uses `safe_join` (verified 2026-03-05). No issue.
 - **MEDIUM: Starknet address not validated at auth time** — `Auth::NonceGenerator` accepts any string as `starknet_address`. Validation only happens on `User` model save, but `find_or_initialize_by` could silently fail.
 - **LOW: `signature` param not filtered from logs** — `params[:signature]` is sent to `AuthController#verify` and could contain wallet key material.
 
@@ -121,6 +121,36 @@ See `patterns.md` for full architectural notes.
 - `SupportAdminChannel#reply` double-checks `current_admin_user` inside action — semantically redundant (subscribed already rejects non-admins) but harmless defensive guard.
 - `ApplicationCable::Connection` supports both JWT users and Warden admin users on same connection — `identified_by :current_user, :current_admin_user`.
 
+## RBAC / CanCanCan Audit (2026-03-05)
+
+- **AdminUser** uses string-backed enum (`enum :role, { super_admin: "super_admin", support: "support" }, validate: true`) — string values are safer than integer-backed enums (no silent meaning shift on column reorder). Good pattern.
+- **Ability class** is gated with `return unless user.is_a?(AdminUser)` — prevents accidental use with `User` model. Correct.
+- **Redundant `can` call** in `define_support_abilities`: `can :manage, Support::Ticket` already grants all actions; the second `can [ :reply, ... ], Support::Ticket` on line 24 is harmless (CanCanCan merges abilities) but is dead/misleading code. Should remove or replace `:manage` with the explicit list.
+- **Schema comment in `admin_user.rb`** is stale — `role` column not listed in the `== Schema Information` block. Annotate gem needs to be re-run.
+- **Migration safety**: `add_column` with `null: false, default: "support"` is safe on PostgreSQL (no full-table rewrite since Rails 7+). `reversible` block backfills existing rows to `super_admin` on up — intentional and correct.
+- **`AdminUser.roles.keys.map { |r| [r.humanize, r] }` evaluated at class load** — fine for a static enum, but class methods called at load time in AA DSL blocks can cause boot errors in test env if DB isn't ready. Acceptable for this use case; no fix needed.
+- **CanCanCan wired via `ActiveAdmin::CanCanAdapter`** in `config/initializers/active_admin.rb` with `config.cancan_ability_class = "Ability"` and `config.on_unauthorized_access = :access_denied`. Correct setup.
+- **Factory**: default role is `:support` (symbol) — string-backed enum accepts symbols correctly via `enum` predicate methods. Correct.
+- **RuboCop**: 8 `Layout/SpaceInsideArrayLiteralBrackets` offenses auto-corrected with `rubocop -A`. Zero offenses after fix.
+- **Brakeman**: No new warnings from these files. Existing 3 HIGH (starknet CLI) + 1 MEDIUM (token.rb ValidationRegex) unchanged.
+
+## ActiveAdmin Audit (2026-03-05) — See `admin-audit.md` for full details
+
+Key findings fixed:
+- **N+1 everywhere**: `games.rb`, `tokens.rb`, `providers.rb`, `verifications.rb`, `oracle_transactions.rb`, `dashboard.rb` all lacked `scoped_collection includes`. Fixed with `scoped_collection` + `includes`/`left_joins` patterns.
+- **Dashboard fired 13 separate `Match.where(status:).count` queries** — replaced with single `Match.group(:status).count`. Same pattern for Verification and OracleTransaction.
+- **Float precision on wei amounts** in `dashboard.rb` and `treasury.rb` — replaced `.to_f / (10**decimals)` with `.to_d / BigDecimal(10)**decimals`. Required `require "bigdecimal"/"bigdecimal/util"`.
+- **`matches.rb#resolve_dispute` had no transaction/lock** — AASM transition + DB updates now wrapped in `ActiveRecord::Base.transaction { resource.with_lock { ... } }`. Added rescue for `AASM::InvalidTransition` and `RecordNotFound`.
+- **`matches.rb` "Active" scope only matched `matched` status** — renamed to "Playing", added "Pending Deposits" and "Cancelled" scopes.
+- **`users.rb` index crashes on nil `starknet_address`** — was `u.starknet_address[0..9]`, now guarded with `.to_s` and length check.
+- **`treasury.rb` used `pluck(:id)` + `IN` clause** — replaced with subquery scopes to avoid large IN arrays.
+- **`treasury.rb` commission calculation hard-coded 3.5% as magic `350/10_000`** — replaced with DB-driven `SUM(wager_amount_wei * 2 * commission_rate / 100)`.
+- **`support_tickets.rb` broadcasts unrescued** — ActionCable broadcasts in all transition actions wrapped in `rescue StandardError` with logging. Extracted to private `broadcast_ticket_status_change` helper in controller block.
+- **`verifications.rb` status tag** — `"pending"` and `"processing"` states were showing red `error` class. Fixed to `"warning"` for non-terminal states.
+- **RUBOCOP: Zero offenses after auto-fix.**
+- **BRAKEMAN: No new warnings.**
+- **`providers.rb` `html_safe` finding from memory was stale** — code already uses `safe_join`, which is correct.
+
 ## Private Matches Feature Audit (2026-03-04)
 
 - **MEDIUM: invite_code brute-force enumeration** — `show_by_invite` originally did `find_by!(invite_code:)` without scoping to `private: true`. A public match with a leaked invite code slug would have been discoverable. Fixed by adding `private: true` to the finder condition.
@@ -131,3 +161,20 @@ See `patterns.md` for full architectural notes.
 - **PATTERN: `private` column name** — `private` is a Ruby reserved keyword on Object; AR generates `private?` predicate correctly but the column name is not intrinsically dangerous in Rails. No change needed.
 - **DB: partial unique index on `invite_code`** — `WHERE invite_code IS NOT NULL` is correct and efficient; NULL rows don't compete.
 - **Serializer: `invite_code` exposed to all callers** — `MatchSerializer` returns `invite_code` unconditionally. For opponents who haven't joined yet this is fine (they need it to join); post-match the code is inert. Acceptable risk, monitor if feature expands.
+
+## Treasury / SCSS Audit (2026-03-05)
+
+### Fixes Applied to `app/admin/treasury.rb`
+- **MEDIUM: Float precision on wei amounts** — lines 59–60, 76, 83 used `.to_f / (10**decimals)`. Fixed to `.to_d / BigDecimal(10)**decimals`. Added `require "bigdecimal"/"bigdecimal/util"` at top. Same pattern fixed in commission and deposit calculations.
+- **MEDIUM: N+1 in Platform Activity section** — `Match.where(id: active_match_ids, token: t).exists?` and `.count` were called inside a `tokens.each` loop (2 queries per token). `MatchPlayer` join also fired per token. Fixed by precomputing `active_match_count_by_token` and `active_deposit_count_by_token` via single `GROUP BY` queries before the view loop.
+- **MEDIUM: `pluck(:id)` + large IN arrays** — `active_match_ids` and `settled_match_ids` were Ruby arrays used in repeated `Match.where(id: array)` calls. Refactored to keep scopes (`active_matches_scope`, `settled_matches_scope`) and use `count` instead of `pluck.size`. `active_match_ids` kept only for the `MatchPlayer` join which genuinely needs the array.
+- **LOW: Commission magic number** — `(pot_wei * 350) / 10_000` replaced with inline SQL expression `CAST(wager_amount_wei AS numeric) * 2 * 350 / 10000` directly in `sum()` to avoid bringing pot_wei into Ruby, plus BigDecimal for the final division.
+- **LOW: Inline begin/rescue one-liners** — per-token RPC error handling was crammed onto single lines with `;`. Expanded to multi-line `begin/rescue/end` blocks for readability.
+- **LOW: `raw(...)` in script block** — removed redundant `raw()` wrapper; in Arbre `script` tags `text_node` with a heredoc is correct and avoids the XSS-unsafe `raw` pattern.
+- **RUBOCOP: Zero offenses before and after all changes.**
+
+### SCSS Fixes to `app/assets/stylesheets/active_admin.scss`
+- **Added missing dashboard classes**: `aa-banner__label`, `aa-banner__grid`, `aa-banner__meta-label`, `aa-banner__meta-value`, `aa-banner__meta-empty`, `aa-grid-6`, `aa-stat-card`, `aa-stat-card__inner`, `aa-grid-3-tight` — all used in `dashboard.rb` but had no CSS rules.
+- **Removed dead class**: `aa-form-group` — not referenced anywhere in admin Ruby files or Slim views. `aa-warning-box` was already removed by a prior linter pass.
+- **Note**: `aa-confirm`, `aa-confirm__card`, etc. used in `app/views/admin/treasury/confirm_withdraw.html.slim` also have no CSS definitions — out of scope (Slim file) but flagged for future audit.
+- **`aa-withdraw-field--*` modifier classes** (token, address, amount, action) are used in treasury.rb but have no rules in SCSS. They are layout-agnostic slot markers; the grid handles spacing. Left as documentation-only classes — acceptable.

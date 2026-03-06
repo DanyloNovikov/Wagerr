@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_03_05_200001) do
+ActiveRecord::Schema[8.1].define(version: 2026_03_05_210002) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
 
@@ -60,12 +60,18 @@ ActiveRecord::Schema[8.1].define(version: 2026_03_05_200001) do
     t.datetime "created_at", null: false
     t.string "email", default: "", null: false
     t.string "encrypted_password", default: "", null: false
+    t.integer "failed_attempts", default: 0, null: false
+    t.datetime "locked_at"
     t.datetime "remember_created_at"
     t.datetime "reset_password_sent_at"
     t.string "reset_password_token"
+    t.string "role", default: "support", null: false
+    t.string "unlock_token"
     t.datetime "updated_at", null: false
     t.index ["email"], name: "index_admin_users_on_email", unique: true
     t.index ["reset_password_token"], name: "index_admin_users_on_reset_password_token", unique: true
+    t.index ["role"], name: "index_admin_users_on_role"
+    t.index ["unlock_token"], name: "index_admin_users_on_unlock_token", unique: true
   end
 
   create_table "chains", force: :cascade do |t|
@@ -133,6 +139,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_03_05_200001) do
     t.string "invite_code"
     t.jsonb "metadata"
     t.boolean "private", default: false, null: false
+    t.text "resolution_notes"
     t.datetime "started_at"
     t.string "status", default: "waiting", null: false
     t.bigint "token_id", null: false
@@ -163,7 +170,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_03_05_200001) do
     t.string "tx_hash"
     t.datetime "updated_at", null: false
     t.bigint "verification_id"
-    t.index ["match_id", "action"], name: "index_oracle_transactions_on_match_action_active", unique: true, where: "((status)::text = ANY ((ARRAY['pending'::character varying, 'confirmed'::character varying])::text[]))"
+    t.index ["match_id", "action"], name: "index_oracle_transactions_on_match_action_active", unique: true, where: "((status)::text = ANY (ARRAY[('pending'::character varying)::text, ('confirmed'::character varying)::text]))"
     t.index ["match_id"], name: "index_oracle_transactions_on_match_id"
     t.index ["status", "action"], name: "index_oracle_transactions_on_status_and_action"
     t.index ["tx_hash"], name: "index_oracle_transactions_on_tx_hash"
@@ -203,7 +210,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_03_05_200001) do
     t.index ["support_ticket_id", "created_at"], name: "index_support_messages_on_support_ticket_id_and_created_at"
     t.index ["support_ticket_id"], name: "index_support_messages_on_support_ticket_id"
     t.check_constraint "length(TRIM(BOTH FROM body)) > 0", name: "chk_support_messages_body_not_blank"
-    t.check_constraint "sender_type::text = ANY (ARRAY['User'::character varying, 'AdminUser'::character varying]::text[])", name: "chk_support_messages_sender_type"
+    t.check_constraint "sender_type::text = ANY (ARRAY['User'::character varying::text, 'AdminUser'::character varying::text])", name: "chk_support_messages_sender_type"
   end
 
   create_table "support_tickets", force: :cascade do |t|
@@ -216,8 +223,8 @@ ActiveRecord::Schema[8.1].define(version: 2026_03_05_200001) do
     t.index ["match_id"], name: "index_support_tickets_on_match_id"
     t.index ["status"], name: "index_support_tickets_on_status"
     t.index ["user_id"], name: "index_support_tickets_on_user_id"
-    t.index ["user_id"], name: "index_support_tickets_one_active_per_user", unique: true, where: "((status)::text = ANY ((ARRAY['open'::character varying, 'in_progress'::character varying])::text[]))"
-    t.check_constraint "status::text = ANY (ARRAY['open'::character varying, 'in_progress'::character varying, 'resolved'::character varying, 'closed'::character varying]::text[])", name: "chk_support_tickets_status"
+    t.index ["user_id"], name: "index_support_tickets_one_active_per_user", unique: true, where: "((status)::text = ANY (ARRAY[('open'::character varying)::text, ('in_progress'::character varying)::text]))"
+    t.check_constraint "status::text = ANY (ARRAY['open'::character varying::text, 'in_progress'::character varying::text, 'resolved'::character varying::text, 'closed'::character varying::text])", name: "chk_support_tickets_status"
   end
 
   create_table "tokens", force: :cascade do |t|
@@ -316,8 +323,8 @@ ActiveRecord::Schema[8.1].define(version: 2026_03_05_200001) do
     t.check_constraint "invite_code IS NULL OR length(invite_code::text) = 8 AND invite_code::text ~ '^[A-Z0-9]{8}$'::text", name: "chk_tournaments_invite_code_format"
     t.check_constraint "max_participants = ANY (ARRAY[4, 8, 16, 32])", name: "chk_tournaments_max_participants_power_of_2"
     t.check_constraint "private = false OR invite_code IS NOT NULL", name: "chk_tournaments_private_requires_invite_code"
-    t.check_constraint "prize_pool_model::text = ANY (ARRAY['per_match'::character varying, 'pooled'::character varying]::text[])", name: "chk_tournaments_prize_pool_model"
-    t.check_constraint "status::text = ANY (ARRAY['draft'::character varying, 'registration'::character varying, 'locked'::character varying, 'in_progress'::character varying, 'completed'::character varying, 'cancelled'::character varying]::text[])", name: "chk_tournaments_status_valid"
+    t.check_constraint "prize_pool_model::text = ANY (ARRAY['per_match'::character varying::text, 'pooled'::character varying::text])", name: "chk_tournaments_prize_pool_model"
+    t.check_constraint "status::text = ANY (ARRAY['draft'::character varying::text, 'registration'::character varying::text, 'locked'::character varying::text, 'in_progress'::character varying::text, 'completed'::character varying::text, 'cancelled'::character varying::text])", name: "chk_tournaments_status_valid"
     t.check_constraint "total_rounds = ANY (ARRAY[2, 3, 4, 5])", name: "chk_tournaments_total_rounds_valid"
   end
 

@@ -1,7 +1,7 @@
 # frozen_string_literal: true
 
 ActiveAdmin.register Chain do
-  menu priority: 1, label: "Network"
+  menu parent: "Config", label: "Network", priority: 4
 
   permit_params :name, :network, :chain_id, :rpc_url,
                 :escrow_contract_address, :oracle_wallet_address,

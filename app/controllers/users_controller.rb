@@ -35,7 +35,7 @@ class UsersController < ApplicationController
   private
 
   def user_params
-    params.permit(:nickname, :avatar)
+    params.permit(:nickname)
   end
 
   def upsert_game_defaults

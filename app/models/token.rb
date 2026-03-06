@@ -27,6 +27,7 @@ class Token < ApplicationRecord
   validates :contract_address, presence: true, uniqueness: true,
     format: { with: Starknet::Constants::STARKNET_ADDRESS_RE, message: "must be a valid Starknet address" }
   validates :network, presence: true, inclusion: { in: %w[all mainnet sepolia] }
+  validates :logo_url, format: { with: /\Ahttps?:\/\//i, message: "must be an http/https URL" }, allow_blank: true
 
   scope :active, -> { where(active: true) }
   scope :for_network, ->(network) {

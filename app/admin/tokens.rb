@@ -1,9 +1,15 @@
 # frozen_string_literal: true
 
 ActiveAdmin.register Token do
-  menu priority: 2
+  menu parent: "Config", priority: 2
 
   permit_params :code, :name, :symbol, :decimals, :contract_address, :logo_url, :active, :network, :position
+
+  controller do
+    def scoped_collection
+      super.left_joins(:matches).select("tokens.*, COUNT(matches.id) AS matches_count").group("tokens.id")
+    end
+  end
 
   filter :code
   filter :name
@@ -27,7 +33,7 @@ ActiveAdmin.register Token do
         image_tag t.logo_url, style: "width: 24px; height: 24px; border-radius: 50%;"
       end
     end
-    column("Matches") { |t| t.matches.count }
+    column("Matches") { |t| t.matches_count.to_i }
     actions
   end
 

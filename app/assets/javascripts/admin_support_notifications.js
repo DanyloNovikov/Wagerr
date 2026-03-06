@@ -2,55 +2,54 @@
   "use strict";
 
   document.addEventListener("DOMContentLoaded", function() {
-    var badge = document.getElementById("support-notif-badge");
-    var bellIcon = document.getElementById("support-bell-icon");
-    if (!badge || !bellIcon) return;
-
-    // Fetch initial open ticket count
-    fetch("/admin/support_tickets/open_count.json", { credentials: "same-origin" })
-      .then(function(r) { return r.json(); })
-      .then(function(data) { updateBadge(data.count); })
-      .catch(function() {});
-
-    // Connect to ActionCable (uses Warden session cookie, no JWT needed)
-    if (typeof ActionCable === "undefined") return;
-
-    var consumer = ActionCable.createConsumer("/cable");
-    consumer.subscriptions.create("SupportAdminChannel", {
-      received: function(data) {
-        if (data.type === "new_ticket") {
-          incrementBadge();
-          flashBell();
-        } else if (data.type === "new_message") {
-          flashBell();
-        } else if (data.type === "ticket_resolved" || data.type === "ticket_closed") {
-          decrementBadge();
-        }
+    var supportLink = null;
+    var navLinks = document.querySelectorAll("#header ul.tabs > li > a");
+    for (var i = 0; i < navLinks.length; i++) {
+      if (navLinks[i].textContent.trim() === "Support") {
+        supportLink = navLinks[i];
+        break;
       }
-    });
+    }
+    if (!supportLink) return;
+
+    var badge = document.createElement("span");
+    badge.id = "support-notif-badge";
+    badge.setAttribute("data-count", "0");
+    badge.textContent = "0";
+    badge.style.display = "none";
+    supportLink.appendChild(badge);
+    supportLink.style.position = "relative";
+
+    var lastCount = -1;
+
+    function pollCount() {
+      fetch("/admin/support_tickets/open_count.json", { credentials: "same-origin" })
+        .then(function(r) { return r.json(); })
+        .then(function(data) {
+          var count = parseInt(data.count) || 0;
+          if (lastCount >= 0 && count > lastCount) flashSupport();
+          lastCount = count;
+          updateBadge(count);
+        })
+        .catch(function() {});
+    }
+
+    // Initial fetch + poll every 10 seconds
+    console.log("[SupportNotif] started, supportLink found:", !!supportLink);
+    pollCount();
+    setInterval(pollCount, 10000);
 
     function updateBadge(count) {
-      count = Math.max(0, parseInt(count) || 0);
+      count = Math.max(0, count);
       badge.setAttribute("data-count", count);
       badge.textContent = count;
       badge.style.display = count > 0 ? "inline-block" : "none";
     }
 
-    function incrementBadge() {
-      var count = (parseInt(badge.getAttribute("data-count")) || 0) + 1;
-      updateBadge(count);
-    }
-
-    function decrementBadge() {
-      var count = (parseInt(badge.getAttribute("data-count")) || 0) - 1;
-      updateBadge(count);
-    }
-
-    function flashBell() {
-      bellIcon.classList.remove("support-bell-flash");
-      // Force reflow to restart animation
-      void bellIcon.offsetWidth;
-      bellIcon.classList.add("support-bell-flash");
+    function flashSupport() {
+      supportLink.classList.remove("support-flash");
+      void supportLink.offsetWidth;
+      supportLink.classList.add("support-flash");
     }
   });
 })();

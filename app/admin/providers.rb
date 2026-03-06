@@ -1,9 +1,15 @@
 # frozen_string_literal: true
 
 ActiveAdmin.register Provider do
-  menu priority: 4
+  menu parent: "Config", priority: 3
 
   permit_params :name, :slug, :provider_type, :base_url, :api_key, :active
+
+  controller do
+    def scoped_collection
+      super.includes(:games)
+    end
+  end
 
   filter :name
   filter :provider_type
@@ -18,7 +24,7 @@ ActiveAdmin.register Provider do
     column :active do |p|
       status_tag p.active? ? "yes" : "no", class: p.active? ? "ok" : "error"
     end
-    column("Games") { |p| p.games.count }
+    column("Games") { |p| p.games.size }
     actions
   end
 
@@ -31,7 +37,7 @@ ActiveAdmin.register Provider do
       row :base_url
       row(:api_key) { |p| p.api_key.present? ? "***configured***" : "none" }
       row :active
-      row("Games") { |p| safe_join(p.games.map { |g| link_to(g.name, admin_game_path(g)) }, ", ") }
+      row("Games") { |p| safe_join(p.games.sort_by(&:name).map { |g| link_to(g.name, admin_game_path(g)) }, ", ") }
       row :created_at
       row :updated_at
     end

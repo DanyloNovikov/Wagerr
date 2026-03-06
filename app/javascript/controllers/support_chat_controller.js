@@ -9,16 +9,31 @@ export default class extends Controller {
   ]
 
   connect() {
-    this._token = localStorage.getItem("starkzeal_token")
+    this._refreshToken()
     if (this._token) this._loadTicket()
+
+    // Re-check token when auth-gate reveals this element
+    this._observer = new MutationObserver(() => {
+      if (!this._token && !this.element.classList.contains("hidden")) {
+        this._refreshToken()
+        if (this._token) this._loadTicket()
+      }
+    })
+    this._observer.observe(this.element.parentElement, { attributes: true, subtree: true, attributeFilter: ["class"] })
   }
 
   disconnect() {
     this._channel?.unsubscribe?.()
     this._consumer?.disconnect?.()
+    this._observer?.disconnect?.()
+  }
+
+  _refreshToken() {
+    this._token = localStorage.getItem("starkzeal_token")
   }
 
   async _loadTicket() {
+    this._refreshToken()
     try {
       const resp = await fetch("/support/ticket", {
         headers: { Authorization: `Bearer ${this._token}` }
@@ -47,6 +62,7 @@ export default class extends Controller {
     if (!body) return this._showError("Please describe your issue")
 
     this.submitBtnTarget.disabled = true
+    this._refreshToken()
     try {
       const resp = await fetch("/support/ticket", {
         method: "POST",
@@ -134,7 +150,7 @@ export default class extends Controller {
     const accepting = status === "open" || status === "in_progress"
     this.inputAreaTarget.classList.toggle("hidden", !accepting)
     this.closeBtnTarget.classList.toggle("hidden", !accepting)
-    this.reopenBtnTarget.classList.toggle("hidden", accepting)
+    if (this.hasReopenBtnTarget) this.reopenBtnTarget.classList.toggle("hidden", accepting)
   }
 
   _subscribeToChannel(ticketId) {
@@ -152,6 +168,7 @@ export default class extends Controller {
               this._updateStatusUI(data.status)
             } else {
               this._appendMessage(data)
+              if (data.from_admin) this._notifyReply(data)
             }
           }
         }
@@ -198,5 +215,44 @@ export default class extends Controller {
   _updateCharCount() {
     if (!this.hasCharCountTarget || !this.hasInputTarget) return
     this.charCountTarget.textContent = `${this.inputTarget.value.length} / 4000`
+  }
+
+  _notifyReply(msg) {
+    // Browser notification if page is not focused
+    if (document.hidden && Notification.permission === "granted") {
+      new Notification("StarkZeal Support", {
+        body: msg.body.length > 100 ? msg.body.slice(0, 100) + "..." : msg.body,
+        icon: "/icon.png",
+        tag: `support_msg_${msg.id}`
+      })
+    } else if (Notification.permission === "default") {
+      Notification.requestPermission()
+    }
+
+    // Play a subtle sound
+    try {
+      const ctx = new (window.AudioContext || window.webkitAudioContext)()
+      const osc = ctx.createOscillator()
+      const gain = ctx.createGain()
+      osc.connect(gain)
+      gain.connect(ctx.destination)
+      osc.frequency.value = 660
+      gain.gain.value = 0.08
+      osc.start()
+      gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.3)
+      osc.stop(ctx.currentTime + 0.3)
+    } catch { /* audio not available */ }
+
+    // Flash page title
+    if (document.hidden) {
+      const original = document.title
+      let flashing = true
+      const iv = setInterval(() => {
+        document.title = flashing ? "New reply — Support" : original
+        flashing = !flashing
+      }, 1000)
+      const stop = () => { clearInterval(iv); document.title = original; document.removeEventListener("visibilitychange", stop) }
+      document.addEventListener("visibilitychange", stop)
+    }
   }
 }

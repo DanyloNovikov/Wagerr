@@ -1195,7 +1195,7 @@ input[type="number"] {
   .support-input-area {
     display: flex;
     gap: 0.5rem;
-    align-items: flex-end;
+    align-items: center;
     padding: 1rem 1.25rem 1.25rem;
     border-top: 1px solid rgba(139, 92, 246, 0.06);
   }

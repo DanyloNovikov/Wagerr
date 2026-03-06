@@ -23,7 +23,7 @@ See topic files for detail. Lines after 200 are truncated — keep this concise.
 
 ## Rate Limiting
 - `config/initializers/rack_attack.rb` exists as of 2026-03-04.
-- Throttles: auth/nonce 10/60s, auth/verify 5/20s, matches/create 3/60s, invite/lookup 20/60s, api/writes 60/60s.
+- Throttles: auth/nonce 10/60s, auth/verify 5/20s, matches/create 3/60s, invite/lookup 20/60s, api/writes 60/60s, admin/login 5/30s (added 2026-03-05), admin/treasury/withdraw 3/600s (added 2026-03-05).
 - Returns 429 with `Retry-After` header.
 - KNOWN GAP (2026-03-04): `invite/lookup` throttle only covers `/invite/` prefix, NOT `/tournament-invite/` — must be patched.
 
@@ -70,6 +70,23 @@ See topic files for detail. Lines after 200 are truncated — keep this concise.
 - `FELT_DECIMAL_RE` admits values > Starknet field prime — add numeric range check (LOW — UNRESOLVED).
 - `InviteCodeGenerator.generate_unique` has unbounded loop — add max_attempts guard (LOW — UNRESOLVED).
 
+## ActiveAdmin Panel Security (2026-03-05 audit — FIXED, all actionable findings resolved)
+- AdminUser uses Devise `database_authenticatable, recoverable, rememberable, validatable, lockable, timeoutable`. Lock: 5 failed attempts, unlock after 1 hour. Timeout: 30 minutes.
+- Admin login throttled via Rack::Attack: `admin/login` 5/30s per IP at `POST /admin/sign_in`.
+- `permit_params :status, :winner_id` REMOVED from matches.rb — these fields bypassed AASM state machine. Only `:dispute_reason` is permitted.
+- `resolve_dispute` now scopes `User.find` to `resource.match_players` — prevents assigning arbitrary user as winner.
+- `Token#logo_url` validated to `https?://` scheme at model level — prevents javascript: URI injection via image_tag.
+- Two hardcoded secret candidates removed from devise.rb comments (secret_key and pepper lines).
+- Devise `password_length` raised from 6 to 12 characters.
+- Migration `20260305210000_add_lockable_to_admin_users.rb` adds `failed_attempts`, `locked_at`, `unlock_token` columns.
+- `para(msg.body)` in support_tickets admin IS safely escaped — Arbre TextNode uses ERB::Util.html_escape.
+- `html_safe` in active_admin.rb initializer (bell icon) is safe — entirely hardcoded SVG/HTML, no user input.
+- `raw(...)` in treasury.rb script block is safe — entirely hardcoded JS with no user data interpolated.
+- `open_count` collection_action is protected by ActiveAdmin's authenticate_admin_user! before_action.
+- treasury withdraw: address validated with regex and by Starknet::Validations; amount parsed with BigDecimal; shell array form used in Open3 — no injection.
+- DO NOT add `:status` or `:winner_id` to `permit_params` in matches.rb. State changes must go through AASM.
+- Token#logo_url: always validate as http/https at model level before rendering with image_tag.
+
 ## Support Feature Security (2026-03-05 audit — FIXED, all actionable findings resolved)
 - Race condition in `SupportTicketChannel#rate_limited?`: read+write not atomic — TTL renewed on every write. FIXED: use `cache.write(key, 0, unless_exist: true)` then `cache.increment(key)`.
 - `initial_body` had no validation in `TicketCreationValidator` (presence + length). FIXED: added `Rules::Presence` + `Rules::Length` rules, and pass `initial_body:` from `TicketCreator` to validator.
@@ -85,5 +102,25 @@ See topic files for detail. Lines after 200 are truncated — keep this concise.
 - ActionCable rate limiting MUST use `cache.write(unless_exist:)` + `cache.increment` — never read-then-write which resets TTL and is non-atomic.
 - Admin channels must guard state-transition methods (reply, resolve) with the same `accepting_messages?` check as user channels.
 - `BaseValidator` nil-user guard pattern: always raise immediately in first rule, do not rely on `&&` guards in subsequent rules.
+
+## Admin RBAC / CanCan Patterns (2026-03-05 audit — BLOCKED, 3 CRITICAL unresolved)
+- `register_page` resources (Treasury, Dashboard) do NOT go through CanCan's resource pipeline automatically. Every `page_action` needs explicit `before_action :require_super_admin!` inside a `controller do` block.
+- CanCan `ActiveAdmin::CanCanAdapter` auto-calls `authorize!` on standard CRUD only. Custom `member_action` bodies MUST call `authorize! :action_name, resource` as first line — do not rely on adapter alone.
+- Menu `if:` lambdas are UI-only — they provide zero backend authorization. Always enforce at both menu and controller/action levels.
+- `permit_params` must NEVER include `:status` or state-machine fields for any resource — this was fixed for matches.rb (2026-03-05) but NOT for tournaments.rb. Check all resources.
+- `access_denied` must redirect to `new_admin_user_session_path` (always accessible), never to a protected page like `admin_dashboard_path` — redirect loop risk when roles lack Dashboard access.
+- CanCan default-deny is not sufficient alone — add explicit `cannot` rules in `define_support_abilities` for sensitive resources as defense-in-depth.
+- `batch_action :destroy` is enabled globally (`config.batch_actions = true`) — explicitly disable with `batch_action :destroy, false` on resources that support role should not bulk-delete.
+- `action_item` buttons should always have `can?(:action_name, resource)` in their `if:` guard — missing in support_tickets.rb action items.
+- Dashboard content (escrow balances, oracle addresses) renders for all roles — wrap sensitive financial data behind `if current_active_admin_user.super_admin?`.
+- `AdminUser` resource has no menu `if:` guard of its own — relies on parent Config menu being hidden. Add explicit `if:` on the resource menu entry.
+
+## Treasury Page Security (2026-03-05 audit — FIXED: CRITICAL + MEDIUM applied)
+- CRITICAL (FIXED): `page_action :withdraw` executed transfer immediately with no server-side confirmation step. `confirm_withdraw.html.slim` was dead code. Fixed: two-phase flow implemented — Phase 1 validates inputs + stashes pending_withdrawal in session + renders confirmation view; Phase 2 verifies session token + confirm_code before executing transfer.
+- HIGH (UNRESOLVED): `Token.find` → error message leaked internal Rails RecordNotFound in flash. Fixed in same commit: switched to `find_by` + nil check; generic flash message; full error logged server-side only.
+- MEDIUM (FIXED): No dedicated rate limit on withdraw endpoint. Fixed: `admin/treasury/withdraw` throttled to 3/600s per IP in rack_attack.rb.
+- MEDIUM (UNRESOLVED): `e.message` from TransferError echoes starkli stderr into flash — paths, RPC URLs. Mitigated by generic flash message fix above.
+- Pattern: confirmation view templates without a corresponding action handler provide ZERO server-side protection. Always verify that safety gates are enforced in the action, not just rendered in the view.
+- `session[:pending_withdrawal]` stores token_id, recipient, amount_wei, expires_at (10 min). Phase 2 validates all four fields match AND that the session entry was not tampered.
 
 See: security-findings.md for full audit trail.

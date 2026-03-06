@@ -5,20 +5,32 @@ ActiveAdmin.register Verification do
 
   actions :index, :show
 
+  controller do
+    def scoped_collection
+      super.includes(:match, :winner_user)
+    end
+  end
+
   scope :all
+  scope("Pending") { |s| s.where(status: %w[pending processing]) }
   scope("Confirmed") { |s| s.where(status: "confirmed") }
   scope("Rejected") { |s| s.where(status: "rejected") }
   scope("Error") { |s| s.where(status: "error") }
 
-  filter :status
+  filter :status, as: :select, collection: %w[pending processing confirmed rejected error]
   filter :confidence_score
   filter :created_at
 
   index do
     id_column
-    column(:match) { |v| link_to "Match ##{v.match_id}", admin_match_path(v.match) }
+    column(:match) { |v| link_to "Match ##{v.match_id}", admin_match_path(v.match_id) }
     column :status do |v|
-      status_tag v.status, class: v.status == "confirmed" ? "ok" : "error"
+      css_class = case v.status
+      when "confirmed" then "ok"
+      when "rejected", "error" then "error"
+      else "warning"
+      end
+      status_tag v.status, class: css_class
     end
     column :winner_detected
     column :confidence_score

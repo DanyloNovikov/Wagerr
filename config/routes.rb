@@ -4,6 +4,11 @@ Rails.application.routes.draw do
   devise_for :admin_users, ActiveAdmin::Devise.config
   ActiveAdmin.routes(self)
 
+  # Job queue dashboard (super_admin only)
+  authenticate :admin_user, ->(u) { u.super_admin? } do
+    mount MissionControl::Jobs::Engine, at: "/admin/jobs"
+  end
+
   # Auth (JSON for wallet JS)
   post "auth/nonce",  to: "auth#nonce"
   post "auth/verify", to: "auth#verify"

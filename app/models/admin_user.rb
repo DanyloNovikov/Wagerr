@@ -15,11 +15,14 @@
 #
 class AdminUser < ApplicationRecord
   # Include default devise modules. Others available are:
-  # :confirmable, :lockable, :timeoutable, :trackable and :omniauthable
+  # :confirmable, :trackable and :omniauthable
   devise :database_authenticatable,
-         :recoverable, :rememberable, :validatable
+         :recoverable, :rememberable, :validatable,
+         :lockable, :timeoutable
 
   has_many :support_messages, class_name: "Support::Message",
                               as: :sender,
                               dependent: :restrict_with_error
+
+  enum :role, { super_admin: "super_admin", support: "support" }, validate: true
 end

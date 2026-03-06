@@ -1,0 +1,16 @@
+<%# Override of mission_control-jobs gem partial.
+    Original links "Back to main app" → root_path ("/").
+    We redirect to "/admin" instead so admins stay in the admin panel.
+    DO NOT DELETE — Rails picks this file over the gem's version. %>
+<nav class="navbar" role="navigation" aria-label="main navigation">
+  <div class="navbar-menu is-active mb-4">
+    <div class="navbar-start">
+      <%= link_to "Back to admin", "/admin" %>
+    </div>
+
+    <div class="navbar-end">
+      <%= render "layouts/mission_control/jobs/application_selection/servers", application: @application %>
+      <%= render "layouts/mission_control/jobs/application_selection/applications" if selectable_applications.any? %>
+    </div>
+  </div>
+</nav>

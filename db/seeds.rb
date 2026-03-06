@@ -189,7 +189,14 @@ puts ""
 
 if Rails.env.development?
   AdminUser.find_or_create_by!(email: "admin@example.com") do |admin|
-    admin.password = "password"
-    admin.password_confirmation = "password"
+    admin.password = "password1234"
+    admin.password_confirmation = "password1234"
+    admin.role = "super_admin"
+  end
+
+  AdminUser.find_or_create_by!(email: "support@example.com") do |admin|
+    admin.password = "password1234"
+    admin.password_confirmation = "password1234"
+    admin.role = "support"
   end
 end

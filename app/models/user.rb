@@ -22,7 +22,6 @@
 class User < ApplicationRecord
   include StarknetAddressable
 
-  has_one_attached :avatar
   has_many :match_players, dependent: :destroy
   has_many :matches, through: :match_players
   has_many :user_game_settings, dependent: :destroy

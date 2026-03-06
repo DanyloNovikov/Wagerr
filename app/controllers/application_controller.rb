@@ -11,6 +11,15 @@ class ApplicationController < ActionController::Base
     render json: { errors: e.field_errors }, status: :unprocessable_entity
   end
 
+  def access_denied(_exception)
+    redirect_to admin_dashboard_path, alert: "You are not authorized to perform this action."
+  end
+
+  # CanCanCan defaults to current_user; ActiveAdmin uses current_admin_user
+  def current_ability
+    @current_ability ||= Ability.new(current_admin_user)
+  end
+
   rescue_from ActiveRecord::RecordNotFound do |_e|
     if request.format.json? || request.xhr?
       render json: { error: "Not found" }, status: :not_found

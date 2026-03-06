@@ -191,6 +191,20 @@ See `support-feature.md`. Key gotchas:
 - Expired JWT needs `travel_to(25.hours.ago)` — `Auth::TokenIssuer::EXPIRY = 24.hours`
 - `rescue` inside `expect { }` block literal is a SyntaxError — use begin/rescue instead
 
+## CanCanCan / ActiveAdmin::Page Construction in Specs
+`ActiveAdmin::Page.new(namespace, name, options)` — namespace must respond to `.name`.
+Passing a plain string `"admin"` raises `NoMethodError: undefined method 'name' for String`.
+Use a Struct that mimics the namespace object:
+```ruby
+def admin_page(page_name)
+  namespace_stub = Struct.new(:name, :module_name).new("admin", nil)
+  ActiveAdmin::Page.new(namespace_stub, page_name, {})
+end
+```
+Define this as a helper method in the describe block (no `let` needed — it's a pure factory).
+The Ability condition `can :read, ActiveAdmin::Page, name: "Dashboard", namespace_name: "admin"` checks
+both the `name` attribute (= `@name`) and `namespace_name` (= `namespace.name.to_s`) on the instance.
+
 ## Validator / Serializer / Match Spec Patterns
 - Test validator rules in isolation: `rule.call(params, errors)` — no full validator needed
 - `let(:the_match)` avoids conflict with RSpec `match` matcher

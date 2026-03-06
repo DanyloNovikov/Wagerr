@@ -8,6 +8,17 @@ class Rack::Attack
   # Throttles
   # ---------------------------------------------------------------------------
 
+  # Admin login — 5 attempts per 30 seconds per IP to block credential-stuffing.
+  throttle("admin/login", limit: 5, period: 30) do |req|
+    req.ip if req.path == "/admin/sign_in" && req.post?
+  end
+
+  # Treasury withdrawals — 3 attempts per 10 minutes per IP.
+  # Irreversible on-chain transfers; throttle aggressively regardless of auth state.
+  throttle("admin/treasury/withdraw", limit: 3, period: 600) do |req|
+    req.ip if req.path == "/admin/treasury/withdraw" && req.post?
+  end
+
   # Auth: nonce request — limit wallet enumeration.
   throttle("auth/nonce", limit: 10, period: 60) do |req|
     req.ip if req.path == "/auth/nonce" && req.post?

@@ -3,7 +3,7 @@ import { Controller } from "@hotwired/stimulus"
 export default class extends Controller {
   static targets = [
     "nickname", "nicknameDisplay", "nicknameEdit", "nicknameInput",
-    "address", "avatarLetter", "avatarFallback", "avatarImg", "avatarUpload",
+    "address", "avatarLetter",
     "trustScore", "trustRing",
     "wins", "losses", "draws",
     "totalMatches", "winRate", "matchCount",
@@ -29,12 +29,8 @@ export default class extends Controller {
       const data = await resp.json()
       const user = data.user
 
-      // Avatar
-      if (user.avatar_url) {
-        this.avatarImgTarget.src = user.avatar_url
-        this.avatarImgTarget.classList.remove("hidden")
-        this.avatarFallbackTarget.classList.add("hidden")
-      } else if (this.hasAvatarLetterTarget) {
+      // Avatar letter
+      if (this.hasAvatarLetterTarget) {
         this.avatarLetterTarget.textContent = this.getInitials(user.nickname || user.display_name)
       }
 
@@ -98,55 +94,6 @@ export default class extends Controller {
       this.loadMatchHistory(token)
     } catch (error) {
       console.error("Failed to load profile:", error)
-    }
-  }
-
-  // ── Avatar Upload ──
-
-  triggerUpload() {
-    this.avatarUploadTarget.click()
-  }
-
-  async uploadAvatar() {
-    const file = this.avatarUploadTarget.files[0]
-    if (!file) return
-
-    const token = localStorage.getItem("starkzeal_token")
-    if (!token) return
-
-    const formData = new FormData()
-    formData.append("avatar", file)
-
-    try {
-      // Show instant preview
-      const previewUrl = URL.createObjectURL(file)
-      this.avatarImgTarget.src = previewUrl
-      this.avatarImgTarget.classList.remove("hidden")
-      this.avatarFallbackTarget.classList.add("hidden")
-
-      const resp = await fetch("/me", {
-        method: "PATCH",
-        headers: { "Authorization": `Bearer ${token}` },
-        body: formData
-      })
-
-      if (!resp.ok) {
-        // Revert on failure
-        const errData = await resp.json().catch(() => ({}))
-        console.error("Avatar upload failed:", errData)
-        this.avatarImgTarget.classList.add("hidden")
-        this.avatarFallbackTarget.classList.remove("hidden")
-        return
-      }
-
-      const data = await resp.json()
-      if (data.user.avatar_url) {
-        this.avatarImgTarget.src = data.user.avatar_url
-      }
-    } catch (error) {
-      console.error("Avatar upload failed:", error)
-      this.avatarImgTarget.classList.add("hidden")
-      this.avatarFallbackTarget.classList.remove("hidden")
     }
   }
 

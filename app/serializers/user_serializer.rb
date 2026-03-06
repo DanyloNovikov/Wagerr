@@ -22,16 +22,7 @@ class UserSerializer < BaseSerializer
       matches_won: @record.matches_won,
       matches_lost: @record.matches_lost,
       matches_drawn: @record.matches_drawn,
-      avatar_url: avatar_url,
       game_defaults: defaults
     )
-  end
-
-  private
-
-  def avatar_url
-    return nil unless @record.avatar.attached?
-
-    Rails.application.routes.url_helpers.rails_blob_url(@record.avatar, only_path: true)
   end
 end

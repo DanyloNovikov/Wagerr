@@ -1,0 +1,38 @@
+div.aa-confirm
+  div.aa-confirm__card
+    h2.aa-confirm__title Confirm Withdrawal
+
+    div.aa-confirm__details
+      div.aa-confirm__row
+        span.aa-confirm__label Token
+        span.aa-confirm__value = @token.code
+      div.aa-confirm__row
+        span.aa-confirm__label Amount
+        span.aa-confirm__value--lg = "#{@parsed_amount} #{@token.symbol}"
+      div.aa-confirm__row
+        span.aa-confirm__label Amount (wei)
+        span.aa-confirm__value--mono = @amount_wei
+      div.aa-confirm__row
+        span.aa-confirm__label Recipient
+        span.aa-confirm__value--break = @recipient
+
+    div.aa-confirm__warning
+      p
+        strong> This action is irreversible.
+        | The on-chain transfer will execute immediately.
+      p
+        | To confirm, type the last 6 characters of the recipient address:
+        strong = @confirm_code
+
+    = form_tag admin_treasury_withdraw_path, method: :post do
+      = hidden_field_tag :token_id, @token.id
+      = hidden_field_tag :recipient_address, @recipient
+      = hidden_field_tag :amount, @parsed_amount.to_s
+
+      div.aa-form-group-lg
+        label.aa-form-label Confirmation Code
+        input.aa-confirm__code-input type="text" name="confirm_code" placeholder="Last 6 chars of recipient address" autocomplete="off"
+
+      div.aa-confirm__actions
+        = link_to "Cancel", admin_treasury_path, class: "aa-confirm__cancel"
+        input.aa-confirm__submit type="submit" value="Execute Withdrawal"

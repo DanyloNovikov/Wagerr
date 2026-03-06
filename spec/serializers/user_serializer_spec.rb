@@ -44,7 +44,7 @@ RSpec.describe UserSerializer do
     it "includes all base keys plus extended keys" do
       expect(result).to include(:id, :starknet_address, :nickname, :display_name,
                                  :trust_score, :matches_won, :matches_lost,
-                                 :matches_drawn, :avatar_url, :game_defaults)
+                                 :matches_drawn, :game_defaults)
     end
 
     it "serializes matches_won" do
@@ -57,10 +57,6 @@ RSpec.describe UserSerializer do
 
     it "serializes matches_drawn" do
       expect(result[:matches_drawn]).to eq(1)
-    end
-
-    it "returns nil for avatar_url when no avatar is attached" do
-      expect(result[:avatar_url]).to be_nil
     end
 
     it "returns an empty hash for game_defaults when none exist" do

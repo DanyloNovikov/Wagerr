@@ -81,7 +81,7 @@ ActiveAdmin.setup do |config|
   # method in a before filter of all controller actions to
   # ensure that there is a user with proper rights. You can use
   # CanCanAdapter or make your own. Please refer to documentation.
-  # config.authorization_adapter = ActiveAdmin::CanCanAdapter
+  config.authorization_adapter = ActiveAdmin::CanCanAdapter
 
   # In case you prefer Pundit over other solutions you can here pass
   # the name of default policy class. This policy will be used in every
@@ -94,14 +94,14 @@ ActiveAdmin.setup do |config|
   # config.pundit_policy_namespace = :admin
 
   # You can customize your CanCan Ability class name here.
-  # config.cancan_ability_class = "Ability"
+  config.cancan_ability_class = "Ability"
 
   # You can specify a method to be called on unauthorized access.
   # This is necessary in order to prevent a redirect loop which happens
   # because, by default, user gets redirected to Dashboard. If user
   # doesn't have access to Dashboard, he'll end up in a redirect loop.
   # Method provided here should be defined in application_controller.rb.
-  # config.on_unauthorized_access = :access_denied
+  config.on_unauthorized_access = :access_denied
 
   # == Current User
   #
@@ -153,7 +153,7 @@ ActiveAdmin.setup do |config|
   # config.comments_order = 'created_at ASC'
   #
   # You can disable the menu item for the comments index page:
-  # config.comments_menu = false
+  config.comments_menu = false
   #
   # You can customize the comment menu:
   # config.comments_menu = { parent: 'Admin', priority: 1 }
@@ -224,6 +224,7 @@ ActiveAdmin.setup do |config|
   config.register_javascript "admin_support_notifications.js"
 
   # == CSV options
+
   #
   # Set the CSV builder separator
   # config.csv_options = { col_sep: ';' }
@@ -233,19 +234,14 @@ ActiveAdmin.setup do |config|
 
   # == Menu System
   config.namespace :admin do |admin|
+    admin.build_menu do |menu|
+      menu.add id: "config", label: "Config", priority: 10,
+               if: -> { current_active_admin_user&.super_admin? }
+      menu.add id: "jobs", label: "Jobs", url: "/admin/jobs", priority: 9,
+               if: -> { current_active_admin_user&.super_admin? }
+    end
+
     admin.build_menu :utility_navigation do |menu|
-      menu.add(
-        id: "support_notifications",
-        label: proc {
-          bell_svg = '<svg class="bell-svg" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">' \
-                     '<path stroke-linecap="round" stroke-linejoin="round" ' \
-                     'd="M14.857 17.082a23.848 23.848 0 005.454-1.31A8.967 8.967 0 0118 9.75v-.7V9A6 6 0 006 9v.75a8.967 8.967 0 01-2.312 6.022c1.733.64 3.56 1.085 5.455 1.31m5.714 0a24.255 24.255 0 01-5.714 0m5.714 0a3 3 0 11-5.714 0"/>' \
-                     "</svg>"
-          %(<span id="support-bell-icon">#{bell_svg}<span id="support-notif-badge" data-count="0">0</span></span>).html_safe
-        },
-        url: "/admin/support_tickets?scope=Open",
-        html_options: { id: "support-notification-link", title: "Open Support Tickets" }
-      )
       admin.add_logout_button_to_menu menu
     end
   end
