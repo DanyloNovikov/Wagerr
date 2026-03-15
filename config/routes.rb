@@ -12,6 +12,7 @@ Rails.application.routes.draw do
   # Auth (JSON for wallet JS)
   post "auth/nonce",  to: "auth#nonce"
   post "auth/verify", to: "auth#verify"
+  delete "auth/logout", to: "auth#logout"
 
   # Current user (JSON for Stimulus)
   get   "me",         to: "users#me"

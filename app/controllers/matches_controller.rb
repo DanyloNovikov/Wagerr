@@ -29,7 +29,14 @@ class MatchesController < ApplicationController
     end
   end
 
-  def show; end
+  def show
+    if @match.private?
+      viewer = current_jwt_user_if_present
+      unless viewer && @match.match_players.exists?(user: viewer)
+        raise ActiveRecord::RecordNotFound
+      end
+    end
+  end
 
   def show_by_invite
     code = params[:code].to_s
@@ -160,7 +167,8 @@ class MatchesController < ApplicationController
   private
 
   def set_match
-    @match = Match.includes(:game, :token, :winner, :verifications, match_players: :user).find(params[:id])
+    scope = Match.includes(:game, :token, :winner, :verifications, match_players: :user)
+    @match = scope.find_by(slug: params[:id]) || scope.find(params[:id])
   end
 
   def verify_player_exists!(game, in_game_name)

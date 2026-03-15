@@ -24,6 +24,18 @@ class AuthController < ApplicationController
     user.regenerate_nonce!
     token = Auth::TokenIssuer.new(user: user).call
 
+    cookies.encrypted[:jwt] = {
+      value: token,
+      httponly: true,
+      same_site: :lax,
+      expires: 24.hours.from_now
+    }
+
     render json: { token: token, user: UserSerializer.new(user).as_json }
+  end
+
+  def logout
+    cookies.delete(:jwt)
+    head :no_content
   end
 end

@@ -25,6 +25,10 @@ export default class extends Controller {
   }
 
   async connectWallet() {
+    if (this.connecting) return
+    this.connecting = true
+    this.disableConnectButtons()
+
     try {
       const starknet = this.detectWallet()
       if (!starknet) {
@@ -130,8 +134,11 @@ export default class extends Controller {
         localStorage.setItem("starkzeal_address", address)
         this.token = verifyData.token
         this.walletAddress = address
+        this.enableConnectButtons()
         this.showConnected()
+        this.connecting = false
         console.log("[StarkZeal] Connected successfully!")
+        return
       } else {
         console.error("[StarkZeal] No token in verify response:", verifyData)
         alert(verifyData.error || "Authentication failed. Please try again.")
@@ -139,12 +146,28 @@ export default class extends Controller {
     } catch (error) {
       console.error("[StarkZeal] Wallet connection failed:", error)
       if (error.message?.includes("User abort") || error.message?.includes("rejected")) {
-        // User cancelled the signing — don't show an error
         console.log("[StarkZeal] User cancelled signing")
       } else {
         alert(`Wallet connection failed: ${error.message || "Unknown error"}`)
       }
+    } finally {
+      this.connecting = false
+      this.enableConnectButtons()
     }
+  }
+
+  disableConnectButtons() {
+    document.querySelectorAll("[data-action*='connectWallet']").forEach(btn => {
+      btn.disabled = true
+      btn.classList.add("opacity-50", "cursor-not-allowed", "pointer-events-none")
+    })
+  }
+
+  enableConnectButtons() {
+    document.querySelectorAll("[data-action*='connectWallet']").forEach(btn => {
+      btn.disabled = false
+      btn.classList.remove("opacity-50", "cursor-not-allowed", "pointer-events-none")
+    })
   }
 
   disconnectWallet() {
@@ -153,8 +176,10 @@ export default class extends Controller {
     localStorage.removeItem("starkzeal_nickname")
     this.token = null
     this.walletAddress = null
-    this.showDisconnected()
-    window.location.reload()
+    fetch("/auth/logout", { method: "DELETE" }).finally(() => {
+      this.showDisconnected()
+      window.location.reload()
+    })
   }
 
   showConnected() {

@@ -18,4 +18,17 @@ module JwtAuthenticatable
   def current_jwt_user
     @current_jwt_user
   end
+
+  def current_jwt_user_if_present
+    return @current_jwt_user if @current_jwt_user
+
+    token = request.headers["Authorization"]&.split(" ")&.last
+    token ||= cookies.encrypted[:jwt]
+    return nil unless token
+
+    decoded = Auth::TokenDecoder.new(token: token).call
+    User.find_by(id: decoded[:user_id])
+  rescue JWT::DecodeError, JWT::ExpiredSignature
+    nil
+  end
 end
