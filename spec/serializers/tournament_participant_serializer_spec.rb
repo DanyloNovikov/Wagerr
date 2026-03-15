@@ -58,5 +58,41 @@ RSpec.describe TournamentParticipantSerializer do
       seeds = result.map { |h| h[:seed] }
       expect(seeds).to contain_exactly(1, 2)
     end
+
+    it "returns an empty array for empty input" do
+      expect(described_class.many([])).to eq([])
+    end
+  end
+
+  describe "user without nickname" do
+    let(:no_nick) { create(:user, nickname: nil) }
+    let(:participant) do
+      create(:tournament_participant, tournament: tournament, user: no_nick,
+             in_game_name: "NoNick#CR", seed: 3)
+    end
+
+    it "uses abbreviated address as display_name" do
+      result = described_class.new(participant).as_json
+      expect(result[:user][:display_name]).to eq(no_nick.abbreviated_address)
+    end
+  end
+
+  describe "seed nil" do
+    let(:participant) do
+      create(:tournament_participant, tournament: tournament, user: user,
+             in_game_name: "Unseeded", seed: nil)
+    end
+
+    it "serializes seed as nil" do
+      result = described_class.new(participant).as_json
+      expect(result[:seed]).to be_nil
+    end
+  end
+
+  describe "does not expose starknet_address" do
+    it "user hash contains only id and display_name" do
+      result = serializer.as_json
+      expect(result[:user].keys).to contain_exactly(:id, :display_name)
+    end
   end
 end

@@ -75,4 +75,49 @@ RSpec.describe Provider, type: :model do
       expect(build(:provider, :supercell)).to be_valid
     end
   end
+
+  describe "defaults" do
+    it "defaults active to true" do
+      provider = described_class.new
+      expect(provider.active).to be true
+    end
+  end
+
+  describe "encrypted api_key" do
+    it "stores and retrieves api_key" do
+      provider = create(:provider, api_key: "secret-key-123")
+      expect(provider.reload.api_key).to eq("secret-key-123")
+    end
+
+    it "encrypts api_key in the database" do
+      provider = create(:provider, api_key: "secret-key-123")
+      raw = ActiveRecord::Base.connection.select_value(
+        "SELECT api_key FROM providers WHERE id = #{provider.id}"
+      )
+      expect(raw).not_to eq("secret-key-123")
+    end
+
+    it "allows nil api_key" do
+      provider = build(:provider, api_key: nil)
+      expect(provider).to be_valid
+    end
+  end
+
+  describe "slug on update" do
+    it "does not regenerate slug when name changes" do
+      provider = create(:provider, name: "Original Name")
+      original_slug = provider.slug
+      provider.update!(name: "New Name")
+      expect(provider.slug).to eq(original_slug)
+    end
+  end
+
+  describe "dependent nullify" do
+    it "nullifies game provider_id when provider is destroyed" do
+      provider = create(:provider)
+      game = create(:game, provider: provider)
+      provider.destroy!
+      expect(game.reload.provider_id).to be_nil
+    end
+  end
 end

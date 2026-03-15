@@ -8,14 +8,14 @@ RSpec.describe Game, type: :model do
 
     it { is_expected.to validate_presence_of(:name) }
     it { is_expected.to validate_uniqueness_of(:name) }
-    # slug is auto-generated from name via before_validation callback
     it { is_expected.to validate_uniqueness_of(:slug) }
     it { is_expected.to validate_numericality_of(:min_players).is_greater_than(0) }
     it { is_expected.to validate_numericality_of(:max_players).is_greater_than(0) }
   end
 
   describe "associations" do
-    it { is_expected.to have_many(:matches) }
+    it { is_expected.to have_many(:matches).dependent(:restrict_with_error) }
+    it { is_expected.to belong_to(:provider).optional }
   end
 
   describe "slug format" do
@@ -27,6 +27,27 @@ RSpec.describe Game, type: :model do
     it "rejects invalid slugs" do
       game = build(:game, slug: "Clash Royale!")
       expect(game).not_to be_valid
+    end
+
+    it "accepts a slug with only numbers" do
+      game = build(:game, slug: "123")
+      expect(game).to be_valid
+    end
+
+    it "rejects uppercase letters in slug" do
+      game = build(:game, slug: "Chess")
+      expect(game).not_to be_valid
+    end
+
+    it "rejects blank slug" do
+      game = build(:game, slug: "")
+      expect(game).not_to be_valid
+    end
+
+    it "includes custom format error message" do
+      game = build(:game, slug: "BAD SLUG!")
+      game.valid?
+      expect(game.errors[:slug]).to include("must contain only lowercase letters, numbers, and hyphens")
     end
   end
 
@@ -94,6 +115,24 @@ RSpec.describe Game, type: :model do
       game.update!(name: "Brawl Stars Updated")
 
       expect(game.slug).to eq(original_slug)
+    end
+  end
+
+  describe "defaults" do
+    it "defaults active to true" do
+      game = described_class.new
+      expect(game.active).to be true
+    end
+
+    it "defaults position to 0" do
+      game = described_class.new
+      expect(game.position).to eq(0)
+    end
+
+    it "defaults min_players and max_players to 2" do
+      game = described_class.new
+      expect(game.min_players).to eq(2)
+      expect(game.max_players).to eq(2)
     end
   end
 end

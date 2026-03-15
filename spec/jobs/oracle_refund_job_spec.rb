@@ -3,16 +3,12 @@
 require "rails_helper"
 
 RSpec.describe OracleRefundJob, type: :job do
-  # -------------------------------------------------------------------
-  # Setup — helpers to produce matches in states that permit refund
-  # -------------------------------------------------------------------
   let!(:token)       { create(:token) }
   let(:sender) { instance_double(Starknet::TransactionSender) }
   let(:returned_tx_hash) { "0xrefundtxhash" }
   let(:game)         { create(:game) }
   let(:creator_user) { create(:user) }
 
-  # Build a match in a given AASM status without triggering callbacks
   def match_in_state(aasm_status)
     create(:match, game: game, status: aasm_status).tap do |m|
       create(:match_player, match: m, user: creator_user, role: "creator",
@@ -27,9 +23,20 @@ RSpec.describe OracleRefundJob, type: :job do
     allow_any_instance_of(Match).to receive(:broadcast_match_content) # rubocop:disable RSpec/AnyInstance
   end
 
-  # -------------------------------------------------------------------
-  # Happy path — cancelled match
-  # -------------------------------------------------------------------
+  describe "when match_id does not exist" do
+    it "raises ActiveRecord::RecordNotFound" do
+      expect { described_class.new.perform(999_999) }
+        .to raise_error(ActiveRecord::RecordNotFound)
+    end
+  end
+
+  describe "retry configuration" do
+    it "retries on StandardError" do
+      rescues = described_class.rescue_handlers.map(&:first)
+      expect(rescues).to include("StandardError")
+    end
+  end
+
   describe "happy path with a cancelled match" do
     let(:record) { match_in_state("cancelled") }
 
@@ -39,10 +46,11 @@ RSpec.describe OracleRefundJob, type: :job do
       expect(OracleTransaction.last.action).to eq("refund")
     end
 
-    it "calls TransactionSender#refund_match with the contract_match_id" do
+    it "calls TransactionSender#refund_match with the contract_match_id and player addresses" do
       described_class.new.perform(record.id)
       expect(sender).to have_received(:refund_match).with(
-        match_id: record.contract_match_id.to_i
+        match_id: record.contract_match_id.to_i,
+        player_addresses: [ creator_user.starknet_address ]
       )
     end
 
@@ -59,9 +67,6 @@ RSpec.describe OracleRefundJob, type: :job do
     end
   end
 
-  # -------------------------------------------------------------------
-  # Happy path — disputed match
-  # -------------------------------------------------------------------
   describe "happy path with a disputed match" do
     let(:record) { match_in_state("disputed") }
 
@@ -76,9 +81,56 @@ RSpec.describe OracleRefundJob, type: :job do
     end
   end
 
-  # -------------------------------------------------------------------
-  # State guard — only cancelled or disputed matches proceed
-  # -------------------------------------------------------------------
+  describe "player addresses" do
+    context "with multiple deposited players" do
+      let(:challenger_user) { create(:user) }
+      let(:record) do
+        create(:match, game: game, status: "cancelled").tap do |m|
+          create(:match_player, match: m, user: creator_user, role: "creator",
+                 in_game_name: "Magnus", deposited: true)
+          create(:match_player, match: m, user: challenger_user, role: "challenger",
+                 in_game_name: "Hikaru", deposited: true)
+        end
+      end
+
+      it "passes all deposited player addresses to refund_match" do
+        described_class.new.perform(record.id)
+        expect(sender).to have_received(:refund_match).with(
+          match_id: record.contract_match_id.to_i,
+          player_addresses: contain_exactly(creator_user.starknet_address, challenger_user.starknet_address)
+        )
+      end
+    end
+
+    context "when only one player deposited" do
+      let(:record) do
+        create(:match, game: game, status: "cancelled").tap do |m|
+          create(:match_player, match: m, user: creator_user, role: "creator",
+                 in_game_name: "Magnus", deposited: true)
+          create(:match_player, match: m, user: create(:user), role: "challenger",
+                 in_game_name: "Hikaru", deposited: false)
+        end
+      end
+
+      it "passes only the deposited player address" do
+        described_class.new.perform(record.id)
+        expect(sender).to have_received(:refund_match).with(
+          match_id: record.contract_match_id.to_i,
+          player_addresses: [ creator_user.starknet_address ]
+        )
+      end
+    end
+  end
+
+  describe "broadcast" do
+    let(:record) { match_in_state("cancelled") }
+
+    it "calls broadcast_match_content after refund" do
+      expect_any_instance_of(Match).to receive(:broadcast_match_content) # rubocop:disable RSpec/AnyInstance
+      described_class.new.perform(record.id)
+    end
+  end
+
   describe "state guard" do
     %w[waiting pending_deposits matched pending_verification verified settled].each do |bad_status|
       context "when match status is #{bad_status}" do
@@ -91,9 +143,6 @@ RSpec.describe OracleRefundJob, type: :job do
     end
   end
 
-  # -------------------------------------------------------------------
-  # TransactionError handling
-  # -------------------------------------------------------------------
   describe "Starknet::TransactionSender::TransactionError handling" do
     let(:record) { match_in_state("cancelled") }
 
@@ -118,14 +167,10 @@ RSpec.describe OracleRefundJob, type: :job do
     end
   end
 
-  # -------------------------------------------------------------------
-  # OracleTransaction is nil-safe in rescue
-  # -------------------------------------------------------------------
   describe "nil oracle_tx safety" do
     let(:record) { match_in_state("cancelled") }
 
     before do
-      # Force create! to fail so oracle_tx remains nil, then sender also raises
       allow(OracleTransaction).to receive(:create!).and_raise(ActiveRecord::RecordInvalid)
     end
 

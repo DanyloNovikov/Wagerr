@@ -59,7 +59,6 @@ RSpec.describe Support::TicketSerializer do
       let(:game)            { create(:game) }
       let(:token)           { create(:token) }
       let(:match)           { create(:match, game: game, token: token) }
-      # Use a separate user so the unique-per-user DB constraint is not violated
       let(:other_user)      { create(:user) }
       let(:ticket_with_match) { create(:support_ticket, user: other_user, match: match) }
 
@@ -71,7 +70,6 @@ RSpec.describe Support::TicketSerializer do
   end
 
   describe ".many" do
-    # Each ticket must belong to a different user (one active ticket per user constraint)
     let(:user2)   { create(:user) }
     let(:ticket2) { create(:support_ticket, user: user2, subject: "Another issue") }
 
@@ -80,6 +78,38 @@ RSpec.describe Support::TicketSerializer do
       expect(result).to be_an(Array)
       expect(result.size).to eq(2)
       expect(result.first).to include(:id, :subject, :status)
+    end
+
+    it "returns an empty array for empty input" do
+      expect(described_class.many([])).to eq([])
+    end
+  end
+
+  describe "ticket with no messages" do
+    let(:empty_ticket) { create(:support_ticket, user: create(:user)) }
+
+    it "serializes messages as an empty array" do
+      result = described_class.new(empty_ticket).as_json
+      expect(result[:messages]).to eq([])
+    end
+  end
+
+  describe "different statuses" do
+    %w[in_progress closed resolved].each do |status|
+      it "serializes #{status} status" do
+        t = create(:support_ticket, status: status)
+        result = described_class.new(t).as_json
+        expect(result[:status]).to eq(status)
+      end
+    end
+  end
+
+  describe "ordered_messages with preloaded messages" do
+    it "sorts by created_at when association is preloaded" do
+      loaded_ticket = Support::Ticket.includes(:messages).find(ticket.id)
+      result = described_class.new(loaded_ticket).as_json
+      ids = result[:messages].map { |m| m[:id] }
+      expect(ids).to eq([user_msg.id, admin_msg.id])
     end
   end
 end

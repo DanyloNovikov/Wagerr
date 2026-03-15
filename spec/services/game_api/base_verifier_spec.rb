@@ -3,9 +3,6 @@
 require "rails_helper"
 
 RSpec.describe GameApi::BaseVerifier do
-  # ---------------------------------------------------------------------------
-  # Setup: a minimal match with two players
-  # ---------------------------------------------------------------------------
   let(:provider) { create(:provider, :chess_com) }
   let(:game) { create(:game, provider: provider) }
   let!(:token) { create(:token) }
@@ -15,9 +12,6 @@ RSpec.describe GameApi::BaseVerifier do
   let!(:creator_mp) { create(:match_player, match: match, user: creator_user, role: "creator", in_game_name: "player1") }
   let!(:challenger_mp) { create(:match_player, match: match, user: challenger_user, role: "challenger", in_game_name: "player2") }
 
-  # ---------------------------------------------------------------------------
-  # Status constants
-  # ---------------------------------------------------------------------------
   describe "STATUS constants" do
     it "defines STATUS_WINNER_FOUND as 'winner_found'" do
       expect(described_class::STATUS_WINNER_FOUND).to eq("winner_found")
@@ -36,9 +30,6 @@ RSpec.describe GameApi::BaseVerifier do
     end
   end
 
-  # ---------------------------------------------------------------------------
-  # Initialization
-  # ---------------------------------------------------------------------------
   describe "#initialize" do
     subject(:verifier) { described_class.new(match) }
 
@@ -55,18 +46,12 @@ RSpec.describe GameApi::BaseVerifier do
     end
   end
 
-  # ---------------------------------------------------------------------------
-  # #verify — abstract interface
-  # ---------------------------------------------------------------------------
   describe "#verify" do
     it "raises NotImplementedError" do
       expect { described_class.new(match).verify }.to raise_error(NotImplementedError, /Subclasses must implement/)
     end
   end
 
-  # ---------------------------------------------------------------------------
-  # #match_started_at (private helper)
-  # ---------------------------------------------------------------------------
   describe "#match_started_at" do
     subject(:verifier) { described_class.new(match) }
 
@@ -90,12 +75,41 @@ RSpec.describe GameApi::BaseVerifier do
     end
   end
 
-  # ---------------------------------------------------------------------------
-  # VerificationError
-  # ---------------------------------------------------------------------------
   describe "VerificationError" do
     it "is a subclass of StandardError" do
       expect(described_class::VerificationError.ancestors).to include(StandardError)
+    end
+
+    it "can be raised with a custom message" do
+      expect { raise described_class::VerificationError, "test error" }
+        .to raise_error(described_class::VerificationError, "test error")
+    end
+  end
+
+  describe "STATUS constants uniqueness" do
+    it "all four status constants have distinct values" do
+      statuses = [
+        described_class::STATUS_WINNER_FOUND,
+        described_class::STATUS_DRAW,
+        described_class::STATUS_NOT_FOUND,
+        described_class::STATUS_ERROR
+      ]
+      expect(statuses.uniq.size).to eq(4)
+    end
+  end
+
+  describe "#initialize with match without challenger" do
+    let(:match_no_challenger) { create(:match, game: game, status: "waiting") }
+    let!(:only_creator) { create(:match_player, match: match_no_challenger, user: creator_user, role: "creator", in_game_name: "solo") }
+
+    it "assigns player2 as nil" do
+      verifier = described_class.new(match_no_challenger)
+      expect(verifier.instance_variable_get(:@player2)).to be_nil
+    end
+
+    it "assigns player1 as the creator" do
+      verifier = described_class.new(match_no_challenger)
+      expect(verifier.instance_variable_get(:@player1)).to eq(only_creator)
     end
   end
 end

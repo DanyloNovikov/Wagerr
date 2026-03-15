@@ -15,9 +15,6 @@ RSpec.describe Support::TicketCreator do
   end
 
   describe "#call" do
-    # -------------------------------------------------------------------------
-    # Happy path — ticket + initial message created atomically
-    # -------------------------------------------------------------------------
     it "creates a persisted Support::Ticket" do
       expect { call }.to change(Support::Ticket, :count).by(1)
     end
@@ -59,9 +56,6 @@ RSpec.describe Support::TicketCreator do
       expect(message.sender).to eq(user)
     end
 
-    # -------------------------------------------------------------------------
-    # Optional match_id — must belong to the requesting user via match_players
-    # -------------------------------------------------------------------------
     it "associates a match when match_id belongs to the user" do
       game  = create(:game)
       token = create(:token)
@@ -82,9 +76,6 @@ RSpec.describe Support::TicketCreator do
       expect(result.match_id).to be_nil
     end
 
-    # -------------------------------------------------------------------------
-    # Validation failure paths
-    # -------------------------------------------------------------------------
     it "raises ValidationError when user is nil" do
       expect {
         described_class.new(user: nil, subject: "Valid subject", initial_body: "Body.").call
@@ -140,6 +131,24 @@ RSpec.describe Support::TicketCreator do
       }.to raise_error(BaseValidator::ValidationError) do |err|
         expect(err.field_errors[:match_id]).to eq("Match not found or does not belong to you")
       end
+    end
+
+    it "allows creating a new ticket after the previous one is closed" do
+      create(:support_ticket, user: user, status: "closed")
+
+      expect { call }.to change(Support::Ticket, :count).by(1)
+    end
+
+    it "raises ValidationError when initial_body is blank" do
+      expect {
+        described_class.new(user: user, subject: "Valid subject", initial_body: "").call
+      }.to raise_error(BaseValidator::ValidationError)
+    end
+
+    it "accepts a subject at minimum length (5 chars)" do
+      result = call(subject: "Abcde")
+      expect(result).to be_persisted
+      expect(result.subject).to eq("Abcde")
     end
   end
 end

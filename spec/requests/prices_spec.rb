@@ -48,5 +48,27 @@ RSpec.describe "Prices", type: :request do
         expect(response.parsed_body).to eq({})
       end
     end
+
+    it "returns JSON content type" do
+      get prices_path, as: :json
+
+      expect(response.content_type).to include("application/json")
+    end
+
+    it "does not require authentication" do
+      get prices_path, as: :json
+
+      expect(response).to have_http_status(:ok)
+    end
+
+    context "when Prices::Fetcher raises an error" do
+      before do
+        allow(Prices::Fetcher).to receive(:call).and_raise(StandardError, "CoinGecko down")
+      end
+
+      it "raises the error (no rescue in controller)" do
+        expect { get prices_path, as: :json }.to raise_error(StandardError, "CoinGecko down")
+      end
+    end
   end
 end

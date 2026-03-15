@@ -2,26 +2,9 @@
 
 require "rails_helper"
 
-# The Faraday test adapter matches on the *full path relative to the host*.
-# When the connection is built with base_url "https://api.clashroyale.com/v1",
-# a call to connection.get("locations") resolves to the path "/v1/locations".
-# Stubs must therefore use the full path including the /v1 prefix.
-#
-# Path reference:
-#   healthy?          → GET /v1/locations
-#   player_exists?    → GET /v1/players/%23{encoded_tag}
-#   fetch_profile     → GET /v1/players/%23{encoded_tag}
-#   fetch_battlelog   → GET /v1/players/%23{encoded_tag}/battlelog
 
 RSpec.describe ApiClients::Supercell do
-  # ---------------------------------------------------------------------------
-  # Test-adapter connection factory
-  # ---------------------------------------------------------------------------
 
-  # Builds a test connection whose stubs are configured by the block.
-  # The block receives Faraday::Adapter::Test::Stubs.
-  # Returns an ApiClients::Supercell instance with its internal connection
-  # replaced by the stubbed one.
   def test_client(api_url: "https://api.clashroyale.com/v1", api_key: "test-key", &stubs_block)
     stubs = Faraday::Adapter::Test::Stubs.new(&stubs_block)
 
@@ -35,9 +18,6 @@ RSpec.describe ApiClients::Supercell do
     client
   end
 
-  # ---------------------------------------------------------------------------
-  # .normalize_tag — class method
-  # ---------------------------------------------------------------------------
 
   describe ".normalize_tag" do
     it "upcases a lowercase tag without a hash prefix" do
@@ -67,11 +47,16 @@ RSpec.describe ApiClients::Supercell do
     it "strips whitespace around a hash-prefixed lowercase tag" do
       expect(described_class.normalize_tag("  #abc  ")).to eq("#ABC")
     end
+
+    it "handles an empty string" do
+      expect(described_class.normalize_tag("")).to eq("#")
+    end
+
+    it "handles nil by returning just a hash" do
+      expect(described_class.normalize_tag(nil)).to eq("#")
+    end
   end
 
-  # ---------------------------------------------------------------------------
-  # #healthy?
-  # ---------------------------------------------------------------------------
 
   describe "#healthy?" do
     context "when the API responds with 200 and rate limit headers" do
@@ -146,9 +131,6 @@ RSpec.describe ApiClients::Supercell do
     end
   end
 
-  # ---------------------------------------------------------------------------
-  # #player_exists?
-  # ---------------------------------------------------------------------------
 
   describe "#player_exists?" do
     context "when the player exists (200)" do
@@ -200,11 +182,20 @@ RSpec.describe ApiClients::Supercell do
         expect(client.player_exists?("#BAD TAG")).to be(false)
       end
     end
+
+    context "when the API responds with 500" do
+      let(:client) do
+        test_client do |stubs|
+          stubs.get("/v1/players/%23ABC123") { [ 500, {}, {} ] }
+        end
+      end
+
+      it "returns false" do
+        expect(client.player_exists?("#ABC123")).to be(false)
+      end
+    end
   end
 
-  # ---------------------------------------------------------------------------
-  # #fetch_profile
-  # ---------------------------------------------------------------------------
 
   describe "#fetch_profile" do
     let(:profile_body) do
@@ -256,6 +247,44 @@ RSpec.describe ApiClients::Supercell do
 
       it "extracts arena from nested arena.name" do
         expect(client.fetch_profile("#ABC123")[:arena]).to eq("Arena 13")
+      end
+
+      it "includes wins, losses, and battle_count" do
+        profile = client.fetch_profile("#ABC123")
+        expect(profile[:wins]).to eq(300)
+        expect(profile[:losses]).to eq(100)
+        expect(profile[:battle_count]).to eq(400)
+      end
+
+      it "excludes nil fields via compact" do
+        profile = client.fetch_profile("#ABC123")
+        expect(profile).not_to have_key(:solo_victories)
+        expect(profile).not_to have_key(:duo_victories)
+      end
+    end
+
+    context "when the profile uses club instead of clan (Brawl Stars)" do
+      let(:client) do
+        body = profile_body.reject { |k, _| k == "clan" }.merge("club" => { "name" => "BrawlClub" })
+        test_client do |stubs|
+          stubs.get("/v1/players/%23ABC123") { [ 200, {}, body ] }
+        end
+      end
+
+      it "falls back to club.name for clan_name" do
+        expect(client.fetch_profile("#ABC123")[:clan_name]).to eq("BrawlClub")
+      end
+    end
+
+    context "when the API responds with 500 Internal Server Error" do
+      let(:client) do
+        test_client do |stubs|
+          stubs.get("/v1/players/%23ABC123") { [ 500, {}, { "reason" => "internalError" } ] }
+        end
+      end
+
+      it "returns nil" do
+        expect(client.fetch_profile("#ABC123")).to be_nil
       end
     end
 
@@ -311,9 +340,6 @@ RSpec.describe ApiClients::Supercell do
     end
   end
 
-  # ---------------------------------------------------------------------------
-  # #fetch_battlelog
-  # ---------------------------------------------------------------------------
 
   describe "#fetch_battlelog" do
     let(:battles) do
@@ -386,6 +412,48 @@ RSpec.describe ApiClients::Supercell do
 
       it "raises ApiClients::Supercell::ApiError" do
         expect { client.fetch_battlelog("#ABC123") }.to raise_error(ApiClients::Supercell::ApiError)
+      end
+    end
+
+    context "when the API returns an empty array" do
+      let(:client) do
+        test_client do |stubs|
+          stubs.get("/v1/players/%23ABC123/battlelog") { [ 200, {}, [] ] }
+        end
+      end
+
+      it "returns an empty array" do
+        expect(client.fetch_battlelog("#ABC123")).to eq([])
+      end
+    end
+
+    context "when the body is a hash without items key" do
+      let(:client) do
+        test_client do |stubs|
+          stubs.get("/v1/players/%23ABC123/battlelog") { [ 200, {}, { "paging" => {} } ] }
+        end
+      end
+
+      it "returns the hash as-is" do
+        expect(client.fetch_battlelog("#ABC123")).to eq({ "paging" => {} })
+      end
+    end
+  end
+
+  describe "#healthy?" do
+    context "when a Faraday::TimeoutError is raised" do
+      let(:client) do
+        c = described_class.new("https://api.clashroyale.com/v1", "key")
+        conn = instance_double(Faraday::Connection)
+        allow(conn).to receive(:get).and_raise(Faraday::TimeoutError.new("read timeout"))
+        allow(c).to receive(:connection).and_return(conn)
+        c
+      end
+
+      it "returns ok: false with the timeout error message" do
+        result = client.healthy?
+        expect(result[:ok]).to be(false)
+        expect(result[:error]).to include("timeout")
       end
     end
   end

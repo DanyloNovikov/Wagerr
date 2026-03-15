@@ -21,7 +21,7 @@ RSpec.describe MatchSerializer do
 
     it "includes all expected top-level keys" do
       expect(result.keys).to contain_exactly(
-        :id, :status, :wager_display, :wager_amount_wei, :currency, :token,
+        :id, :slug, :status, :wager_display, :wager_amount_wei, :currency, :token,
         :commission_rate, :created_at, :game, :players, :private, :invite_code
       )
     end
@@ -97,8 +97,32 @@ RSpec.describe MatchSerializer do
 
     describe "wager_display" do
       it "formats wager_amount_wei as a human-readable string with the token symbol" do
-        # 1_000_000_000_000_000_000 wei = 1 STRK (18 decimals, trailing zero stripped)
         expect(result[:wager_display]).to eq("1 STRK")
+      end
+    end
+
+    it "serializes slug" do
+      expect(result[:slug]).to eq(the_match.slug)
+    end
+
+    it "serializes created_at" do
+      expect(result[:created_at]).to be_present
+    end
+
+    it "returns nil invite_code for a public match (no code generated)" do
+      expect(result[:invite_code]).to be_nil
+    end
+
+    context "with both players" do
+      before do
+        create(:match_player, match: the_match, user: challenger_user,
+               role: "challenger", in_game_name: "ChallengerIGN")
+      end
+
+      it "serializes both players" do
+        result = described_class.new(the_match).as_json
+        roles = result[:players].map { |p| p[:role] }
+        expect(roles).to contain_exactly("creator", "challenger")
       end
     end
   end
@@ -111,6 +135,10 @@ RSpec.describe MatchSerializer do
       expect(result).to be_an(Array)
       expect(result.size).to eq(2)
       expect(result.first).to include(:id, :status, :game)
+    end
+
+    it "returns an empty array for empty input" do
+      expect(described_class.many([])).to eq([])
     end
   end
 end

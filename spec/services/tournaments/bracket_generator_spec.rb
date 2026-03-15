@@ -5,7 +5,6 @@ require "rails_helper"
 RSpec.describe Tournaments::BracketGenerator do
   let!(:token) { create(:token) }
 
-  # Helper to build a tournament with N participants already attached
   def tournament_with(n_participants, max: nil)
     max_size = max || next_power_of_two(n_participants)
     t = create(:tournament, :locked, max_participants: max_size,
@@ -81,9 +80,6 @@ RSpec.describe Tournaments::BracketGenerator do
   end
 
   describe "#call — 5 players (requires byes, bracket size 8)" do
-    # 5 players padded to 8-slot bracket: slots=[p1..p5, nil, nil, nil]
-    # Round-1 pairings (4 matches): [p1,p2], [p3,p4], [p5,nil]→bye, [nil,nil]→empty
-    # Result: 2 fully-seeded matches, 1 bye match, 1 empty match
     let(:tournament) { tournament_with(5, max: 8) }
 
     before { call_generator(tournament) }
@@ -106,7 +102,6 @@ RSpec.describe Tournaments::BracketGenerator do
       filled = round2_matches.sum do |tm|
         [ tm.player1_participant_id, tm.player2_participant_id ].compact.count
       end
-      # 1 bye → 1 participant advanced into a round-2 slot
       expect(filled).to eq(1)
     end
 
@@ -170,9 +165,45 @@ RSpec.describe Tournaments::BracketGenerator do
     end
 
     it "returns the tournament object itself" do
-      # The `before` block already ran call_generator; result is verified via `tournament`
       expect(tournament.tournament_matches.count).to be > 0
       expect(tournament).to eq(tournament)
+    end
+  end
+
+  describe "#call — 3 players (1 bye, bracket size 4)" do
+    let(:tournament) { tournament_with(3, max: 4) }
+
+    before { call_generator(tournament) }
+
+    it "creates 3 TournamentMatch records" do
+      expect(tournament.tournament_matches.count).to eq(3)
+    end
+
+    it "creates exactly 1 bye in round 1" do
+      expect(tournament.tournament_matches.where(round_number: 1, bye: true).count).to eq(1)
+    end
+
+    it "has 1 fully-seeded round-1 match" do
+      seeded = tournament.tournament_matches
+                         .where(round_number: 1, bye: false)
+                         .select(&:both_players_ready?)
+      expect(seeded.count).to eq(1)
+    end
+  end
+
+  describe "seed assignment" do
+    let(:tournament) { tournament_with(4) }
+
+    before { call_generator(tournament) }
+
+    it "assigns seeds 1 through N to all participants" do
+      seeds = tournament.tournament_participants.reload.map(&:seed).sort
+      expect(seeds).to eq([1, 2, 3, 4])
+    end
+
+    it "assigns unique seeds" do
+      seeds = tournament.tournament_participants.reload.map(&:seed)
+      expect(seeds.uniq.size).to eq(4)
     end
   end
 end

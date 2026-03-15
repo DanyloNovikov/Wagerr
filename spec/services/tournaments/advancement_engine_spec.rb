@@ -6,7 +6,6 @@ RSpec.describe Tournaments::AdvancementEngine do
   let!(:token) { create(:token) }
   let(:game) { create(:game) }
 
-  # Build a minimal 4-player tournament manually so we fully control the bracket state
   def build_tournament_with_bracket
     tournament = create(:tournament, :in_progress, game: game, max_participants: 4, total_rounds: 2)
 
@@ -51,7 +50,6 @@ RSpec.describe Tournaments::AdvancementEngine do
     it "marks the loser as eliminated at the current round" do
       data = build_tournament_with_bracket
       call_engine(tournament_match: data[:semi1], winner_participant: data[:p1])
-      # p2 is the loser in semi1 (round 1)
       expect(data[:p2].reload.eliminated_at_round).to eq(1)
     end
 
@@ -64,7 +62,6 @@ RSpec.describe Tournaments::AdvancementEngine do
     it "is idempotent: calling twice does not change the result" do
       data = build_tournament_with_bracket
       call_engine(tournament_match: data[:semi1], winner_participant: data[:p1])
-      # Second call with the other participant — must be ignored
       call_engine(tournament_match: data[:semi1], winner_participant: data[:p2])
       expect(data[:semi1].reload.winner_participant_id).to eq(data[:p1].id)
     end
@@ -80,7 +77,6 @@ RSpec.describe Tournaments::AdvancementEngine do
       it "creates a Match record for the next tournament_match" do
         data = build_tournament_with_bracket
 
-        # Advance both semi-finalists so the final gets both players filled
         expect {
           call_engine(tournament_match: data[:semi1], winner_participant: data[:p1])
           call_engine(tournament_match: data[:semi2], winner_participant: data[:p3])
@@ -93,7 +89,6 @@ RSpec.describe Tournaments::AdvancementEngine do
     it "sets the tournament winner to the winning participant's user" do
       data = build_tournament_with_bracket
 
-      # Fill both slots of the final first
       data[:final].update!(player1_participant: data[:p1], player2_participant: data[:p2])
 
       call_engine(tournament_match: data[:final], winner_participant: data[:p1])
@@ -149,6 +144,40 @@ RSpec.describe Tournaments::AdvancementEngine do
       expect(data[:tournament]).not_to receive(:broadcast_bracket_update)
 
       call_engine(tournament_match: data[:semi1], winner_participant: data[:p1])
+    end
+  end
+
+  describe "validation" do
+    it "raises ArgumentError when winner is not a player in the match" do
+      data = build_tournament_with_bracket
+      outsider = create(:tournament_participant, tournament: data[:tournament])
+
+      expect {
+        call_engine(tournament_match: data[:semi1], winner_participant: outsider)
+      }.to raise_error(ArgumentError, /not a player/)
+    end
+  end
+
+  describe "round progression" do
+    it "keeps current_round unchanged when only one semi is resolved" do
+      data = build_tournament_with_bracket
+      original_round = data[:tournament].current_round
+      call_engine(tournament_match: data[:semi1], winner_participant: data[:p1])
+      expect(data[:tournament].reload.current_round).to eq(original_round)
+    end
+  end
+
+  describe "loser elimination" do
+    it "marks player2 as eliminated when player1 wins" do
+      data = build_tournament_with_bracket
+      call_engine(tournament_match: data[:semi1], winner_participant: data[:p1])
+      expect(data[:p2].reload.eliminated_at_round).to eq(1)
+    end
+
+    it "marks player1 as eliminated when player2 wins" do
+      data = build_tournament_with_bracket
+      call_engine(tournament_match: data[:semi1], winner_participant: data[:p2])
+      expect(data[:p1].reload.eliminated_at_round).to eq(1)
     end
   end
 end

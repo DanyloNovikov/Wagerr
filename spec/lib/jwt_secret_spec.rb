@@ -11,5 +11,13 @@ RSpec.describe JwtSecret do
     it "returns a non-empty string" do
       expect(described_class.key).to be_a(String).and be_present
     end
+
+    it "returns the same value on successive calls" do
+      expect(described_class.key).to eq(described_class.key)
+    end
+
+    it "is at least 64 characters long" do
+      expect(described_class.key.length).to be >= 64
+    end
   end
 end

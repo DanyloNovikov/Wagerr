@@ -7,9 +7,6 @@ RSpec.describe Support::Message, type: :model do
   let(:admin)   { create(:admin_user) }
   let(:ticket)  { create(:support_ticket, user: user) }
 
-  # ---------------------------------------------------------------------------
-  # Associations
-  # ---------------------------------------------------------------------------
   describe "associations" do
     it { expect(described_class.new).to belong_to(:ticket).class_name("Support::Ticket")
                                           .with_foreign_key(:support_ticket_id)
@@ -18,17 +15,11 @@ RSpec.describe Support::Message, type: :model do
     it { is_expected.to belong_to(:sender) }
   end
 
-  # ---------------------------------------------------------------------------
-  # Validations
-  # ---------------------------------------------------------------------------
   describe "validations" do
     it { is_expected.to validate_presence_of(:body) }
     it { is_expected.to validate_length_of(:body).is_at_most(4000) }
   end
 
-  # ---------------------------------------------------------------------------
-  # Immutability — before_update raises ReadOnlyRecord
-  # ---------------------------------------------------------------------------
   describe "immutability" do
     let(:message) { create(:support_message, ticket: ticket, sender: user, body: "Original body.") }
 
@@ -43,9 +34,6 @@ RSpec.describe Support::Message, type: :model do
     end
   end
 
-  # ---------------------------------------------------------------------------
-  # Polymorphic sender predicate helpers
-  # ---------------------------------------------------------------------------
   describe "#from_admin?" do
     it "returns true when sender_type is AdminUser" do
       message = create(:support_message, :from_admin, ticket: ticket)
@@ -70,9 +58,6 @@ RSpec.describe Support::Message, type: :model do
     end
   end
 
-  # ---------------------------------------------------------------------------
-  # Polymorphic sender — both types persist correctly
-  # ---------------------------------------------------------------------------
   describe "polymorphic sender" do
     it "stores sender_type as 'User' for a user sender" do
       message = create(:support_message, ticket: ticket, sender: user)

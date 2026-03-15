@@ -8,7 +8,6 @@ RSpec.describe Matches::Canceller do
   let(:game) { create(:game) }
   let!(:token) { create(:token) }
 
-  # A waiting match with a deposited creator player
   let(:the_match) do
     m = create(:match, game: game, token: token, status: "waiting")
     create(:match_player, match: m, user: creator, role: "creator", deposited: true)
@@ -132,7 +131,6 @@ RSpec.describe Matches::Canceller do
 
     context "consecutive cancel limit" do
       before do
-        # Create MAX_CONSECUTIVE_CANCELS (3) prior cancelled matches where creator was creator
         Matches::Canceller::MAX_CONSECUTIVE_CANCELS.times do
           prior = create(:match, game: game, token: token, status: "cancelled",
                          created_at: 1.hour.ago)
@@ -158,14 +156,10 @@ RSpec.describe Matches::Canceller do
 
       context "when one of the prior matches is not cancelled" do
         it "allows the cancel when the streak is broken" do
-          # Overwrite the last cancelled match with a completed (settled) one
           prior_settled = create(:match, game: game, token: token, status: "settled",
                                  created_at: 2.hours.ago)
           create(:match_player, match: prior_settled, user: creator, role: "creator")
 
-          # The limit check scans the 3 most recent — with a settled in there the streak breaks
-          # We need to place it so it's picked up in the most-recent 3 set
-          # Reset prior matches to only 2 cancelled + 1 settled (total 3 recent)
           creator.matches.where(status: "cancelled").order(created_at: :desc).last
             .update!(status: "settled")
 
@@ -205,6 +199,36 @@ RSpec.describe Matches::Canceller do
         canceller.call
         expect(the_match.reload).to be_cancelled
       end
+    end
+
+    context "when the match is already cancelled" do
+      let(:the_match) do
+        m = create(:match, game: game, token: token, status: "cancelled")
+        create(:match_player, match: m, user: creator, role: "creator")
+        m
+      end
+
+      it "raises AASM::InvalidTransition" do
+        expect { canceller.call }.to raise_error(AASM::InvalidTransition)
+      end
+    end
+
+    context "when the match is settled" do
+      let(:the_match) do
+        m = create(:match, game: game, token: token, status: "settled")
+        create(:match_player, match: m, user: creator, role: "creator")
+        m
+      end
+
+      it "raises AASM::InvalidTransition" do
+        expect { canceller.call }.to raise_error(AASM::InvalidTransition)
+      end
+    end
+  end
+
+  describe "MAX_CONSECUTIVE_CANCELS" do
+    it "equals 3" do
+      expect(described_class::MAX_CONSECUTIVE_CANCELS).to eq(3)
     end
   end
 end

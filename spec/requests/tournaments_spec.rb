@@ -6,12 +6,8 @@ RSpec.describe "Tournaments", type: :request do
   let(:user) { create(:user) }
   let(:game) { create(:game) }
   let!(:token) { create(:token) }
-  let(:jwt_token) { Auth::TokenIssuer.new(user: user).call }
-  let(:auth_headers) { { "Authorization" => "Bearer #{jwt_token}" } }
+  let(:auth_headers) { auth_headers_for(user) }
 
-  # ---------------------------------------------------------------------------
-  # GET /tournaments
-  # ---------------------------------------------------------------------------
   describe "GET /tournaments" do
     it "returns 200 for HTML request" do
       get tournaments_path
@@ -76,9 +72,6 @@ RSpec.describe "Tournaments", type: :request do
     end
   end
 
-  # ---------------------------------------------------------------------------
-  # GET /tournaments/:id
-  # ---------------------------------------------------------------------------
   describe "GET /tournaments/:id" do
     it "returns 200 for an existing tournament" do
       tournament = create(:tournament, game: game)
@@ -87,14 +80,17 @@ RSpec.describe "Tournaments", type: :request do
     end
 
     it "redirects to root for a nonexistent tournament (HTML)" do
-      get tournament_path(id: 0)
+      get "/tournaments/nonexistent-slug-abc123"
+      expect(response).to redirect_to(root_path)
+    end
+
+    it "redirects for a private tournament" do
+      private_tournament = create(:tournament, :registration, :private, game: game)
+      get tournament_path(private_tournament)
       expect(response).to redirect_to(root_path)
     end
   end
 
-  # ---------------------------------------------------------------------------
-  # GET /tournament-invite/:code
-  # ---------------------------------------------------------------------------
   describe "GET /tournament-invite/:code" do
     context "when the code matches a private tournament" do
       let(:tournament) { create(:tournament, :registration, :private, game: game) }
@@ -107,7 +103,6 @@ RSpec.describe "Tournaments", type: :request do
 
     context "when the code matches a public tournament (not found)" do
       it "redirects to root" do
-        # public tournaments have no invite_code and private: false
         create(:tournament, :registration, game: game, private: false)
         get tournament_invite_path(code: "NOTFOUND")
         expect(response).to redirect_to(root_path)
@@ -139,9 +134,6 @@ RSpec.describe "Tournaments", type: :request do
     end
   end
 
-  # ---------------------------------------------------------------------------
-  # POST /tournaments/validate
-  # ---------------------------------------------------------------------------
   describe "POST /tournaments/validate" do
     let(:valid_params) do
       {
@@ -193,9 +185,6 @@ RSpec.describe "Tournaments", type: :request do
     end
   end
 
-  # ---------------------------------------------------------------------------
-  # POST /tournaments
-  # ---------------------------------------------------------------------------
   describe "POST /tournaments" do
     let(:valid_params) do
       {
@@ -235,6 +224,14 @@ RSpec.describe "Tournaments", type: :request do
       expect(json["tournament"]["private"]).to be(false)
     end
 
+    it "returns slug in the response" do
+      post tournaments_path, params: valid_params, headers: auth_headers, as: :json
+
+      json = response.parsed_body
+      expect(json["tournament"]["slug"]).to be_present
+      expect(json["tournament"]["slug"]).not_to include(".")
+    end
+
     context "when private: true is sent" do
       it "creates a private tournament" do
         post tournaments_path,
@@ -243,6 +240,15 @@ RSpec.describe "Tournaments", type: :request do
 
         json = response.parsed_body
         expect(json["tournament"]["private"]).to be(true)
+      end
+
+      it "includes invite_code in the response" do
+        post tournaments_path,
+             params: valid_params.merge(private: "true"),
+             headers: auth_headers, as: :json
+
+        json = response.parsed_body
+        expect(json["tournament"]["invite_code"]).to match(/\A[A-Z0-9]{8}\z/)
       end
     end
 
@@ -268,9 +274,6 @@ RSpec.describe "Tournaments", type: :request do
     end
   end
 
-  # ---------------------------------------------------------------------------
-  # POST /tournaments/:id/register
-  # ---------------------------------------------------------------------------
   describe "POST /tournaments/:id/register" do
     let(:tournament) { create(:tournament, :registration, game: game) }
 
@@ -329,6 +332,15 @@ RSpec.describe "Tournaments", type: :request do
       expect(response).to have_http_status(:unprocessable_entity)
     end
 
+    it "returns 422 when user is banned" do
+      user.update!(banned: true)
+      post register_tournament_path(tournament),
+           params: { in_game_name: "Player#999" },
+           headers: auth_headers, as: :json
+
+      expect(response).to have_http_status(:unprocessable_entity)
+    end
+
     context "when registration fills the tournament" do
       it "enqueues LockTournamentJob" do
         tournament = create(:tournament, :registration, game: game, max_participants: 4, total_rounds: 2)
@@ -343,9 +355,6 @@ RSpec.describe "Tournaments", type: :request do
     end
   end
 
-  # ---------------------------------------------------------------------------
-  # POST /tournaments/:id/cancel
-  # ---------------------------------------------------------------------------
   describe "POST /tournaments/:id/cancel" do
     let(:tournament) { create(:tournament, :registration, game: game, creator: user) }
 
@@ -369,10 +378,9 @@ RSpec.describe "Tournaments", type: :request do
 
     it "returns 422 when a non-creator non-admin tries to cancel" do
       other_user = create(:user)
-      other_jwt = Auth::TokenIssuer.new(user: other_user).call
 
       post cancel_tournament_path(tournament),
-           headers: { "Authorization" => "Bearer #{other_jwt}" }, as: :json
+           headers: auth_headers_for(other_user), as: :json
 
       expect(response).to have_http_status(:unprocessable_entity)
       json = response.parsed_body
@@ -387,8 +395,16 @@ RSpec.describe "Tournaments", type: :request do
     end
 
     it "returns 404 for a nonexistent tournament (JSON request)" do
-      post cancel_tournament_path(id: 0), headers: auth_headers, as: :json
+      post cancel_tournament_path(id: "nonexistent-slug"), headers: auth_headers, as: :json
       expect(response).to have_http_status(:not_found)
+    end
+
+    it "cancels a draft tournament" do
+      draft = create(:tournament, game: game, creator: user, status: "draft")
+      post cancel_tournament_path(draft), headers: auth_headers, as: :json
+
+      expect(response).to have_http_status(:ok)
+      expect(draft.reload).to be_cancelled
     end
   end
 end

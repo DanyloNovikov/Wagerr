@@ -39,5 +39,21 @@ RSpec.describe ChessComUsername do
     it "handles a username that is already normalized without modification" do
       expect(described_class.normalize("magnus")).to eq("magnus")
     end
+
+    it "coerces a numeric input via to_s" do
+      expect(described_class.normalize(12345)).to eq("12345")
+    end
+
+    it "preserves internal spaces (only strips edges)" do
+      expect(described_class.normalize("chess player")).to eq("chess player")
+    end
+
+    it "strips tabs and newlines" do
+      expect(described_class.normalize("\tmagnus\n")).to eq("magnus")
+    end
+
+    it "returns empty string for whitespace-only input" do
+      expect(described_class.normalize("   ")).to eq("")
+    end
   end
 end

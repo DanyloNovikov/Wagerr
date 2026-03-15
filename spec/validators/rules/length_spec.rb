@@ -80,7 +80,6 @@ RSpec.describe Rules::Length do
     end
 
     it "converts the value to string before checking (handles non-string types)" do
-      # Integer 12 → "12" → length 2, passes min: 2
       expect(call_rule(:code, { code: 12 }, min: 2)).to be_empty
     end
 

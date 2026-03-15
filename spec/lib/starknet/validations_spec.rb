@@ -3,9 +3,6 @@
 require "rails_helper"
 
 RSpec.describe Starknet::Validations do
-  # ---------------------------------------------------------------------------
-  # valid_address?
-  # ---------------------------------------------------------------------------
 
   describe ".valid_address?" do
     it "returns true for a well-formed Starknet address" do
@@ -31,11 +28,16 @@ RSpec.describe Starknet::Validations do
     it "calls to_s on the argument, so nil does not raise" do
       expect(described_class.valid_address?(nil)).to be false
     end
+
+    it "returns false for an integer input (coerced via to_s)" do
+      expect(described_class.valid_address?(12345)).to be false
+    end
+
+    it "returns false for a whitespace-padded address" do
+      expect(described_class.valid_address?("  0x1  ")).to be false
+    end
   end
 
-  # ---------------------------------------------------------------------------
-  # validate_address!
-  # ---------------------------------------------------------------------------
 
   describe ".validate_address!" do
     it "returns nil (does not raise) for a valid address" do
@@ -61,11 +63,13 @@ RSpec.describe Starknet::Validations do
       expect { described_class.validate_address!("0xabc", "wallet", error_class: ArgumentError) }
         .not_to raise_error
     end
+
+    it "raises for nil input" do
+      expect { described_class.validate_address!(nil, "wallet") }
+        .to raise_error(StandardError, /Invalid Starknet address/)
+    end
   end
 
-  # ---------------------------------------------------------------------------
-  # valid_url?
-  # ---------------------------------------------------------------------------
 
   describe ".valid_url?" do
     it "returns true for a valid https URL" do
@@ -93,9 +97,6 @@ RSpec.describe Starknet::Validations do
     end
   end
 
-  # ---------------------------------------------------------------------------
-  # validate_url!
-  # ---------------------------------------------------------------------------
 
   describe ".validate_url!" do
     it "returns nil (does not raise) for a valid URL" do
@@ -116,11 +117,18 @@ RSpec.describe Starknet::Validations do
       expect { described_class.validate_url!("bad", "url", error_class: TypeError) }
         .to raise_error(TypeError)
     end
+
+    it "does not raise when error_class is custom and URL is valid" do
+      expect { described_class.validate_url!("https://example.com", "url", error_class: TypeError) }
+        .not_to raise_error
+    end
+
+    it "raises for nil input" do
+      expect { described_class.validate_url!(nil, "endpoint") }
+        .to raise_error(StandardError, /Invalid URL/)
+    end
   end
 
-  # ---------------------------------------------------------------------------
-  # valid_felt?
-  # ---------------------------------------------------------------------------
 
   describe ".valid_felt?" do
     context "with valid felt values" do
@@ -180,6 +188,36 @@ RSpec.describe Starknet::Validations do
 
       it "returns false for a random non-numeric string" do
         expect(described_class.valid_felt?("not-a-felt")).to be false
+      end
+
+      it "returns false for a float string" do
+        expect(described_class.valid_felt?("1.5")).to be false
+      end
+
+      it "returns false for a negative decimal string" do
+        expect(described_class.valid_felt?("-1")).to be false
+      end
+
+      it "returns false for a leading-zero decimal" do
+        expect(described_class.valid_felt?("01234")).to be false
+      end
+    end
+
+    context "with boundary values" do
+      it "returns true for a 77-digit decimal (max felt range)" do
+        expect(described_class.valid_felt?("1" + "0" * 76)).to be true
+      end
+
+      it "returns true for max hex felt (63 hex f's)" do
+        expect(described_class.valid_felt?("0x" + "f" * 63)).to be true
+      end
+
+      it "returns true for a single hex digit" do
+        expect(described_class.valid_felt?("0x1")).to be true
+      end
+
+      it "returns true for a single decimal digit" do
+        expect(described_class.valid_felt?("9")).to be true
       end
     end
   end

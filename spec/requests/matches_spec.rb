@@ -4,8 +4,6 @@ require "rails_helper"
 
 RSpec.describe "Matches", type: :request do
   let(:user) { create(:user) }
-  # Build a game without a provider so verify_player_exists! and fetch_player_profile
-  # are no-ops — no HTTP calls, no Faraday stubs needed.
   let(:game) { create(:game, provider: nil) }
   let!(:strk_token) { create(:token) }
   let(:auth_headers) { auth_headers_for(user) }
@@ -28,6 +26,24 @@ RSpec.describe "Matches", type: :request do
       expect(response).to have_http_status(:ok)
       expect(response.body).to include(game.name)
     end
+
+    it "redirects when match slug does not exist" do
+      get "/matches/nonexistent-slug-abc123"
+
+      expect(response).to redirect_to(root_path)
+    end
+
+    context "when match is private" do
+      let(:private_match) { create(:match, game: game, private: true, invite_code: "PRIV0001") }
+
+      it "returns 404 for a non-participant" do
+        create(:match_player, match: private_match, user: create(:user), role: "creator")
+
+        get match_path(private_match)
+
+        expect(response).to redirect_to(root_path)
+      end
+    end
   end
 
   describe "POST /matches" do
@@ -45,6 +61,22 @@ RSpec.describe "Matches", type: :request do
       expect(response).to have_http_status(:created)
       json = response.parsed_body
       expect(json["match"]["status"]).to eq("waiting")
+    end
+
+    it "returns slug in the response" do
+      post matches_path,
+        params: {
+          game_slug: game.slug,
+          wager_amount_wei: "100000000000000000",
+          in_game_name: "Player#123",
+          currency: "STRK"
+        },
+        headers: auth_headers,
+        as: :json
+
+      json = response.parsed_body
+      expect(json["match"]["slug"]).to be_present
+      expect(json["match"]["slug"]).not_to include(".")
     end
 
     it "returns 401 without auth" do
@@ -175,6 +207,18 @@ RSpec.describe "Matches", type: :request do
 
       expect(response).to redirect_to(root_path)
     end
+
+    it "redirects for a malformed invite code (too short)" do
+      get match_invite_path(code: "AB")
+
+      expect(response).to redirect_to(root_path)
+    end
+
+    it "redirects for a code with special characters" do
+      get match_invite_path(code: "ABCD-123")
+
+      expect(response).to redirect_to(root_path)
+    end
   end
 
   describe "GET /lobby (open_lobby index)" do
@@ -247,6 +291,21 @@ RSpec.describe "Matches", type: :request do
         expect(response).to have_http_status(:unprocessable_entity)
       end
     end
+
+    context "when the match is in a non-cancellable state (matched)" do
+      let(:matched_match) do
+        m = create(:match, game: game, status: "matched", started_at: Time.current)
+        create(:match_player, match: m, user: user, role: "creator", deposited: true)
+        create(:match_player, match: m, user: create(:user), role: "challenger", deposited: true)
+        m
+      end
+
+      it "returns 422" do
+        post cancel_match_path(matched_match), headers: auth_headers, as: :json
+
+        expect(response).to have_http_status(:unprocessable_entity)
+      end
+    end
   end
 
   describe "POST /matches/:id/surrender" do
@@ -306,6 +365,24 @@ RSpec.describe "Matches", type: :request do
       post surrender_match_path(match), headers: auth_headers_for(outsider), as: :json
 
       expect(response).to have_http_status(:forbidden)
+    end
+
+    it "sets the winner on the match" do
+      post surrender_match_path(match), headers: auth_headers_for(creator), as: :json
+
+      expect(match.reload.winner).to eq(challenger)
+    end
+
+    it "increments matches_won on the winner" do
+      expect {
+        post surrender_match_path(match), headers: auth_headers_for(creator), as: :json
+      }.to change { challenger.reload.matches_won }.by(1)
+    end
+
+    it "increments matches_lost on the loser" do
+      expect {
+        post surrender_match_path(match), headers: auth_headers_for(creator), as: :json
+      }.to change { creator.reload.matches_lost }.by(1)
     end
 
     context "when the match is not in a surrenderable state" do

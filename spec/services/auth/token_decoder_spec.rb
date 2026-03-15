@@ -5,7 +5,6 @@ require "rails_helper"
 RSpec.describe Auth::TokenDecoder do
   let(:user) { create(:user) }
 
-  # Issue a fresh token for the user.
   let(:valid_token) { Auth::TokenIssuer.new(user: user).call }
 
   describe "#call" do
@@ -72,7 +71,6 @@ RSpec.describe Auth::TokenDecoder do
 
     context "with a tampered token" do
       it "raises JWT::VerificationError when the signature is altered" do
-        # Split the token, replace the signature segment with garbage.
         header, payload_b64, _sig = valid_token.split(".")
         tampered = "#{header}.#{payload_b64}.invalidsignatureXXXXXXXXXXXX"
 
@@ -82,13 +80,42 @@ RSpec.describe Auth::TokenDecoder do
       end
 
       it "raises JWT::VerificationError when the payload is altered" do
-        # Encode a different payload with the wrong key.
         bad_payload = { user_id: 0, starknet_address: "0x0", exp: 1.day.from_now.to_i, iat: Time.current.to_i }
         tampered    = JWT.encode(bad_payload, "wrong-secret", "HS256")
 
         expect {
           described_class.new(token: tampered).call
         }.to raise_error(JWT::VerificationError)
+      end
+    end
+
+    context "with nil token" do
+      it "raises JWT::DecodeError" do
+        expect {
+          described_class.new(token: nil).call
+        }.to raise_error(JWT::DecodeError)
+      end
+    end
+
+    context "token just before expiry" do
+      it "is still valid at 23 hours" do
+        token = nil
+        freeze_time { token = Auth::TokenIssuer.new(user: user).call }
+
+        travel_to(23.hours.from_now) do
+          payload = described_class.new(token: token).call
+          expect(payload[:user_id]).to eq(user.id)
+        end
+      end
+    end
+
+    context "round-trip with TokenIssuer" do
+      it "decodes back to the same user_id and address" do
+        token = Auth::TokenIssuer.new(user: user).call
+        payload = described_class.new(token: token).call
+
+        expect(payload[:user_id]).to eq(user.id)
+        expect(payload[:starknet_address]).to eq(user.starknet_address)
       end
     end
   end

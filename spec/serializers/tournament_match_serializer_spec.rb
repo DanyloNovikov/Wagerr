@@ -163,5 +163,38 @@ RSpec.describe TournamentMatchSerializer do
       expect(result.size).to eq(2)
       expect(result.map { |h| h[:slot_number] }).to contain_exactly(1, 2)
     end
+
+    it "returns an empty array for empty input" do
+      expect(described_class.many([])).to eq([])
+    end
+  end
+
+  describe "next_match_id when set" do
+    let(:final_match) do
+      create(:tournament_match, tournament: tournament, round_number: 2, slot_number: 1)
+    end
+
+    let(:semi) do
+      create(:tournament_match, tournament: tournament, round_number: 1, slot_number: 1,
+             player1_participant: participant1, player2_participant: participant2,
+             next_match: final_match)
+    end
+
+    it "serializes the next_match_id" do
+      result = described_class.new(semi).as_json
+      expect(result[:next_match_id]).to eq(final_match.id)
+    end
+  end
+
+  describe "player user id" do
+    it "includes user.id in player1" do
+      result = serializer.as_json
+      expect(result[:player1][:user][:id]).to eq(user1.id)
+    end
+
+    it "includes user.id in player2" do
+      result = serializer.as_json
+      expect(result[:player2][:user][:id]).to eq(user2.id)
+    end
   end
 end

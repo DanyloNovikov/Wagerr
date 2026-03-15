@@ -2,68 +2,8 @@
 
 require "rails_helper"
 
-# ---------------------------------------------------------------------------
-# Faraday stubbing strategy
-#
-# ApiClients::ChessCom builds its connection lazily via `@connection ||= ...`.
-# We build a stubbed Faraday connection and allow `connection` on the client
-# instance to return it, without touching internal code of the verifier itself.
-#
-# The ChessCom client base_url is "https://api.chess.com".
-# Paths called:
-#   fetch_games(username, year, month) → GET /pub/player/:username/games/:year/:MM
-# ---------------------------------------------------------------------------
 
 RSpec.describe GameApi::ChessComVerifier do
-  # ---------------------------------------------------------------------------
-  # Shared test helpers
-  # ---------------------------------------------------------------------------
-
-  # Build a stubbed Faraday connection and inject it into a new
-  # ApiClients::ChessCom instance. The verifier under test will create its
-  # own client instance; we intercept that creation with allow().to receive().
-  def stub_chess_com_games(games_current_month:, games_prev_month: [], base_url: "https://api.chess.com")
-    stubs = Faraday::Adapter::Test::Stubs.new do |stub|
-      # current-month path — the verifier always fetches this
-      stub.get(%r{/pub/player/.+/games/\d{4}/\d{2}}) do
-        [ 200, { "Content-Type" => "application/json" }, { "games" => games_current_month }.to_json ]
-      end
-    end
-
-    conn = Faraday.new(url: base_url) do |f|
-      f.response :json
-      f.adapter :test, stubs
-    end
-
-    # Return an injector so callers can customize per-test
-    conn
-  end
-
-  # Build a ChessCom client double whose `fetch_games` returns controlled data.
-  # Returns the verifier with the client already injected.
-  def build_verifier(match, current_month_games:, prev_month_games: nil)
-    verifier = described_class.new(match)
-
-    client = instance_double(ApiClients::ChessCom)
-    allow(client).to receive(:fetch_games).and_return(current_month_games)
-
-    if prev_month_games
-      # When match started last month the verifier calls fetch_games twice.
-      allow(client).to receive(:fetch_games)
-        .with(anything, Time.current.year, Time.current.month)
-        .and_return(current_month_games)
-      allow(client).to receive(:fetch_games)
-        .with(anything, (Time.current - 1.month).year, (Time.current - 1.month).month)
-        .and_return(prev_month_games)
-    end
-
-    allow(ApiClients::ChessCom).to receive(:new).and_return(client)
-    verifier
-  end
-
-  # ---------------------------------------------------------------------------
-  # Factories / shared setup
-  # ---------------------------------------------------------------------------
   let(:provider) { create(:provider, :chess_com) }
   let(:game) { create(:game, provider: provider) }
   let!(:token) { create(:token) }
@@ -78,26 +18,9 @@ RSpec.describe GameApi::ChessComVerifier do
     create(:match_player, match: match, user: challenger_user, role: "challenger", in_game_name: "Hikaru")
   end
 
-  # Normalised names (downcase)
   let(:p1) { "magnus" }
   let(:p2) { "hikaru" }
 
-  # ---------------------------------------------------------------------------
-  # Game fixtures — helpers to build Chess.com API game hashes
-  # ---------------------------------------------------------------------------
-  def chess_game(white:, white_result:, black:, black_result:, end_time: Time.current.to_i, time_class: "blitz", url: "https://chess.com/game/1")
-    {
-      "white" => { "username" => white, "result" => white_result },
-      "black" => { "username" => black, "result" => black_result },
-      "end_time" => end_time,
-      "time_class" => time_class,
-      "url" => url
-    }
-  end
-
-  # ---------------------------------------------------------------------------
-  # Result constants
-  # ---------------------------------------------------------------------------
   describe "WIN_RESULTS / DRAW_RESULTS / LOSS_RESULTS" do
     it "marks 'win' as a win" do
       expect(described_class::WIN_RESULTS).to include("win")
@@ -113,12 +36,9 @@ RSpec.describe GameApi::ChessComVerifier do
     end
   end
 
-  # ---------------------------------------------------------------------------
-  # #verify — happy path: player1 wins
-  # ---------------------------------------------------------------------------
   describe "#verify" do
     context "when player1 (white) wins" do
-      subject(:result) { build_verifier(match, current_month_games: [ game_data ]).verify }
+      subject(:result) { build_chess_com_verifier(match, current_month_games: [ game_data ]).verify }
 
       let(:game_data) { chess_game(white: "Magnus", white_result: "win", black: "Hikaru", black_result: "checkmated") }
 
@@ -150,7 +70,7 @@ RSpec.describe GameApi::ChessComVerifier do
     end
 
     context "when player2 (black) wins" do
-      subject(:result) { build_verifier(match, current_month_games: [ game_data ]).verify }
+      subject(:result) { build_chess_com_verifier(match, current_month_games: [ game_data ]).verify }
 
       let(:game_data) { chess_game(white: "Magnus", white_result: "timeout", black: "Hikaru", black_result: "win") }
 
@@ -169,7 +89,7 @@ RSpec.describe GameApi::ChessComVerifier do
     end
 
     context "when the game is a draw (stalemate)" do
-      subject(:result) { build_verifier(match, current_month_games: [ game_data ]).verify }
+      subject(:result) { build_chess_com_verifier(match, current_month_games: [ game_data ]).verify }
 
       let(:game_data) { chess_game(white: "Magnus", white_result: "stalemate", black: "Hikaru", black_result: "stalemate") }
 
@@ -188,7 +108,7 @@ RSpec.describe GameApi::ChessComVerifier do
     end
 
     context "when the game is a draw (agreed)" do
-      subject(:result) { build_verifier(match, current_month_games: [ game_data ]).verify }
+      subject(:result) { build_chess_com_verifier(match, current_month_games: [ game_data ]).verify }
 
       let(:game_data) { chess_game(white: "Magnus", white_result: "agreed", black: "Hikaru", black_result: "agreed") }
 
@@ -199,7 +119,7 @@ RSpec.describe GameApi::ChessComVerifier do
     end
 
     context "when the game is a draw (insufficient material)" do
-      subject(:result) { build_verifier(match, current_month_games: [ game_data ]).verify }
+      subject(:result) { build_chess_com_verifier(match, current_month_games: [ game_data ]).verify }
 
       let(:game_data) { chess_game(white: "Magnus", white_result: "insufficient", black: "Hikaru", black_result: "insufficient") }
 
@@ -209,11 +129,8 @@ RSpec.describe GameApi::ChessComVerifier do
       end
     end
 
-    # -------------------------------------------------------------------------
-    # Game not found
-    # -------------------------------------------------------------------------
     context "when no game exists between the two players" do
-      subject(:result) { build_verifier(match, current_month_games: [ unrelated_game ]).verify }
+      subject(:result) { build_chess_com_verifier(match, current_month_games: [ unrelated_game ]).verify }
 
       let(:unrelated_game) { chess_game(white: "stranger1", white_result: "win", black: "stranger2", black_result: "checkmated") }
 
@@ -232,18 +149,15 @@ RSpec.describe GameApi::ChessComVerifier do
     end
 
     context "when the game list is empty" do
-      subject(:result) { build_verifier(match, current_month_games: []).verify }
+      subject(:result) { build_chess_com_verifier(match, current_month_games: []).verify }
 
       it "returns status not_found" do
         expect(result[:status]).to eq(GameApi::BaseVerifier::STATUS_NOT_FOUND)
       end
     end
 
-    # -------------------------------------------------------------------------
-    # Time filtering: games before match start are ignored
-    # -------------------------------------------------------------------------
     context "when a matching game ended before the match started" do
-      subject(:result) { build_verifier(match, current_month_games: [ old_game ]).verify }
+      subject(:result) { build_chess_com_verifier(match, current_month_games: [ old_game ]).verify }
 
       let(:old_game) do
         chess_game(white: "Magnus", white_result: "win", black: "Hikaru", black_result: "resigned",
@@ -257,7 +171,7 @@ RSpec.describe GameApi::ChessComVerifier do
     end
 
     context "when there are multiple games between the same players after match start" do
-      subject(:result) { build_verifier(match, current_month_games: [ older_game, newer_game ]).verify }
+      subject(:result) { build_chess_com_verifier(match, current_month_games: [ older_game, newer_game ]).verify }
 
       let(:older_game) do
         chess_game(white: "Magnus", white_result: "win", black: "Hikaru", black_result: "resigned",
@@ -270,17 +184,13 @@ RSpec.describe GameApi::ChessComVerifier do
 
 
       it "uses the most recent game (sorted by -end_time)" do
-        # newest game has Hikaru winning
         expect(result[:winner_name]).to eq("Hikaru")
       end
     end
 
-    # -------------------------------------------------------------------------
-    # Cross-month: match started last month
-    # -------------------------------------------------------------------------
     context "when the match started before the beginning of this month" do
       subject(:result) do
-        build_verifier(match,
+        build_chess_com_verifier(match,
           current_month_games: [],
           prev_month_games: [ prev_month_game ]).verify
       end
@@ -301,11 +211,8 @@ RSpec.describe GameApi::ChessComVerifier do
       end
     end
 
-    # -------------------------------------------------------------------------
-    # Player order: player1 can be either white or black
-    # -------------------------------------------------------------------------
     context "when player1 plays as black and wins" do
-      subject(:result) { build_verifier(match, current_month_games: [ game_data ]).verify }
+      subject(:result) { build_chess_com_verifier(match, current_month_games: [ game_data ]).verify }
 
       let(:game_data) { chess_game(white: "Hikaru", white_result: "resigned", black: "Magnus", black_result: "win") }
 
@@ -319,12 +226,8 @@ RSpec.describe GameApi::ChessComVerifier do
       end
     end
 
-    # -------------------------------------------------------------------------
-    # Case insensitivity
-    # -------------------------------------------------------------------------
     context "when API returns usernames in mixed case" do
-      # API returns uppercase, in_game_name stored as mixed
-      subject(:result) { build_verifier(match, current_month_games: [ game_data ]).verify }
+      subject(:result) { build_chess_com_verifier(match, current_month_games: [ game_data ]).verify }
 
       let!(:creator_mp) do
         create(:match_player, match: match, user: creator_user, role: "creator", in_game_name: "MAGNUS")
@@ -337,11 +240,8 @@ RSpec.describe GameApi::ChessComVerifier do
       end
     end
 
-    # -------------------------------------------------------------------------
-    # Unknown result codes → STATUS_ERROR
-    # -------------------------------------------------------------------------
     context "when neither player's result is recognized" do
-      subject(:result) { build_verifier(match, current_month_games: [ game_data ]).verify }
+      subject(:result) { build_chess_com_verifier(match, current_month_games: [ game_data ]).verify }
 
       let(:game_data) { chess_game(white: "Magnus", white_result: "unknown_code", black: "Hikaru", black_result: "another_code") }
 
@@ -355,9 +255,6 @@ RSpec.describe GameApi::ChessComVerifier do
       end
     end
 
-    # -------------------------------------------------------------------------
-    # Faraday errors
-    # -------------------------------------------------------------------------
     context "when the Chess.com API raises a Faraday::ConnectionFailed" do
       subject(:result) do
         client = instance_double(ApiClients::ChessCom)
@@ -393,6 +290,48 @@ RSpec.describe GameApi::ChessComVerifier do
 
       it "returns status error" do
         expect(result[:status]).to eq(GameApi::BaseVerifier::STATUS_ERROR)
+      end
+    end
+
+    context "when white wins by resignation" do
+      subject(:result) { build_chess_com_verifier(match, current_month_games: [ game_data ]).verify }
+
+      let(:game_data) { chess_game(white: "Magnus", white_result: "win", black: "Hikaru", black_result: "resigned") }
+
+      it "returns winner_found with correct winner" do
+        expect(result[:status]).to eq(GameApi::BaseVerifier::STATUS_WINNER_FOUND)
+        expect(result[:winner_name]).to eq("Magnus")
+      end
+    end
+
+    context "when the game is a draw by repetition" do
+      subject(:result) { build_chess_com_verifier(match, current_month_games: [ game_data ]).verify }
+
+      let(:game_data) { chess_game(white: "Magnus", white_result: "repetition", black: "Hikaru", black_result: "repetition") }
+
+      it "returns status draw" do
+        expect(result[:status]).to eq(GameApi::BaseVerifier::STATUS_DRAW)
+      end
+    end
+
+    context "when the game is a draw by 50move rule" do
+      subject(:result) { build_chess_com_verifier(match, current_month_games: [ game_data ]).verify }
+
+      let(:game_data) { chess_game(white: "Magnus", white_result: "50move", black: "Hikaru", black_result: "50move") }
+
+      it "returns status draw" do
+        expect(result[:status]).to eq(GameApi::BaseVerifier::STATUS_DRAW)
+      end
+    end
+
+    context "when black wins by abandonment" do
+      subject(:result) { build_chess_com_verifier(match, current_month_games: [ game_data ]).verify }
+
+      let(:game_data) { chess_game(white: "Magnus", white_result: "abandoned", black: "Hikaru", black_result: "win") }
+
+      it "returns Hikaru as the winner" do
+        expect(result[:status]).to eq(GameApi::BaseVerifier::STATUS_WINNER_FOUND)
+        expect(result[:winner_name]).to eq("Hikaru")
       end
     end
   end

@@ -3,7 +3,6 @@
 require "rails_helper"
 
 RSpec.describe BaseValidator do
-  # Concrete subclass wired up inline for each example group.
   def build_validator(*rules_array)
     Class.new(described_class) do
       define_method(:rules) { rules_array }

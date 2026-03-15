@@ -19,6 +19,31 @@ RSpec.describe Tournament, type: :model do
       expect(tournament).not_to be_valid
       expect(tournament.errors[:entry_fee_wei]).to include("must be a numeric string")
     end
+
+    it "rejects empty entry_fee_wei" do
+      tournament = build(:tournament, entry_fee_wei: "")
+      expect(tournament).not_to be_valid
+    end
+
+    it "rejects a 1-character title" do
+      tournament = build(:tournament, title: "A")
+      expect(tournament).not_to be_valid
+    end
+
+    it "accepts a 2-character title" do
+      tournament = build(:tournament, title: "AB")
+      expect(tournament).to be_valid
+    end
+
+    it "accepts a 60-character title" do
+      tournament = build(:tournament, title: "A" * 60)
+      expect(tournament).to be_valid
+    end
+
+    it "rejects a 61-character title" do
+      tournament = build(:tournament, title: "A" * 61)
+      expect(tournament).not_to be_valid
+    end
   end
 
   describe "associations" do
@@ -238,6 +263,104 @@ RSpec.describe Tournament, type: :model do
     it "can be set to true via the :private trait" do
       tournament = create(:tournament, :private)
       expect(tournament.private).to be(true)
+    end
+  end
+
+  describe "defaults" do
+    it "defaults status to draft" do
+      tournament = described_class.new
+      expect(tournament.status).to eq("draft")
+    end
+
+    it "defaults commission_rate to 3.5" do
+      tournament = described_class.new
+      expect(tournament.commission_rate).to eq(3.5)
+    end
+
+    it "defaults current_round to 0" do
+      tournament = described_class.new
+      expect(tournament.current_round).to eq(0)
+    end
+
+    it "defaults prize_pool_wei to '0'" do
+      tournament = described_class.new
+      expect(tournament.prize_pool_wei).to eq("0")
+    end
+  end
+
+  describe "#to_param" do
+    it "returns the slug" do
+      tournament = create(:tournament)
+      expect(tournament.to_param).to eq(tournament.slug)
+    end
+
+    it "falls back to id when slug is nil" do
+      tournament = create(:tournament)
+      tournament.update_column(:slug, nil)
+      expect(tournament.to_param).to eq(tournament.id.to_s)
+    end
+  end
+
+  describe "slug generation" do
+    it "generates a slug on create" do
+      tournament = create(:tournament)
+      expect(tournament.slug).to be_present
+    end
+
+    it "includes game slug in the generated slug" do
+      game = create(:game, slug: "chess-com")
+      tournament = create(:tournament, game: game)
+      expect(tournament.slug).to start_with("chess-com-")
+    end
+
+    it "includes parameterized title in the slug" do
+      tournament = create(:tournament, title: "Grand Prix")
+      expect(tournament.slug).to include("grand-prix")
+    end
+
+    it "includes token code in the slug" do
+      token = create(:token, code: "STRK")
+      tournament = create(:tournament, token: token)
+      expect(tournament.slug).to include("-strk-")
+    end
+
+    it "does not contain dots" do
+      tournament = create(:tournament)
+      expect(tournament.slug).not_to include(".")
+    end
+
+    it "generates unique slugs" do
+      t1 = create(:tournament)
+      t2 = create(:tournament)
+      expect(t1.slug).not_to eq(t2.slug)
+    end
+  end
+
+  describe "invalid AASM transitions" do
+    it "cannot complete from draft" do
+      tournament = create(:tournament)
+      expect { tournament.complete! }.to raise_error(AASM::InvalidTransition)
+    end
+
+    it "cannot complete from registration" do
+      tournament = create(:tournament, :registration)
+      expect { tournament.complete! }.to raise_error(AASM::InvalidTransition)
+    end
+
+    it "cannot complete from locked" do
+      tournament = create(:tournament, :locked)
+      expect { tournament.complete! }.to raise_error(AASM::InvalidTransition)
+    end
+
+    it "cannot open_registration from in_progress" do
+      tournament = create(:tournament, :in_progress)
+      expect { tournament.open_registration! }.to raise_error(AASM::InvalidTransition)
+    end
+
+    it "cannot cancel from cancelled" do
+      tournament = create(:tournament)
+      tournament.cancel!
+      expect { tournament.cancel! }.to raise_error(AASM::InvalidTransition)
     end
   end
 end

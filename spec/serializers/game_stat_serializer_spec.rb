@@ -3,8 +3,6 @@
 require "rails_helper"
 
 RSpec.describe GameStatSerializer do
-  # GameStatSerializer operates on a struct/value object, not an AR model.
-  # Build a minimal double that responds to the required methods.
   def build_stat(wins:, losses:, draws:, total:, game_name: "Chess.com", game_slug: "chess-com")
     double(
       "GameStat",
@@ -99,6 +97,23 @@ RSpec.describe GameStatSerializer do
 
     it "returns an empty array for an empty collection" do
       expect(described_class.many([])).to eq([])
+    end
+  end
+
+  describe "win_rate edge cases" do
+    it "returns 0.0 when all games are losses" do
+      stat = build_stat(wins: 0, losses: 5, draws: 0, total: 5)
+      expect(described_class.new(stat).as_json[:win_rate]).to eq(0.0)
+    end
+
+    it "handles repeating decimals (1 win / 3 total = 33.3)" do
+      stat = build_stat(wins: 1, losses: 2, draws: 0, total: 3)
+      expect(described_class.new(stat).as_json[:win_rate]).to eq(33.3)
+    end
+
+    it "returns 100.0 for a single win" do
+      stat = build_stat(wins: 1, losses: 0, draws: 0, total: 1)
+      expect(described_class.new(stat).as_json[:win_rate]).to eq(100.0)
     end
   end
 end

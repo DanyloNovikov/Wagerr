@@ -49,6 +49,7 @@ RSpec.describe Tournaments::Canceller do
       let(:admin_user) { create(:user, starknet_address: admin_address) }
 
       before do
+        allow(Rails.application.credentials).to receive(:dig).and_call_original
         allow(Rails.application.credentials).to receive(:dig)
           .with(:admin, :addresses)
           .and_return([ admin_address ])
@@ -100,6 +101,31 @@ RSpec.describe Tournaments::Canceller do
         expect {
           call_service(tournament: tournament, user: creator)
         }.to raise_error(BaseValidator::ValidationError)
+      end
+    end
+
+    context "completed_at callback" do
+      it "sets completed_at when cancelled" do
+        tournament = create(:tournament, :registration, creator: creator)
+        freeze_time do
+          call_service(tournament: tournament, user: creator)
+          expect(tournament.reload.completed_at).to be_within(1.second).of(Time.current)
+        end
+      end
+    end
+
+    context "when auth fails" do
+      it "does not change the tournament status" do
+        tournament = create(:tournament, :registration, creator: creator)
+        other_user = create(:user)
+
+        begin
+          call_service(tournament: tournament, user: other_user)
+        rescue BaseValidator::ValidationError
+          nil
+        end
+
+        expect(tournament.reload).to be_registration
       end
     end
   end

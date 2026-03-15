@@ -63,5 +63,39 @@ RSpec.describe Oracle::Signer do
         expect(result[:signature]).to eq("0x#{expected_digest}")
       end
     end
+
+    it "returns exactly :signature and :payload keys" do
+      expect(result.keys).to contain_exactly(:signature, :payload)
+    end
+
+    it "does not mutate the original payload" do
+      original = payload.dup
+      described_class.new(payload: payload).call
+      expect(payload).to eq(original)
+    end
+
+    context "with an empty payload" do
+      let(:payload) { {} }
+
+      it "produces a valid signature" do
+        expect(result[:signature]).to match(/\A0x[0-9a-f]{64}\z/)
+      end
+    end
+
+    context "with nil values in payload" do
+      let(:payload) { { match_id: nil, winner_address: nil } }
+
+      it "produces a valid signature" do
+        expect(result[:signature]).to match(/\A0x[0-9a-f]{64}\z/)
+      end
+    end
+
+    context "with different match_id" do
+      it "produces a different signature" do
+        sig1 = described_class.new(payload: payload).call[:signature]
+        sig2 = described_class.new(payload: payload.merge(match_id: "999")).call[:signature]
+        expect(sig1).not_to eq(sig2)
+      end
+    end
   end
 end

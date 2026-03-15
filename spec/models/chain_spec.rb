@@ -37,6 +37,41 @@ RSpec.describe Chain, type: :model do
       second = build(:chain, :mainnet, active: true)
       expect(second).to be_valid
     end
+
+    it "rejects an invalid rpc_url" do
+      chain = build(:chain, rpc_url: "not-a-url")
+      expect(chain).not_to be_valid
+      expect(chain.errors[:rpc_url]).to include("must be a valid HTTP/HTTPS URL")
+    end
+
+    it "rejects an invalid oracle_wallet_address format" do
+      chain = build(:chain, oracle_wallet_address: "bad-address")
+      expect(chain).not_to be_valid
+      expect(chain.errors[:oracle_wallet_address]).to include("must be a valid Starknet address")
+    end
+
+    it "allows blank oracle_wallet_address" do
+      chain = build(:chain, oracle_wallet_address: nil)
+      expect(chain).to be_valid
+    end
+
+    it "allows multiple inactive chains" do
+      create(:chain, active: false)
+      second = build(:chain, :mainnet, active: false)
+      expect(second).to be_valid
+    end
+  end
+
+  describe "associations" do
+    it { is_expected.to have_many(:tokens).dependent(:destroy) }
+  end
+
+  describe "scope .active" do
+    it "returns only active chains" do
+      active = create(:chain, :active)
+      _inactive = create(:chain, :mainnet, active: false)
+      expect(described_class.active).to contain_exactly(active)
+    end
   end
 
   describe ".current" do
@@ -80,14 +115,15 @@ RSpec.describe Chain, type: :model do
       expect(described_class.current_rpc_url).to eq(chain.rpc_url)
     end
 
-    it "falls back to STARKNET_RPC_URL env var when no active chain exists" do
-      stub_const("ENV", ENV.to_h.merge("STARKNET_RPC_URL" => "https://env-rpc.example.com"))
+    it "falls back to credentials when no active chain exists" do
+      allow(described_class).to receive(:starknet_cred).and_return(nil)
+      allow(described_class).to receive(:starknet_cred).with(:rpc_url_sepolia).and_return("https://cred-rpc.example.com")
 
-      expect(described_class.current_rpc_url).to eq("https://env-rpc.example.com")
+      expect(described_class.current_rpc_url).to eq("https://cred-rpc.example.com")
     end
 
-    it "returns nil when no active chain and env var is not set" do
-      stub_const("ENV", ENV.to_h.except("STARKNET_RPC_URL"))
+    it "returns nil when no active chain and no credentials" do
+      allow(described_class).to receive(:starknet_cred).and_return(nil)
 
       expect(described_class.current_rpc_url).to be_nil
     end
@@ -101,17 +137,36 @@ RSpec.describe Chain, type: :model do
       expect(described_class.current_oracle_wallet_address).to eq(chain.oracle_wallet_address)
     end
 
-    it "falls back to ORACLE_WALLET_ADDRESS env var when no active chain exists" do
-      env_address = "0x0000000000000000000000000000000000000000000000000000000000000abc"
-      stub_const("ENV", ENV.to_h.merge("ORACLE_WALLET_ADDRESS" => env_address))
+    it "falls back to credentials when no active chain exists" do
+      allow(described_class).to receive(:starknet_cred).with(:oracle_wallet_address).and_return("0xcredwallet")
+      allow(described_class).to receive(:starknet_cred).with(anything).and_return(nil)
+      allow(described_class).to receive(:starknet_cred).with(:oracle_wallet_address).and_return("0xcredwallet")
 
-      expect(described_class.current_oracle_wallet_address).to eq(env_address)
+      expect(described_class.current_oracle_wallet_address).to eq("0xcredwallet")
     end
 
-    it "returns nil when no active chain and env var is not set" do
-      stub_const("ENV", ENV.to_h.except("ORACLE_WALLET_ADDRESS"))
+    it "returns nil when no active chain and no credentials" do
+      allow(described_class).to receive(:starknet_cred).and_return(nil)
 
       expect(described_class.current_oracle_wallet_address).to be_nil
+    end
+  end
+
+  describe ".current_escrow_contract_address" do
+    it "returns the escrow_contract_address of the active chain" do
+      address = "0x049d36570d4e46f48e99674bd3fcc84644ddd6b96f7c741b1562b82f9e004dc7"
+      create(:chain, :active, escrow_contract_address: address)
+      expect(described_class.current_escrow_contract_address).to eq(address)
+    end
+
+    it "returns nil when no active chain and no credentials" do
+      expect(described_class.current_escrow_contract_address).to be_nil
+    end
+  end
+
+  describe ".current with no chains" do
+    it "returns nil when no chains exist" do
+      expect(described_class.current).to be_nil
     end
   end
 end

@@ -3,9 +3,6 @@
 require "rails_helper"
 
 RSpec.describe ConfirmDepositJob, type: :job do
-  # -------------------------------------------------------------------
-  # Setup — a pending_deposits match with two players, one already joined
-  # -------------------------------------------------------------------
   let!(:token)          { create(:token) }
   let!(:chain)          { create(:chain, :active) }
   let(:game)            { create(:game) }
@@ -26,20 +23,39 @@ RSpec.describe ConfirmDepositJob, type: :job do
 
   before do
     allow(ApiClients::StarknetRpc).to receive(:new).and_return(rpc_client)
-    # Silence Turbo broadcasts
     allow_any_instance_of(Match).to receive(:broadcast_match_content) # rubocop:disable RSpec/AnyInstance
     allow_any_instance_of(Match).to receive(:broadcast_lobby_prepend) # rubocop:disable RSpec/AnyInstance
     allow_any_instance_of(Match).to receive(:broadcast_lobby_remove)  # rubocop:disable RSpec/AnyInstance
   end
 
-  # Helper to grab the creator match_player
   def creator_mp
     record.match_players.find_by(user: creator_user)
   end
 
-  # -------------------------------------------------------------------
-  # Already-confirmed guard
-  # -------------------------------------------------------------------
+  describe "retry configuration" do
+    it "is configured to retry on StandardError" do
+      rescues = described_class.rescue_handlers.map(&:first)
+      expect(rescues).to include("StandardError")
+    end
+  end
+
+  describe "when match_id does not exist" do
+    it "raises ActiveRecord::RecordNotFound" do
+      expect {
+        described_class.new.perform(999_999, creator_user.id, tx_hash)
+      }.to raise_error(ActiveRecord::RecordNotFound)
+    end
+  end
+
+  describe "when user_id is not a player in the match" do
+    it "raises ActiveRecord::RecordNotFound" do
+      outsider = create(:user)
+      expect {
+        described_class.new.perform(record.id, outsider.id, tx_hash)
+      }.to raise_error(ActiveRecord::RecordNotFound)
+    end
+  end
+
   describe "idempotency guard" do
     it "does nothing if the match_player is already deposited" do
       creator_mp.update!(deposited: true)
@@ -48,9 +64,6 @@ RSpec.describe ConfirmDepositJob, type: :job do
     end
   end
 
-  # -------------------------------------------------------------------
-  # ACCEPTED_ON_L2 + SUCCEEDED
-  # -------------------------------------------------------------------
   describe "ACCEPTED_ON_L2 with SUCCEEDED execution" do
     before do
       allow(rpc_client).to receive(:get_transaction_status).and_return(
@@ -87,9 +100,6 @@ RSpec.describe ConfirmDepositJob, type: :job do
     end
   end
 
-  # -------------------------------------------------------------------
-  # ACCEPTED_ON_L1 + SUCCEEDED
-  # -------------------------------------------------------------------
   describe "ACCEPTED_ON_L1 with SUCCEEDED execution" do
     before do
       allow(rpc_client).to receive(:get_transaction_status).and_return(
@@ -103,9 +113,6 @@ RSpec.describe ConfirmDepositJob, type: :job do
     end
   end
 
-  # -------------------------------------------------------------------
-  # ACCEPTED_ON_L2 + REVERTED (execution failed)
-  # -------------------------------------------------------------------
   describe "ACCEPTED_ON_L2 with REVERTED execution" do
     before do
       allow(rpc_client).to receive(:get_transaction_status).and_return(
@@ -130,9 +137,6 @@ RSpec.describe ConfirmDepositJob, type: :job do
     end
   end
 
-  # -------------------------------------------------------------------
-  # REJECTED
-  # -------------------------------------------------------------------
   describe "REJECTED finality" do
     before do
       allow(rpc_client).to receive(:get_transaction_status).and_return(
@@ -157,9 +161,6 @@ RSpec.describe ConfirmDepositJob, type: :job do
     end
   end
 
-  # -------------------------------------------------------------------
-  # Still pending (RECEIVED / NOT_RECEIVED) — must raise for retry
-  # -------------------------------------------------------------------
   describe "still-pending transaction" do
     %w[RECEIVED NOT_RECEIVED].each do |pending_status|
       context "when finality_status is #{pending_status}" do
@@ -184,9 +185,87 @@ RSpec.describe ConfirmDepositJob, type: :job do
     end
   end
 
-  # -------------------------------------------------------------------
-  # Lobby broadcast helpers
-  # -------------------------------------------------------------------
+  describe "unknown finality_status" do
+    before do
+      allow(rpc_client).to receive(:get_transaction_status).and_return(
+        { "finality_status" => "SOMETHING_NEW", "execution_status" => nil }
+      )
+    end
+
+    it "raises a RuntimeError so ActiveJob retries" do
+      expect {
+        described_class.new.perform(record.id, creator_user.id, tx_hash)
+      }.to raise_error(RuntimeError, /not yet finalized/)
+    end
+  end
+
+  describe "when RPC client raises an error" do
+    before do
+      allow(rpc_client).to receive(:get_transaction_status).and_raise(Faraday::TimeoutError)
+    end
+
+    it "raises the error for ActiveJob retry" do
+      expect {
+        described_class.new.perform(record.id, creator_user.id, tx_hash)
+      }.to raise_error(Faraday::TimeoutError)
+    end
+
+    it "does not modify the match_player" do
+      expect {
+        described_class.new.perform(record.id, creator_user.id, tx_hash) rescue nil
+      }.not_to change { creator_mp.reload.deposited }
+    end
+  end
+
+  describe "logging" do
+    it "logs an error when execution is REVERTED" do
+      allow(rpc_client).to receive(:get_transaction_status).and_return(
+        { "finality_status" => "ACCEPTED_ON_L2", "execution_status" => "REVERTED" }
+      )
+      expect(Rails.logger).to receive(:error).with(/reverted/)
+      described_class.new.perform(record.id, creator_user.id, tx_hash)
+    end
+
+    it "logs an error when finality is REJECTED" do
+      allow(rpc_client).to receive(:get_transaction_status).and_return(
+        { "finality_status" => "REJECTED", "execution_status" => nil }
+      )
+      expect(Rails.logger).to receive(:error).with(/rejected/)
+      described_class.new.perform(record.id, creator_user.id, tx_hash)
+    end
+  end
+
+  describe "AutoVerifyMatchJob scheduling" do
+    before do
+      allow(rpc_client).to receive(:get_transaction_status).and_return(
+        { "finality_status" => "ACCEPTED_ON_L2", "execution_status" => "SUCCEEDED" }
+      )
+      record.match_players.find_by(user: challenger_user).update!(deposited: true)
+    end
+
+    it "schedules AutoVerifyMatchJob with a 5-minute delay" do
+      freeze_time do
+        described_class.new.perform(record.id, creator_user.id, tx_hash)
+        expect(AutoVerifyMatchJob).to have_been_enqueued
+          .with(record.id)
+          .at(5.minutes.from_now)
+      end
+    end
+  end
+
+  describe "broadcast_lobby_remove on REVERTED" do
+    before do
+      allow(rpc_client).to receive(:get_transaction_status).and_return(
+        { "finality_status" => "ACCEPTED_ON_L2", "execution_status" => "REVERTED" }
+      )
+    end
+
+    it "calls broadcast_lobby_remove" do
+      expect_any_instance_of(Match).to receive(:broadcast_lobby_remove) # rubocop:disable RSpec/AnyInstance
+      described_class.new.perform(record.id, creator_user.id, tx_hash)
+    end
+  end
+
   describe "broadcast_lobby_prepend" do
     before do
       allow(rpc_client).to receive(:get_transaction_status).and_return(

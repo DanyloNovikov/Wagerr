@@ -23,7 +23,7 @@ RSpec.describe TournamentSerializer do
 
     it "includes all expected top-level keys" do
       expect(result.keys).to contain_exactly(
-        :id, :title, :status, :prize_pool_model, :max_participants,
+        :id, :slug, :title, :status, :prize_pool_model, :max_participants,
         :participants_count, :entry_fee_display, :entry_fee_wei,
         :commission_rate, :current_round, :total_rounds, :private,
         :invite_code, :game, :token, :creator, :winner,
@@ -95,6 +95,47 @@ RSpec.describe TournamentSerializer do
       expect(fresh_result[:winner]).to eq({ id: winner.id, display_name: winner.display_name })
     end
 
+    it "serializes slug" do
+      expect(result[:slug]).to eq(tournament.slug)
+    end
+
+    it "serializes current_round" do
+      expect(result[:current_round]).to eq(tournament.current_round)
+    end
+
+    it "serializes total_rounds" do
+      expect(result[:total_rounds]).to eq(tournament.total_rounds)
+    end
+
+    it "serializes invite_code as nil for a public tournament" do
+      expect(result[:invite_code]).to be_nil
+    end
+
+    context "with participants" do
+      before { create_list(:tournament_participant, 2, tournament: tournament) }
+
+      it "serializes participants_count as non-zero" do
+        expect(described_class.new(tournament).as_json[:participants_count]).to eq(2)
+      end
+    end
+
+    context "when started and completed" do
+      let(:completed_tournament) do
+        create(:tournament, :completed, game: game, token: token, creator: creator_user,
+               started_at: 2.hours.ago, completed_at: 1.hour.ago)
+      end
+
+      it "serializes started_at" do
+        result = described_class.new(completed_tournament).as_json
+        expect(result[:started_at]).to be_present
+      end
+
+      it "serializes completed_at" do
+        result = described_class.new(completed_tournament).as_json
+        expect(result[:completed_at]).to be_present
+      end
+    end
+
     context "invite_code visibility" do
       let(:private_tournament) do
         create(:tournament, :registration, :private, game: game, token: token, creator: creator_user)
@@ -130,7 +171,6 @@ RSpec.describe TournamentSerializer do
 
     context "when tournament has no token (edge case)" do
       it "serializes token as nil gracefully" do
-        # We test this via direct attribute manipulation to avoid AR constraints
         allow(tournament).to receive(:token).and_return(nil)
         result = described_class.new(tournament).as_json
         expect(result[:token]).to be_nil
@@ -178,6 +218,10 @@ RSpec.describe TournamentSerializer do
       result = described_class.many([ tournament, tournament2 ])
       titles = result.map { |h| h[:title] }
       expect(titles).to contain_exactly("Grand Prix", "Mini Cup")
+    end
+
+    it "returns an empty array for empty input" do
+      expect(described_class.many([])).to eq([])
     end
   end
 end

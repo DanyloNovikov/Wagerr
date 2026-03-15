@@ -3,14 +3,12 @@
 require "rails_helper"
 
 RSpec.describe Starknet::ContractReader do
-  # Valid Starknet addresses used throughout the suite.
   let(:token_address)  { "0x04718f5a0fc34cc1af16a1cdee98ffb20c31f5cd61d6ab07201858f4287c938d" }
   let(:wallet_address) { "0x049d36570d4e46f48e99674bd3fcc84644ddd6b96f7c741b1562b82f9e004dc7" }
   let(:escrow_address) { "0x06b3c0ddd94263c33a9387e1fde62fe1dae01d962404e2d9c16ddf1fbbed8ed1" }
   let(:oracle_address) { "0x0329640ec430a9940ce780b217193708aab515c534ed1bc1442b5a2e9eaa300d" }
   let(:rpc_url)        { "https://starknet-sepolia.example.com/rpc" }
 
-  # Stub infrastructure prerequisites so ContractReader#initialize succeeds.
   before do
     allow(Chain).to receive(:current_rpc_url).and_return(rpc_url)
     allow(File).to receive(:exist?).and_call_original
@@ -47,7 +45,6 @@ RSpec.describe Starknet::ContractReader do
     let(:reader) { described_class.new }
 
     context "when starkli returns a u256 low/high pair" do
-      # 1 STRK = 10^18 wei; starkli outputs the low and high felts on one line.
       let(:low_felt)  { "0x0de0b6b3a7640000" } # 10^18 in hex
       let(:high_felt) { "0x0" }
       let(:stdout)    { "[#{low_felt}, #{high_felt}]\n" }
@@ -178,6 +175,66 @@ RSpec.describe Starknet::ContractReader do
           reader.oracle_wallet_balance(token_address)
         }.to raise_error(Starknet::ContractReader::ReadError, /No oracle wallet address/)
       end
+    end
+  end
+
+  describe "ReadError" do
+    it "is a subclass of StandardError" do
+      expect(described_class::ReadError.ancestors).to include(StandardError)
+    end
+  end
+
+  describe "starkli command format" do
+    let(:reader) { described_class.new }
+    let(:status) { instance_double(Process::Status, success?: true) }
+
+    before do
+      allow(Open3).to receive(:capture3).and_return(["0x64\n", "", status])
+    end
+
+    it "passes --rpc and --block latest to starkli" do
+      expect(Open3).to receive(:capture3) do |*args|
+        expect(args).to include("--rpc", rpc_url, "--block", "latest")
+        ["0x64\n", "", status]
+      end
+
+      reader.token_balance_of(token_address, wallet_address)
+    end
+
+    it "passes balance_of as the function name" do
+      expect(Open3).to receive(:capture3) do |*args|
+        expect(args).to include("balance_of")
+        ["0x64\n", "", status]
+      end
+
+      reader.token_balance_of(token_address, wallet_address)
+    end
+  end
+
+  describe "logging on starkli failure" do
+    let(:reader) { described_class.new }
+    let(:status) { instance_double(Process::Status, success?: false) }
+
+    before do
+      allow(Open3).to receive(:capture3).and_return(["", "ContractNotFound", status])
+    end
+
+    it "logs the error via Rails.logger.error" do
+      expect(Rails.logger).to receive(:error).with(/starkli call failed/)
+      reader.token_balance_of(token_address, wallet_address) rescue nil
+    end
+  end
+
+  describe "zero balance" do
+    let(:reader) { described_class.new }
+    let(:status) { instance_double(Process::Status, success?: true) }
+
+    before do
+      allow(Open3).to receive(:capture3).and_return(["0x0\n", "", status])
+    end
+
+    it "returns 0" do
+      expect(reader.token_balance_of(token_address, wallet_address)).to eq(0)
     end
   end
 end

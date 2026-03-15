@@ -48,6 +48,20 @@ RSpec.describe "Users", type: :request do
         json = response.parsed_body
         expect(json["user"]).to include("matches_won", "matches_lost", "matches_drawn")
       end
+
+      it "includes trust_score" do
+        get me_path, headers: auth_headers_for(user), as: :json
+
+        json = response.parsed_body
+        expect(json["user"]["trust_score"]).to be_present
+      end
+
+      it "includes display_name" do
+        get me_path, headers: auth_headers_for(user), as: :json
+
+        json = response.parsed_body
+        expect(json["user"]["display_name"]).to be_present
+      end
     end
 
     context "when unauthenticated" do
@@ -89,6 +103,35 @@ RSpec.describe "Users", type: :request do
         expect(user.reload.nickname).to eq("CoolPlayer")
       end
 
+      it "returns 422 for a nickname that is too short" do
+        patch me_path,
+          params: { nickname: "A" },
+          headers: auth_headers_for(user),
+          as: :json
+
+        expect(response).to have_http_status(:unprocessable_entity)
+      end
+
+      it "returns 422 for a nickname that is too long" do
+        patch me_path,
+          params: { nickname: "A" * 31 },
+          headers: auth_headers_for(user),
+          as: :json
+
+        expect(response).to have_http_status(:unprocessable_entity)
+      end
+
+      it "allows clearing the nickname with a blank string" do
+        user.update!(nickname: "OldNick")
+        patch me_path,
+          params: { nickname: "" },
+          headers: auth_headers_for(user),
+          as: :json
+
+        expect(response).to have_http_status(:ok)
+        expect(user.reload.nickname).to eq("")
+      end
+
       context "with game_defaults param" do
         it "creates a new user game setting" do
           expect {
@@ -118,6 +161,17 @@ RSpec.describe "Users", type: :request do
             as: :json
 
           expect(user.user_game_settings.reload.count).to eq(0)
+        end
+
+        it "updates an existing game setting" do
+          user.user_game_settings.create!(game: game, default_in_game_name: "OldHandle")
+
+          patch me_path,
+            params: { nickname: user.nickname, game_defaults: { game.slug => "NewHandle" } },
+            headers: auth_headers_for(user),
+            as: :json
+
+          expect(user.user_game_settings.find_by(game: game).default_in_game_name).to eq("NewHandle")
         end
 
         it "ignores an unknown game slug" do
@@ -180,6 +234,43 @@ RSpec.describe "Users", type: :request do
 
           json = response.parsed_body
           expect(json["game_stats"].first["wins"]).to eq(1)
+        end
+      end
+
+      context "when the user has losses and draws" do
+        before do
+          match1 = create(:match, game: game, status: "verified")
+          create(:match_player, match: match1, user: user, result: "loss")
+          match2 = create(:match, game: game, status: "verified")
+          create(:match_player, match: match2, user: user, result: "draw")
+        end
+
+        it "counts losses and draws correctly" do
+          get me_game_stats_path, headers: auth_headers_for(user), as: :json
+
+          json = response.parsed_body
+          stat = json["game_stats"].find { |s| s["game_slug"] == game.slug }
+          expect(stat["losses"]).to eq(1)
+          expect(stat["draws"]).to eq(1)
+        end
+      end
+
+      context "when the user has matches in multiple games" do
+        let(:game2) { create(:game) }
+
+        before do
+          m1 = create(:match, game: game, status: "verified")
+          create(:match_player, match: m1, user: user, result: "win")
+          m2 = create(:match, game: game2, status: "verified")
+          create(:match_player, match: m2, user: user, result: "loss")
+        end
+
+        it "returns stats for each game" do
+          get me_game_stats_path, headers: auth_headers_for(user), as: :json
+
+          json = response.parsed_body
+          slugs = json["game_stats"].map { |s| s["game_slug"] }
+          expect(slugs).to contain_exactly(game.slug, game2.slug)
         end
       end
     end

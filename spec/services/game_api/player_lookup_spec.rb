@@ -2,50 +2,8 @@
 
 require "rails_helper"
 
-# ---------------------------------------------------------------------------
-# Faraday stubbing strategy
-#
-# PlayerLookup delegates to ApiClients::ChessCom or ApiClients::Supercell.
-# We stub with instance_double to control #player_exists? / #fetch_profile
-# return values without touching HTTP.
-# ---------------------------------------------------------------------------
 
 RSpec.describe GameApi::PlayerLookup do
-  # ---------------------------------------------------------------------------
-  # Helpers
-  # ---------------------------------------------------------------------------
-
-  def stub_chess_com_client(player_exists: true, profile: nil, raise_error: nil)
-    client = instance_double(ApiClients::ChessCom)
-
-    if raise_error
-      allow(client).to receive(:player_exists?).and_raise(raise_error)
-      allow(client).to receive(:fetch_profile).and_raise(raise_error)
-    else
-      allow(client).to receive_messages(player_exists?: player_exists, fetch_profile: profile)
-    end
-
-    allow(ApiClients::ChessCom).to receive(:new).and_return(client)
-    client
-  end
-
-  def stub_supercell_client(player_exists: true, profile: nil, raise_error: nil)
-    client = instance_double(ApiClients::Supercell)
-
-    if raise_error
-      allow(client).to receive(:player_exists?).and_raise(raise_error)
-      allow(client).to receive(:fetch_profile).and_raise(raise_error)
-    else
-      allow(client).to receive_messages(player_exists?: player_exists, fetch_profile: profile)
-    end
-
-    allow(ApiClients::Supercell).to receive(:new).and_return(client)
-    client
-  end
-
-  # ---------------------------------------------------------------------------
-  # Factories
-  # ---------------------------------------------------------------------------
   let(:chess_provider) { create(:provider, :chess_com, active: true) }
   let(:supercell_provider) { create(:provider, :supercell, active: true) }
 
@@ -55,13 +13,7 @@ RSpec.describe GameApi::PlayerLookup do
       provider: supercell_provider, api_type: "supercell")
   end
 
-  # ===========================================================================
-  # #exists?
-  # ===========================================================================
   describe "#exists?" do
-    # -------------------------------------------------------------------------
-    # Chess.com provider
-    # -------------------------------------------------------------------------
     context "with a chess_com provider" do
       subject(:lookup) { described_class.new(chess_game) }
 
@@ -104,9 +56,6 @@ RSpec.describe GameApi::PlayerLookup do
       end
     end
 
-    # -------------------------------------------------------------------------
-    # Supercell provider
-    # -------------------------------------------------------------------------
     context "with a supercell provider" do
       subject(:lookup) { described_class.new(cr_game) }
 
@@ -141,9 +90,6 @@ RSpec.describe GameApi::PlayerLookup do
       end
     end
 
-    # -------------------------------------------------------------------------
-    # Inactive provider → skip API call
-    # -------------------------------------------------------------------------
     context "when the provider is inactive" do
       subject(:lookup) { described_class.new(game_with_inactive_provider) }
 
@@ -157,9 +103,6 @@ RSpec.describe GameApi::PlayerLookup do
       end
     end
 
-    # -------------------------------------------------------------------------
-    # No provider at all
-    # -------------------------------------------------------------------------
     context "when the game has no provider" do
       subject(:lookup) { described_class.new(game_without_provider) }
 
@@ -172,9 +115,6 @@ RSpec.describe GameApi::PlayerLookup do
       end
     end
 
-    # -------------------------------------------------------------------------
-    # Unknown provider_type → returns true (safe default)
-    # -------------------------------------------------------------------------
     context "when provider_type is unknown" do
       subject(:lookup) { described_class.new(unknown_game) }
 
@@ -191,13 +131,7 @@ RSpec.describe GameApi::PlayerLookup do
     end
   end
 
-  # ===========================================================================
-  # #fetch_profile
-  # ===========================================================================
   describe "#fetch_profile" do
-    # -------------------------------------------------------------------------
-    # Chess.com
-    # -------------------------------------------------------------------------
     context "with a chess_com provider" do
       subject(:lookup) { described_class.new(chess_game) }
 
@@ -245,9 +179,6 @@ RSpec.describe GameApi::PlayerLookup do
       end
     end
 
-    # -------------------------------------------------------------------------
-    # Supercell
-    # -------------------------------------------------------------------------
     context "with a supercell provider" do
       subject(:lookup) { described_class.new(cr_game) }
 
@@ -286,9 +217,6 @@ RSpec.describe GameApi::PlayerLookup do
       end
     end
 
-    # -------------------------------------------------------------------------
-    # Inactive provider
-    # -------------------------------------------------------------------------
     context "when the provider is inactive" do
       subject(:lookup) { described_class.new(game_with_inactive_provider) }
 
@@ -302,9 +230,6 @@ RSpec.describe GameApi::PlayerLookup do
       end
     end
 
-    # -------------------------------------------------------------------------
-    # No provider
-    # -------------------------------------------------------------------------
     context "when the game has no provider" do
       subject(:lookup) { described_class.new(game_without_provider) }
 
@@ -314,6 +239,49 @@ RSpec.describe GameApi::PlayerLookup do
       it "returns nil without any API call" do
         expect(lookup.fetch_profile("anyname")).to be_nil
       end
+    end
+
+    context "with a supercell provider and TimeoutError" do
+      subject(:lookup) { described_class.new(cr_game) }
+
+      before { stub_supercell_client(raise_error: Faraday::TimeoutError.new("timeout")) }
+
+      it "returns nil (fail-open)" do
+        expect(lookup.fetch_profile("#ABC123")).to be_nil
+      end
+    end
+
+    context "with unknown provider_type" do
+      subject(:lookup) { described_class.new(unknown_game) }
+
+      let(:unknown_provider) { create(:provider, provider_type: "future_api", base_url: "https://example.com", active: true) }
+      let(:unknown_game) { create(:game, provider: unknown_provider) }
+
+      it "returns nil" do
+        expect(lookup.fetch_profile("anyname")).to be_nil
+      end
+    end
+  end
+
+  describe "PlayerNotFound" do
+    it "is a subclass of StandardError" do
+      expect(described_class::PlayerNotFound.ancestors).to include(StandardError)
+    end
+  end
+
+  describe "logging on API errors" do
+    subject(:lookup) { described_class.new(chess_game) }
+
+    before { stub_chess_com_client(raise_error: Faraday::ConnectionFailed.new("refused")) }
+
+    it "logs a warning on exists? failure" do
+      expect(Rails.logger).to receive(:warn).with(/PlayerLookup.*API error/)
+      lookup.exists?("magnus")
+    end
+
+    it "logs a warning on fetch_profile failure" do
+      expect(Rails.logger).to receive(:warn).with(/PlayerLookup.*Profile fetch error/)
+      lookup.fetch_profile("magnus")
     end
   end
 end

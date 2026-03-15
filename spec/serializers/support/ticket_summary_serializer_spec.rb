@@ -87,7 +87,6 @@ RSpec.describe Support::TicketSummarySerializer do
   end
 
   describe ".many" do
-    # Each ticket must belong to a different user (one active ticket per user constraint)
     let(:user2)   { create(:user) }
     let(:ticket2) { create(:support_ticket, user: user2, subject: "Another ticket") }
 
@@ -96,6 +95,52 @@ RSpec.describe Support::TicketSummarySerializer do
       expect(result).to be_an(Array)
       expect(result.size).to eq(2)
       expect(result.first).to include(:id, :subject, :status, :user_name)
+    end
+
+    it "returns an empty array for empty input" do
+      expect(described_class.many([])).to eq([])
+    end
+  end
+
+  describe "user without nickname" do
+    let(:no_nick_user) { create(:user, nickname: nil) }
+    let(:ticket) { create(:support_ticket, user: no_nick_user) }
+
+    it "uses abbreviated address as user_name" do
+      result = described_class.new(ticket).as_json
+      expect(result[:user_name]).to eq(no_nick_user.abbreviated_address)
+    end
+  end
+
+  describe "last_message exactly 80 characters" do
+    let!(:exact_msg) do
+      create(:support_message, ticket: ticket, sender: user, body: "B" * 80)
+    end
+
+    it "does not truncate" do
+      result = described_class.new(ticket).as_json
+      expect(result[:last_message]).to eq("B" * 80)
+      expect(result[:last_message]).not_to end_with("...")
+    end
+  end
+
+  describe "preloaded messages" do
+    let!(:msg) { create(:support_message, ticket: ticket, sender: user, body: "Preloaded") }
+
+    it "works correctly with preloaded association" do
+      loaded = Support::Ticket.includes(:messages).find(ticket.id)
+      result = described_class.new(loaded).as_json
+      expect(result[:last_message]).to eq("Preloaded")
+    end
+  end
+
+  describe "different statuses" do
+    %w[in_progress closed].each do |status|
+      it "serializes #{status} status" do
+        t = create(:support_ticket, status: status)
+        result = described_class.new(t).as_json
+        expect(result[:status]).to eq(status)
+      end
     end
   end
 end

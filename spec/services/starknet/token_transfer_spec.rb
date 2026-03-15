@@ -8,7 +8,6 @@ RSpec.describe Starknet::TokenTransfer do
   let(:amount_wei)     { 1_000_000_000_000_000_000 } # 1 STRK in wei
   let(:rpc_url)        { "https://starknet-sepolia.example.com/rpc" }
 
-  # Stub infrastructure prerequisites so TokenTransfer#initialize succeeds.
   before do
     allow(Chain).to receive(:current_rpc_url).and_return(rpc_url)
     allow(File).to receive(:exist?).and_call_original
@@ -172,6 +171,72 @@ RSpec.describe Starknet::TokenTransfer do
           )
         }.to raise_error(Starknet::TokenTransfer::TransferError, /Transfer failed/)
       end
+
+      it "logs the error" do
+        expect(Rails.logger).to receive(:error).with(/Transfer failed/)
+        transferer.transfer(token_address: token_address, recipient: recipient, amount_wei: amount_wei) rescue nil
+      end
+    end
+
+    context "logging on success" do
+      let(:tx_hash) { "0xabc123" }
+      let(:stdout)  { "Transaction accepted: #{tx_hash}\n" }
+      let(:status)  { instance_double(Process::Status, success?: true) }
+
+      before { allow(Open3).to receive(:capture3).and_return([stdout, "", status]) }
+
+      it "logs the transfer initiation" do
+        expect(Rails.logger).to receive(:info).with(/Transferring.*wei/)
+        expect(Rails.logger).to receive(:info).with(/Transaction submitted/)
+        transferer.transfer(token_address: token_address, recipient: recipient, amount_wei: amount_wei)
+      end
+    end
+
+    context "starkli command details" do
+      let(:stdout) { "0xabc\n" }
+      let(:status) { instance_double(Process::Status, success?: true) }
+
+      before { allow(Open3).to receive(:capture3).and_return([stdout, "", status]) }
+
+      it "passes --watch flag" do
+        expect(Open3).to receive(:capture3) do |_env, *args|
+          expect(args).to include("--watch")
+          [stdout, "", status]
+        end
+
+        transferer.transfer(token_address: token_address, recipient: recipient, amount_wei: amount_wei)
+      end
+
+      it "passes STARKNET_KEYSTORE_PASSWORD as env variable" do
+        expect(Open3).to receive(:capture3) do |env, *_args|
+          expect(env).to have_key("STARKNET_KEYSTORE_PASSWORD")
+          [stdout, "", status]
+        end
+
+        transferer.transfer(token_address: token_address, recipient: recipient, amount_wei: amount_wei)
+      end
+    end
+
+    context "with zero amount" do
+      let(:stdout) { "0xabc\n" }
+      let(:status) { instance_double(Process::Status, success?: true) }
+
+      before { allow(Open3).to receive(:capture3).and_return([stdout, "", status]) }
+
+      it "passes u256 zero (low=0x0, high=0x0)" do
+        expect(Open3).to receive(:capture3) do |_env, *args|
+          expect(args).to include("0x0", "0x0")
+          [stdout, "", status]
+        end
+
+        transferer.transfer(token_address: token_address, recipient: recipient, amount_wei: 0)
+      end
+    end
+  end
+
+  describe "TransferError" do
+    it "is a subclass of StandardError" do
+      expect(described_class::TransferError.ancestors).to include(StandardError)
     end
   end
 end

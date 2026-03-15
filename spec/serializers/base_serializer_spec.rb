@@ -3,7 +3,6 @@
 require "rails_helper"
 
 RSpec.describe BaseSerializer do
-  # Inline concrete subclass used throughout this describe block
   let(:concrete_class) do
     Class.new(described_class) do
       def as_json
@@ -42,6 +41,18 @@ RSpec.describe BaseSerializer do
       collection = (1..5).map { |n| { id: n, name: "Item #{n}" } }
       result = concrete_class.many(collection)
       expect(result.map { |h| h[:id] }).to eq([ 1, 2, 3, 4, 5 ])
+    end
+
+    it "works with a single-element collection" do
+      result = concrete_class.many([ { id: 1, name: "Solo" } ])
+      expect(result).to eq([ { id: 1, name: "Solo" } ])
+    end
+  end
+
+  describe "#initialize" do
+    it "stores the record for subclass access" do
+      serializer = concrete_class.new({ id: 99, name: "Stored" })
+      expect(serializer.as_json[:id]).to eq(99)
     end
   end
 end

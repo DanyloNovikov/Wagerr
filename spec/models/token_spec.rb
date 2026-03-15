@@ -62,6 +62,21 @@ RSpec.describe Token, type: :model do
       token = build(:token, logo_url: nil)
       expect(token).to be_valid
     end
+
+    it "validates decimals is an integer" do
+      token = build(:token, decimals: 1.5)
+      expect(token).not_to be_valid
+    end
+
+    it "rejects negative decimals" do
+      token = build(:token, decimals: -1)
+      expect(token).not_to be_valid
+    end
+
+    it "accepts zero decimals" do
+      token = build(:token, decimals: 0)
+      expect(token).to be_valid
+    end
   end
 
   describe "associations" do
@@ -110,6 +125,56 @@ RSpec.describe Token, type: :model do
       expect(hash[:decimals]).to eq(18)
       expect(hash[:contract_address]).to be_present
       expect(hash[:logo_url]).to be_present
+    end
+
+    it "includes icon as the first character of symbol" do
+      token = build(:token, symbol: "ETH")
+      expect(token.to_currency_hash[:icon]).to eq("E")
+    end
+  end
+
+  describe "defaults" do
+    it "defaults active to true" do
+      token = described_class.new
+      expect(token.active).to be true
+    end
+
+    it "defaults decimals to 18" do
+      token = described_class.new
+      expect(token.decimals).to eq(18)
+    end
+
+    it "defaults position to 0" do
+      token = described_class.new
+      expect(token.position).to eq(0)
+    end
+  end
+
+  describe ".ordered scope" do
+    let!(:chain) { create(:chain, :active) }
+
+    it "orders by position asc then code asc" do
+      t3 = create(:token, chain: chain, code: "ZZZ", position: 0,
+                   contract_address: "0x0000000000000000000000000000000000000000000000000000000000000003")
+      t1 = create(:token, chain: chain, code: "AAA", position: 0,
+                   contract_address: "0x0000000000000000000000000000000000000000000000000000000000000001")
+      t2 = create(:token, chain: chain, code: "BBB", position: 1,
+                   contract_address: "0x0000000000000000000000000000000000000000000000000000000000000002")
+
+      expect(described_class.ordered.to_a).to eq([ t1, t3, t2 ])
+    end
+  end
+
+  describe "coingecko_id" do
+    it "allows setting an optional coingecko_id" do
+      token = build(:token, coingecko_id: "starknet")
+      expect(token).to be_valid
+      expect(token.coingecko_id).to eq("starknet")
+    end
+
+    it "allows nil coingecko_id" do
+      token = build(:token, coingecko_id: nil)
+      expect(token).to be_valid
     end
   end
 end

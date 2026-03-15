@@ -100,6 +100,21 @@ RSpec.describe Tournaments::MatchFactory do
         result = factory.call
         expect(result).to be_a(Match)
       end
+
+      it "generates a slug on the match" do
+        match = factory.call
+        expect(match.slug).to be_present
+      end
+
+      it "generates invite_code in 8-char alphanumeric format" do
+        match = factory.call
+        expect(match.invite_code).to match(/\A[A-Z0-9]{8}\z/)
+      end
+
+      it "returns a persisted match" do
+        match = factory.call
+        expect(match).to be_persisted
+      end
     end
 
     context "when a match already exists (idempotency)" do

@@ -3,9 +3,6 @@
 require "rails_helper"
 
 RSpec.describe Prices::Fetcher do
-  # Build a stubbed Faraday connection backed by the test adapter.
-  # Base URL for CoinGecko is https://api.coingecko.com — the client calls
-  # /api/v3/simple/price, so stubs must include the full path.
   def build_faraday_stub(&block)
     stubs = Faraday::Adapter::Test::Stubs.new(&block)
     Faraday.new do |f|
@@ -53,8 +50,6 @@ RSpec.describe Prices::Fetcher do
     end
 
     context "cache hit — second call does not fetch from CoinGecko" do
-      # The test environment uses :null_store, so we stub Rails.cache.fetch
-      # to simulate a warm cache hit without touching the null store.
       let(:cached_prices) { { "STRK" => 0.40, "ETH" => 3_000.0, "USDC" => 1.00 } }
 
       before do
@@ -73,9 +68,6 @@ RSpec.describe Prices::Fetcher do
     end
 
     context "cache — Rails.cache.fetch is called with the correct key and TTL" do
-      # With :null_store the block is always executed, but we can assert
-      # that fetch is invoked with the right parameters (which is the
-      # contract that Prices::Fetcher must uphold).
       before do
         conn = build_faraday_stub do |stubs|
           stubs.get("/api/v3/simple/price") { [ 200, {}, gecko_success_body ] }
@@ -117,8 +109,6 @@ RSpec.describe Prices::Fetcher do
 
         result = described_class.new.fetch
 
-        # ETH and USDC are absent from the partial response — they should be
-        # excluded by .compact rather than included as nil values.
         expect(result.keys).to eq(%w[STRK])
         expect(result).not_to have_key("ETH")
         expect(result).not_to have_key("USDC")
@@ -134,8 +124,6 @@ RSpec.describe Prices::Fetcher do
       end
 
       it "returns an empty hash (non-success responses return {})" do
-        # ApiClients::Coingecko#fetch_prices returns {} when response is not
-        # successful, so Prices::Fetcher#fetch returns {}.
         result = described_class.new.fetch
 
         expect(result).to eq({})
@@ -186,6 +174,35 @@ RSpec.describe Prices::Fetcher do
 
     it "sets CACHE_TTL to 5 minutes" do
       expect(described_class::CACHE_TTL).to eq(5.minutes)
+    end
+
+    it "sets CACHE_KEY to 'token_prices_usd'" do
+      expect(described_class::CACHE_KEY).to eq("token_prices_usd")
+    end
+  end
+
+  describe "logging on error" do
+    before do
+      allow_any_instance_of(ApiClients::Coingecko).to receive(:fetch_prices) # rubocop:disable RSpec/AnyInstance
+        .and_raise(Faraday::ConnectionFailed.new("connection refused"))
+    end
+
+    it "logs a warning with the error message" do
+      expect(Rails.logger).to receive(:warn).with(/Prices::Fetcher.*connection refused/)
+      described_class.new.fetch
+    end
+  end
+
+  describe "CoinGecko returns empty body" do
+    before do
+      conn = build_faraday_stub do |stubs|
+        stubs.get("/api/v3/simple/price") { [200, {}, {}] }
+      end
+      allow_any_instance_of(ApiClients::Coingecko).to receive(:connection).and_return(conn) # rubocop:disable RSpec/AnyInstance
+    end
+
+    it "returns an empty hash" do
+      expect(described_class.new.fetch).to eq({})
     end
   end
 end

@@ -126,11 +126,9 @@ RSpec.describe Match, type: :model do
       open_match = create(:match, status: "waiting")
       create(:match_player, match: open_match, role: "creator", deposited: true)
 
-      # Match without deposit should not appear
       no_deposit_match = create(:match, status: "waiting")
       create(:match_player, match: no_deposit_match, role: "creator", deposited: false)
 
-      # Matched match should not appear
       create(:match, status: "matched")
 
       expect(described_class.open_lobby).to eq([ open_match ])
@@ -172,8 +170,6 @@ RSpec.describe Match, type: :model do
     it "generates a unique code when a collision occurs" do
       create(:match, invite_code: "AAAAAAAA")
 
-      # Force the first SecureRandom call to return the colliding code,
-      # then a unique one on the second attempt.
       call_count = 0
       allow(SecureRandom).to receive(:alphanumeric).with(8) do
         call_count += 1
@@ -373,6 +369,116 @@ RSpec.describe Match, type: :model do
       record.save!
 
       expect(record.contract_match_id).to eq("custom-id-99")
+    end
+  end
+
+  describe "#enqueue_refund_if_deposited" do
+    it "enqueues OracleRefundJob when deposited players exist" do
+      record = create(:match)
+      create(:match_player, :deposited, match: record, role: "creator")
+
+      expect { record.enqueue_refund_if_deposited }
+        .to have_enqueued_job(OracleRefundJob).with(record.id)
+    end
+
+    it "does not enqueue when no players have deposited" do
+      record = create(:match)
+      create(:match_player, match: record, role: "creator", deposited: false)
+
+      expect { record.enqueue_refund_if_deposited }
+        .not_to have_enqueued_job(OracleRefundJob)
+    end
+
+    it "does not enqueue when there are no players" do
+      record = create(:match)
+
+      expect { record.enqueue_refund_if_deposited }
+        .not_to have_enqueued_job(OracleRefundJob)
+    end
+  end
+
+  describe "#to_param" do
+    it "returns the slug" do
+      record = create(:match)
+      expect(record.to_param).to eq(record.slug)
+    end
+
+    it "falls back to id when slug is nil" do
+      record = create(:match)
+      record.update_column(:slug, nil)
+      expect(record.to_param).to eq(record.id.to_s)
+    end
+  end
+
+  describe "slug generation" do
+    it "generates a slug on create" do
+      record = create(:match)
+      expect(record.slug).to be_present
+    end
+
+    it "includes game slug in the generated slug" do
+      game = create(:game, slug: "chess-com")
+      record = create(:match, game: game)
+      expect(record.slug).to start_with("chess-com-")
+    end
+
+    it "includes token code in the slug" do
+      token = create(:token, code: "STRK")
+      record = create(:match, token: token)
+      expect(record.slug).to include("-strk-")
+    end
+
+    it "does not contain dots" do
+      record = create(:match)
+      expect(record.slug).not_to include(".")
+    end
+
+    it "generates unique slugs for different matches" do
+      m1 = create(:match)
+      m2 = create(:match)
+      expect(m1.slug).not_to eq(m2.slug)
+    end
+  end
+
+  describe ".reserve_id" do
+    it "returns an integer" do
+      id = described_class.reserve_id
+      expect(id).to be_a(Integer)
+    end
+
+    it "returns incrementing values" do
+      id1 = described_class.reserve_id
+      id2 = described_class.reserve_id
+      expect(id2).to be > id1
+    end
+  end
+
+  describe "defaults" do
+    it "defaults commission_rate to 3.5" do
+      record = described_class.new
+      expect(record.commission_rate).to eq(3.5)
+    end
+
+    it "defaults status to waiting" do
+      record = described_class.new
+      expect(record.status).to eq("waiting")
+    end
+  end
+
+  describe "wager_amount_wei edge cases" do
+    it "rejects an empty string" do
+      record = build(:match, wager_amount_wei: "")
+      expect(record).not_to be_valid
+    end
+
+    it "rejects nil" do
+      record = build(:match, wager_amount_wei: nil)
+      expect(record).not_to be_valid
+    end
+
+    it "rejects a value with decimals" do
+      record = build(:match, wager_amount_wei: "1.5")
+      expect(record).not_to be_valid
     end
   end
 end

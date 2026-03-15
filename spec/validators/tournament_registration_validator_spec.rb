@@ -84,7 +84,6 @@ RSpec.describe TournamentRegistrationValidator do
 
     context "tournament capacity" do
       it "raises when tournament is full" do
-        # Fill a 4-person tournament to capacity
         small_tournament = create(:tournament, :registration, max_participants: 4)
         create_list(:tournament_participant, 4, tournament: small_tournament)
 

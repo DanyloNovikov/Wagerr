@@ -129,7 +129,6 @@ RSpec.describe Trust::ScoreCalculator do
         let(:event) { :fraud_detected }
 
         it "does not ban the user (threshold is exclusive)" do
-          # 25 - 15 = 10.0, which is not < 10.0
           calculator.call
           expect(user.reload.banned?).to be(false)
         end
@@ -144,6 +143,40 @@ RSpec.describe Trust::ScoreCalculator do
           expect(user.reload.ban_reason).to eq("prior reason")
         end
       end
+    end
+
+    context "when score is already 100 and clean_match fires" do
+      let(:initial_score) { 100.0 }
+      let(:event) { :clean_match }
+
+      it "stays at 100.0" do
+        expect { calculator.call }.not_to change { user.reload.trust_score }
+      end
+    end
+
+    context "when score is already 0 and dispute_lost fires" do
+      let(:initial_score) { 0.0 }
+      let(:event) { :dispute_lost }
+
+      it "stays at 0.0" do
+        expect { calculator.call }.not_to change { user.reload.trust_score }
+      end
+    end
+  end
+
+  describe "constants" do
+    it "defines AUTO_BAN_THRESHOLD as 10.0" do
+      expect(described_class::AUTO_BAN_THRESHOLD).to eq(10.0)
+    end
+
+    it "defines MATCH_CREATION_THRESHOLD as 30.0" do
+      expect(described_class::MATCH_CREATION_THRESHOLD).to eq(30.0)
+    end
+
+    it "defines all expected event adjustments" do
+      expect(described_class::ADJUSTMENTS.keys).to contain_exactly(
+        :clean_match, :fraud_detected, :dispute_lost, :dispute_won, :api_mismatch
+      )
     end
   end
 end

@@ -39,7 +39,6 @@ RSpec.describe Tournaments::Registrar do
 
     context "when registration fills the tournament" do
       it "enqueues LockTournamentJob" do
-        # Create a 4-player tournament with 3 existing participants so the next registration fills it
         full_tournament = create(:tournament, :registration, max_participants: 4, total_rounds: 2)
         create_list(:tournament_participant, 3, tournament: full_tournament)
 

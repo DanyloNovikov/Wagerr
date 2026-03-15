@@ -55,5 +55,33 @@ RSpec.describe TournamentMath do
     it "returns 64 for 33" do
       expect(described_class.next_power_of_2(33)).to eq(64)
     end
+
+    it "returns 1 for negative input" do
+      expect(described_class.next_power_of_2(-5)).to eq(1)
+    end
+
+    it "returns 16 for 15 (just below power of 2)" do
+      expect(described_class.next_power_of_2(15)).to eq(16)
+    end
+
+    it "returns 32 for 31 (just below power of 2)" do
+      expect(described_class.next_power_of_2(31)).to eq(32)
+    end
+
+    it "returns 64 for 63 (just below power of 2)" do
+      expect(described_class.next_power_of_2(63)).to eq(64)
+    end
+
+    it "returns 128 for 128 (exact power of 2)" do
+      expect(described_class.next_power_of_2(128)).to eq(128)
+    end
+
+    it "returns 256 for 129" do
+      expect(described_class.next_power_of_2(129)).to eq(256)
+    end
+
+    it "returns 1024 for 1024 (exact power of 2)" do
+      expect(described_class.next_power_of_2(1024)).to eq(1024)
+    end
   end
 end

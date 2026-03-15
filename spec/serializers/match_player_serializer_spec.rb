@@ -72,5 +72,33 @@ RSpec.describe MatchPlayerSerializer do
       roles = result.map { |h| h[:role] }
       expect(roles).to contain_exactly("creator", "challenger")
     end
+
+    it "returns an empty array for empty input" do
+      expect(described_class.many([])).to eq([])
+    end
+  end
+
+  describe "result values" do
+    %w[loss draw].each do |result_val|
+      it "serializes #{result_val} result" do
+        mp = create(:match_player, match: match, user: create(:user),
+                    role: "challenger", in_game_name: "Test", result: result_val)
+        result = described_class.new(mp).as_json
+        expect(result[:result]).to eq(result_val)
+      end
+    end
+  end
+
+  describe "user without nickname" do
+    let(:no_nick_user) { create(:user, nickname: nil) }
+    let(:mp) do
+      create(:match_player, match: match, user: no_nick_user,
+             role: "creator", in_game_name: "NoNick")
+    end
+
+    it "uses abbreviated address as display_name" do
+      result = described_class.new(mp).as_json
+      expect(result[:user][:display_name]).to eq(no_nick_user.abbreviated_address)
+    end
   end
 end

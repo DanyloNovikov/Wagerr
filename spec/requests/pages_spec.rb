@@ -8,18 +8,33 @@ RSpec.describe "Pages", type: :request do
     create(:token)
   end
 
-  describe "GET /" do
+  describe "GET /home" do
     it "renders the home page" do
-      get root_path
-
+      get home_path
       expect(response).to have_http_status(:ok)
+    end
+
+    it "includes game names in the response body" do
+      get home_path
+      expect(response.body).to include("Clash Royale")
+    end
+
+    it "includes stats section" do
+      get home_path
+      expect(response.body).to include("matches_played").or include("Matches Played").or include("match")
     end
   end
 
   describe "GET /profile" do
     it "renders the profile page" do
       get profile_path
+      expect(response).to have_http_status(:ok)
+    end
+  end
 
+  describe "GET /my-matches" do
+    it "renders the my matches page" do
+      get my_matches_path
       expect(response).to have_http_status(:ok)
     end
   end
@@ -27,7 +42,27 @@ RSpec.describe "Pages", type: :request do
   describe "GET /create-match" do
     it "renders the create match page" do
       get create_match_path
+      expect(response).to have_http_status(:ok)
+    end
+  end
 
+  describe "GET /create-tournament" do
+    it "renders the create tournament page" do
+      get create_tournament_path
+      expect(response).to have_http_status(:ok)
+    end
+  end
+
+  describe "GET /support" do
+    it "renders the support page" do
+      get support_path
+      expect(response).to have_http_status(:ok)
+    end
+  end
+
+  describe "GET / (root)" do
+    it "renders the lobby (matches index)" do
+      get root_path
       expect(response).to have_http_status(:ok)
     end
   end

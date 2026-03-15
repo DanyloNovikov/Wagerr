@@ -4,17 +4,12 @@ require "rails_helper"
 
 RSpec.describe "Support::Tickets", type: :request do
   let(:user)         { create(:user) }
-  let(:jwt_token)    { Auth::TokenIssuer.new(user: user).call }
-  let(:auth_headers) { { "Authorization" => "Bearer #{jwt_token}" } }
+  let(:auth_headers) { auth_headers_for(user) }
 
-  # Silence ActionCable broadcasts in all request specs for this controller
   before do
     allow(ActionCable.server).to receive(:broadcast)
   end
 
-  # ---------------------------------------------------------------------------
-  # GET /support/ticket
-  # ---------------------------------------------------------------------------
   describe "GET /support/ticket" do
     context "without auth header" do
       it "returns 401 unauthorized" do
@@ -69,6 +64,17 @@ RSpec.describe "Support::Tickets", type: :request do
       end
     end
 
+    context "when authenticated with a resolved ticket (not active)" do
+      let!(:resolved_ticket) { create(:support_ticket, user: user, status: "resolved") }
+
+      it "returns the resolved ticket as last_ticket" do
+        get support_ticket_path, headers: auth_headers, as: :json
+        json = response.parsed_body
+        expect(json["ticket"]["id"]).to eq(resolved_ticket.id)
+        expect(json["ticket"]["status"]).to eq("resolved")
+      end
+    end
+
     context "when authenticated with no tickets at all" do
       it "returns 200 OK" do
         get support_ticket_path, headers: auth_headers, as: :json
@@ -83,9 +89,6 @@ RSpec.describe "Support::Tickets", type: :request do
     end
   end
 
-  # ---------------------------------------------------------------------------
-  # POST /support/ticket
-  # ---------------------------------------------------------------------------
   describe "POST /support/ticket" do
     let(:valid_params) do
       { subject: "Game API verification failed", body: "My match result was not verified." }
@@ -206,15 +209,17 @@ RSpec.describe "Support::Tickets", type: :request do
         expect(response).to have_http_status(:unprocessable_entity)
       end
     end
+
+    context "when body is blank" do
+      it "returns 422 unprocessable entity" do
+        post support_ticket_path,
+          params: { subject: "No body ticket", body: "" },
+          headers: auth_headers, as: :json
+        expect(response).to have_http_status(:unprocessable_entity)
+      end
+    end
   end
 
-  # ---------------------------------------------------------------------------
-  # POST /support/ticket/close
-  #
-  # The `set_ticket` before_action resolves the ticket via params[:id] OR
-  # falls back to current_jwt_user.support_tickets.active.first.
-  # For `close`, we can pass the ticket id explicitly as a param.
-  # ---------------------------------------------------------------------------
   describe "POST /support/ticket/close" do
     let!(:ticket) { create(:support_ticket, user: user, status: "open") }
 
@@ -273,11 +278,27 @@ RSpec.describe "Support::Tickets", type: :request do
         expect(response).to have_http_status(:not_found)
       end
     end
+
+    context "when the ticket is already closed" do
+      let!(:ticket) { create(:support_ticket, user: user, status: "closed") }
+
+      it "returns 422 unprocessable entity" do
+        post close_support_ticket_path, params: { id: ticket.id }, headers: auth_headers, as: :json
+        expect(response).to have_http_status(:unprocessable_entity)
+      end
+    end
+
+    context "when the ticket is in_progress" do
+      let!(:ticket) { create(:support_ticket, user: user, status: "in_progress") }
+
+      it "transitions to closed" do
+        post close_support_ticket_path, params: { id: ticket.id }, headers: auth_headers, as: :json
+        expect(response).to have_http_status(:ok)
+        expect(ticket.reload).to be_closed
+      end
+    end
   end
 
-  # ---------------------------------------------------------------------------
-  # POST /support/ticket/reopen
-  # ---------------------------------------------------------------------------
   describe "POST /support/ticket/reopen" do
     let!(:ticket) { create(:support_ticket, user: user, status: "closed") }
 
@@ -324,6 +345,15 @@ RSpec.describe "Support::Tickets", type: :request do
       it "transitions the ticket back to open" do
         post reopen_support_ticket_path, params: { id: ticket.id }, headers: auth_headers, as: :json
         expect(ticket.reload).to be_open
+      end
+    end
+
+    context "when the ticket is already open" do
+      let!(:ticket) { create(:support_ticket, user: user, status: "open") }
+
+      it "returns 422 unprocessable entity" do
+        post reopen_support_ticket_path, params: { id: ticket.id }, headers: auth_headers, as: :json
+        expect(response).to have_http_status(:unprocessable_entity)
       end
     end
 

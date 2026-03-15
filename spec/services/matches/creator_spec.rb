@@ -165,5 +165,123 @@ RSpec.describe Matches::Creator do
         expect(match.invite_code).to be_nil
       end
     end
+
+    context "with reserved_id" do
+      it "uses the pre-reserved ID" do
+        reserved = Match.reserve_id
+        match = described_class.new(
+          user: user, game: game,
+          wager_amount_wei: "100000000000000000",
+          in_game_name: "Player#123",
+          currency: "STRK",
+          reserved_id: reserved
+        ).call
+
+        expect(match.id).to eq(reserved)
+      end
+    end
+
+    context "with deposit_tx_hash" do
+      before do
+        allow(ConfirmDepositJob).to receive(:perform_later)
+        allow_any_instance_of(Match).to receive(:broadcast_lobby_prepend) # rubocop:disable RSpec/AnyInstance
+      end
+
+      it "marks creator as deposited" do
+        match = described_class.new(
+          user: user, game: game,
+          wager_amount_wei: "100000000000000000",
+          in_game_name: "Player#123",
+          currency: "STRK",
+          deposit_tx_hash: "0xabc"
+        ).call
+
+        expect(match.match_players.first.deposited).to be true
+        expect(match.match_players.first.deposit_tx_hash).to eq("0xabc")
+      end
+
+      it "enqueues ConfirmDepositJob" do
+        match = described_class.new(
+          user: user, game: game,
+          wager_amount_wei: "100000000000000000",
+          in_game_name: "Player#123",
+          currency: "STRK",
+          deposit_tx_hash: "0xabc"
+        ).call
+
+        expect(ConfirmDepositJob).to have_received(:perform_later).with(match.id, user.id, "0xabc")
+      end
+
+      it "broadcasts lobby_prepend" do
+        expect_any_instance_of(Match).to receive(:broadcast_lobby_prepend) # rubocop:disable RSpec/AnyInstance
+
+        described_class.new(
+          user: user, game: game,
+          wager_amount_wei: "100000000000000000",
+          in_game_name: "Player#123",
+          currency: "STRK",
+          deposit_tx_hash: "0xabc"
+        ).call
+      end
+    end
+
+    context "without deposit_tx_hash" do
+      it "does not enqueue ConfirmDepositJob" do
+        expect {
+          described_class.new(
+            user: user, game: game,
+            wager_amount_wei: "100000000000000000",
+            in_game_name: "Player#123",
+            currency: "STRK"
+          ).call
+        }.not_to have_enqueued_job(ConfirmDepositJob)
+      end
+    end
+
+    it "stores profile_data on the match_player" do
+      profile = { name: "TestPlayer", trophies: 5000 }
+      match = described_class.new(
+        user: user, game: game,
+        wager_amount_wei: "100000000000000000",
+        in_game_name: "Player#123",
+        currency: "STRK",
+        profile_data: profile
+      ).call
+
+      expect(match.match_players.first.profile_data).to eq(profile.stringify_keys)
+    end
+
+    it "stores in_game_name on the match_player" do
+      match = described_class.new(
+        user: user, game: game,
+        wager_amount_wei: "100000000000000000",
+        in_game_name: "MyIGN",
+        currency: "STRK"
+      ).call
+
+      expect(match.match_players.first.in_game_name).to eq("MyIGN")
+    end
+
+    it "calls GameDefaultUpdater" do
+      expect(GameDefaultUpdater).to receive(:call).with(user: user, game: game, in_game_name: "Player#123")
+
+      described_class.new(
+        user: user, game: game,
+        wager_amount_wei: "100000000000000000",
+        in_game_name: "Player#123",
+        currency: "STRK"
+      ).call
+    end
+
+    it "generates a slug on the match" do
+      match = described_class.new(
+        user: user, game: game,
+        wager_amount_wei: "100000000000000000",
+        in_game_name: "Player#123",
+        currency: "STRK"
+      ).call
+
+      expect(match.slug).to be_present
+    end
   end
 end

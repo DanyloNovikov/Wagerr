@@ -9,7 +9,6 @@ RSpec.describe MatchJoinValidator do
   let(:challenger) { create(:user) }
   let(:game) { create(:game) }
 
-  # Match with a deposited creator player already in place
   let(:the_match) do
     m = create(:match, game: game)
     create(:match_player, match: m, user: creator, role: "creator", deposited: true)
@@ -52,7 +51,6 @@ RSpec.describe MatchJoinValidator do
 
     context "match capacity" do
       it "raises when match is full" do
-        # Add a second player to fill the 2-player match
         create(:match_player, match: the_match, user: create(:user), role: "challenger")
         expect { validator.validate!(valid_params) }
           .to raise_error(BaseValidator::ValidationError) do |err|

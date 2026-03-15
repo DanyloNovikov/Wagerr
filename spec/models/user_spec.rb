@@ -8,7 +8,6 @@ RSpec.describe User, type: :model do
 
     it { is_expected.to validate_presence_of(:starknet_address) }
 
-    # uniqueness matcher sets address to a value that fails format validation
     it "validates uniqueness of starknet_address" do
       create(:user, starknet_address: "0x049d36570d4e46f48e99674bd3fcc84644ddd6b96f7c741b1562b82f9e004dc7")
       user = build(:user, starknet_address: "0x049d36570d4e46f48e99674bd3fcc84644ddd6b96f7c741b1562b82f9e004dc7")
@@ -16,7 +15,6 @@ RSpec.describe User, type: :model do
       expect(user.errors[:starknet_address]).to include("has already been taken")
     end
 
-    # nonce is auto-generated via before_validation callback
     it { is_expected.to validate_length_of(:nickname).is_at_least(2).is_at_most(30).allow_blank }
     it { is_expected.to validate_numericality_of(:trust_score).is_greater_than_or_equal_to(0).is_less_than_or_equal_to(100) }
   end
@@ -24,6 +22,8 @@ RSpec.describe User, type: :model do
   describe "associations" do
     it { is_expected.to have_many(:match_players).dependent(:destroy) }
     it { is_expected.to have_many(:matches).through(:match_players) }
+    it { is_expected.to have_many(:user_game_settings).dependent(:destroy) }
+    it { is_expected.to have_many(:support_tickets).class_name("Support::Ticket").dependent(:destroy) }
   end
 
   describe "starknet address format" do
@@ -68,6 +68,16 @@ RSpec.describe User, type: :model do
 
     it "returns false for low trust user" do
       user = build(:user, :low_trust)
+      expect(user.can_create_match?).to be false
+    end
+
+    it "returns true when trust_score is exactly 30 (boundary)" do
+      user = build(:user, banned: false, trust_score: 30)
+      expect(user.can_create_match?).to be true
+    end
+
+    it "returns false when trust_score is 29 (below boundary)" do
+      user = build(:user, banned: false, trust_score: 29)
       expect(user.can_create_match?).to be false
     end
   end
@@ -146,6 +156,91 @@ RSpec.describe User, type: :model do
       banned_user = create(:user, :banned)
 
       expect(described_class.active).not_to include(banned_user)
+    end
+  end
+
+  describe "defaults" do
+    let(:user) { described_class.new }
+
+    it "defaults banned to false" do
+      expect(user.banned).to be false
+    end
+
+    it "defaults trust_score to 100" do
+      expect(user.trust_score).to eq(100.0)
+    end
+
+    it "defaults matches_won to 0" do
+      expect(user.matches_won).to eq(0)
+    end
+
+    it "defaults matches_lost to 0" do
+      expect(user.matches_lost).to eq(0)
+    end
+
+    it "defaults matches_drawn to 0" do
+      expect(user.matches_drawn).to eq(0)
+    end
+
+    it "defaults total_wagered_wei to '0'" do
+      expect(user.total_wagered_wei).to eq("0")
+    end
+
+    it "defaults total_won_wei to '0'" do
+      expect(user.total_won_wei).to eq("0")
+    end
+  end
+
+  describe "nonce auto-generation" do
+    it "generates nonce on create" do
+      user = create(:user)
+      expect(user.nonce).to be_present
+    end
+
+    it "does not overwrite an existing nonce" do
+      user = create(:user, nonce: "custom-nonce-value")
+      expect(user.nonce).to eq("custom-nonce-value")
+    end
+  end
+
+  describe "#abbreviated_address" do
+    it "returns first 6 and last 4 chars with ellipsis" do
+      user = build(:user, starknet_address: "0x049d36570d4e46f48e99674bd3fcc84644ddd6b96f7c741b1562b82f9e004dc7")
+      expect(user.abbreviated_address).to eq("0x049d...4dc7")
+    end
+  end
+
+  describe "nickname boundary values" do
+    it "accepts a 2-character nickname" do
+      user = build(:user, nickname: "AB")
+      expect(user).to be_valid
+    end
+
+    it "accepts a 30-character nickname" do
+      user = build(:user, nickname: "A" * 30)
+      expect(user).to be_valid
+    end
+
+    it "rejects a 31-character nickname" do
+      user = build(:user, nickname: "A" * 31)
+      expect(user).not_to be_valid
+    end
+
+    it "rejects a 1-character nickname" do
+      user = build(:user, nickname: "A")
+      expect(user).not_to be_valid
+    end
+
+    it "allows blank nickname" do
+      user = build(:user, nickname: "")
+      expect(user).to be_valid
+    end
+  end
+
+  describe "starknet_address edge cases" do
+    it "accepts a minimal address (0x1)" do
+      user = build(:user, starknet_address: "0x1")
+      expect(user).to be_valid
     end
   end
 end

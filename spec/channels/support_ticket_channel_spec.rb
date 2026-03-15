@@ -9,14 +9,10 @@ RSpec.describe SupportTicketChannel, type: :channel do
   before do
     stub_connection(current_user: user, current_admin_user: nil)
     allow(ActionCable.server).to receive(:broadcast)
-    # Stub cache to avoid null_store returning nil from increment
     allow(Rails.cache).to receive(:write)
     allow(Rails.cache).to receive(:increment).and_return(1)
   end
 
-  # ---------------------------------------------------------------------------
-  # #subscribed
-  # ---------------------------------------------------------------------------
   describe "#subscribed" do
     context "when the user has an active open ticket" do
       let!(:ticket) { create(:support_ticket, user: user, status: "open") }
@@ -61,11 +57,47 @@ RSpec.describe SupportTicketChannel, type: :channel do
         expect(subscription).to be_rejected
       end
     end
+
+    context "when the user only has a resolved ticket" do
+      let!(:resolved_ticket) { create(:support_ticket, user: user, status: "resolved") }
+
+      it "rejects the subscription" do
+        subscribe
+        expect(subscription).to be_rejected
+      end
+    end
+
+    context "when the user has both a closed and an open ticket" do
+      let!(:closed_ticket) { create(:support_ticket, user: user, status: "closed") }
+      let!(:open_ticket)   { create(:support_ticket, user: user, status: "open") }
+
+      it "streams from the active (open) ticket" do
+        subscribe
+        expect(subscription).to be_confirmed
+        expect(subscription.streams).to include("support_ticket_#{open_ticket.id}")
+      end
+    end
+
+    context "when no user is connected" do
+      before { stub_connection(current_user: nil, current_admin_user: nil) }
+
+      it "rejects the subscription" do
+        subscribe
+        expect(subscription).to be_rejected
+      end
+    end
   end
 
-  # ---------------------------------------------------------------------------
-  # #send_message
-  # ---------------------------------------------------------------------------
+  describe "#unsubscribed" do
+    let!(:ticket) { create(:support_ticket, user: user, status: "open") }
+
+    before { subscribe }
+
+    it "does not raise" do
+      expect { subscription.unsubscribe_from_channel }.not_to raise_error
+    end
+  end
+
   describe "#send_message" do
     let!(:ticket) { create(:support_ticket, user: user, status: "open") }
 
@@ -117,9 +149,43 @@ RSpec.describe SupportTicketChannel, type: :channel do
       end
     end
 
+    context "when send_message is called without an active ticket" do
+      it "cannot perform actions on a rejected subscription" do
+        stub_connection(current_user: create(:user), current_admin_user: nil)
+        subscribe
+        expect(subscription).to be_rejected
+      end
+    end
+
+    context "when body key is missing (nil)" do
+      it "transmits a blank-message error" do
+        perform :send_message, {}
+        expect(transmissions.last).to include("error" => "Message cannot be blank")
+      end
+    end
+
+    context "when body is exactly 4000 characters" do
+      it "creates the message successfully" do
+        expect {
+          perform :send_message, body: "B" * 4000
+        }.to change(Support::Message, :count).by(1)
+      end
+    end
+
+    context "when rate limit is exactly at the max" do
+      before do
+        allow(Rails.cache).to receive(:increment).and_return(SupportTicketChannel::RATE_LIMIT_MAX)
+      end
+
+      it "allows the message" do
+        expect {
+          perform :send_message, body: "Still within limit"
+        }.to change(Support::Message, :count).by(1)
+      end
+    end
+
     context "when the ticket is no longer accepting messages (closed)" do
       before do
-        # Force-close the ticket in the DB after the subscription set @ticket
         ticket.update_column(:status, "closed")
       end
 

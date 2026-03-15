@@ -5,7 +5,18 @@ require "rails_helper"
 RSpec.describe Ability, type: :model do
   subject(:ability) { described_class.new(admin_user) }
 
-  # ── non-AdminUser guard ────────────────────────────────────────────────────
+
+  describe "when user is nil" do
+    let(:admin_user) { nil }
+
+    it "cannot manage anything" do
+      expect(ability.can?(:manage, :all)).to be false
+    end
+
+    it "cannot read any resource" do
+      expect(ability.can?(:read, Match)).to be false
+    end
+  end
 
   describe "when user is not an AdminUser" do
     let(:admin_user) { build(:user) }
@@ -19,17 +30,12 @@ RSpec.describe Ability, type: :model do
     end
   end
 
-  # ── helpers ────────────────────────────────────────────────────────────────
 
-  # ActiveAdmin::Page.new expects a namespace object (not a plain string).
-  # namespace_name is computed as `namespace.name.to_s`, so we pass a struct
-  # that responds to :name, mirroring how ActiveAdmin builds real page objects.
   def admin_page(page_name)
     namespace_stub = Struct.new(:name, :module_name).new("admin", nil)
     ActiveAdmin::Page.new(namespace_stub, page_name, {})
   end
 
-  # ── super_admin ────────────────────────────────────────────────────────────
 
   describe "super_admin role" do
     let(:admin_user) { build(:admin_user, :super_admin) }
@@ -89,28 +95,32 @@ RSpec.describe Ability, type: :model do
     it "can read the Treasury page" do
       expect(ability.can?(:read, admin_page("Treasury"))).to be true
     end
+
+    it "can cancel_match on Match" do
+      expect(ability.can?(:cancel_match, Match)).to be true
+    end
+
+    it "can resolve_dispute on Match" do
+      expect(ability.can?(:resolve_dispute, Match)).to be true
+    end
   end
 
-  # ── support role ───────────────────────────────────────────────────────────
 
   describe "support role" do
     let(:admin_user) { build(:admin_user, :support) }
 
-    # Dashboard access
     describe "Dashboard page" do
       it "can read the Dashboard page" do
         expect(ability.can?(:read, admin_page("Dashboard"))).to be true
       end
     end
 
-    # Treasury access
     describe "Treasury page" do
       it "cannot read the Treasury page" do
         expect(ability.can?(:read, admin_page("Treasury"))).to be false
       end
     end
 
-    # Read-only operational resources
     describe "read-only access" do
       it "can read Match" do
         expect(ability.can?(:read, Match)).to be true
@@ -133,7 +143,6 @@ RSpec.describe Ability, type: :model do
       end
     end
 
-    # Full Support::Ticket access
     describe "Support::Ticket management" do
       it "can manage Support::Ticket" do
         expect(ability.can?(:manage, Support::Ticket)).to be true
@@ -160,7 +169,6 @@ RSpec.describe Ability, type: :model do
       end
     end
 
-    # Destructive actions on Match are NOT permitted
     describe "destructive Match actions" do
       it "cannot cancel_match" do
         expect(ability.can?(:cancel_match, Match)).to be false
@@ -183,7 +191,6 @@ RSpec.describe Ability, type: :model do
       end
     end
 
-    # Destructive User actions are NOT permitted
     describe "destructive User actions" do
       it "cannot ban a User" do
         expect(ability.can?(:ban, User)).to be false
@@ -206,7 +213,6 @@ RSpec.describe Ability, type: :model do
       end
     end
 
-    # Restricted resource classes: no access at all
     describe "restricted resources" do
       it "cannot read Game" do
         expect(ability.can?(:read, Game)).to be false
@@ -246,6 +252,24 @@ RSpec.describe Ability, type: :model do
 
       it "cannot manage AdminUser" do
         expect(ability.can?(:manage, AdminUser)).to be false
+      end
+    end
+
+    describe "Tournament restrictions" do
+      it "can read Tournament" do
+        expect(ability.can?(:read, Tournament)).to be true
+      end
+
+      it "cannot create Tournament" do
+        expect(ability.can?(:create, Tournament)).to be false
+      end
+
+      it "cannot destroy Tournament" do
+        expect(ability.can?(:destroy, Tournament)).to be false
+      end
+
+      it "cannot manage Tournament" do
+        expect(ability.can?(:manage, Tournament)).to be false
       end
     end
   end

@@ -12,9 +12,6 @@ RSpec.describe Support::MessageCreator do
   end
 
   describe "#call" do
-    # -------------------------------------------------------------------------
-    # Happy path
-    # -------------------------------------------------------------------------
     it "creates a Support::Message" do
       expect { call }.to change(Support::Message, :count).by(1)
     end
@@ -46,9 +43,6 @@ RSpec.describe Support::MessageCreator do
       expect(ticket.reload.updated_at).to be > original_updated_at
     end
 
-    # -------------------------------------------------------------------------
-    # Auto-start: admin reply on an open ticket transitions it to in_progress
-    # -------------------------------------------------------------------------
     context "when sender is an admin and ticket is open" do
       it "transitions the ticket to in_progress" do
         call(sender: admin)
@@ -79,9 +73,6 @@ RSpec.describe Support::MessageCreator do
       end
     end
 
-    # -------------------------------------------------------------------------
-    # TicketClosedError — raised when ticket is not accepting messages
-    # -------------------------------------------------------------------------
     context "when ticket is closed" do
       let(:ticket) { create(:support_ticket, user: user, status: "closed") }
 
@@ -104,9 +95,6 @@ RSpec.describe Support::MessageCreator do
       end
     end
 
-    # -------------------------------------------------------------------------
-    # Sender type recording
-    # -------------------------------------------------------------------------
     it "records sender_type as AdminUser when admin sends a message" do
       result = call(sender: admin)
       expect(result.sender_type).to eq("AdminUser")
@@ -115,6 +103,22 @@ RSpec.describe Support::MessageCreator do
     it "records sender_type as User when user sends a message" do
       result = call(sender: user)
       expect(result.sender_type).to eq("User")
+    end
+
+    it "marks admin message as from_admin?" do
+      result = call(sender: admin)
+      expect(result.from_admin?).to be true
+    end
+
+    it "marks user message as not from_admin?" do
+      result = call(sender: user)
+      expect(result.from_admin?).to be false
+    end
+  end
+
+  describe "TicketClosedError" do
+    it "is a subclass of StandardError" do
+      expect(described_class::TicketClosedError.ancestors).to include(StandardError)
     end
   end
 end

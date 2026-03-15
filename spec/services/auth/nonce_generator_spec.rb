@@ -3,7 +3,6 @@
 require "rails_helper"
 
 RSpec.describe Auth::NonceGenerator do
-  # Use a well-formed Starknet address throughout.
   let(:address) { "0x049d36570d4e46f48e99674bd3fcc84644ddd6b96f7c741b1562b82f9e004dc7" }
 
   describe "#call" do
@@ -77,7 +76,6 @@ RSpec.describe Auth::NonceGenerator do
       it "is at most 31 characters long (felt252 constraint)" do
         result = described_class.new(starknet_address: address).call
 
-        # "starkzeal:" (10) + short_nonce (20) = 30 chars — must fit in a felt252
         expect(result[:nonce_message].length).to be <= 31
       end
 
@@ -102,6 +100,33 @@ RSpec.describe Auth::NonceGenerator do
         result = described_class.new(starknet_address: mixed).call
 
         expect(result[:user].starknet_address).to eq(mixed.downcase)
+      end
+    end
+
+    describe "return value structure" do
+      it "returns a hash with :user and :nonce_message keys" do
+        result = described_class.new(starknet_address: address).call
+        expect(result.keys).to contain_exactly(:user, :nonce_message)
+      end
+    end
+
+    describe "invalid address" do
+      it "raises validation error for blank address" do
+        expect {
+          described_class.new(starknet_address: "").call
+        }.to raise_error(ActiveRecord::RecordInvalid)
+      end
+
+      it "raises validation error for nil address" do
+        expect {
+          described_class.new(starknet_address: nil).call
+        }.to raise_error(ActiveRecord::RecordInvalid)
+      end
+
+      it "raises validation error for invalid format" do
+        expect {
+          described_class.new(starknet_address: "not-an-address").call
+        }.to raise_error(ActiveRecord::RecordInvalid)
       end
     end
   end

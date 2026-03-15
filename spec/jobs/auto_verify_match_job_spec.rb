@@ -3,9 +3,6 @@
 require "rails_helper"
 
 RSpec.describe AutoVerifyMatchJob, type: :job do
-  # -------------------------------------------------------------------
-  # Shared setup
-  # -------------------------------------------------------------------
   let!(:token) { create(:token) }
   let(:provider) { create(:provider, :chess_com) }
   let(:game)     { create(:game, provider: provider) }
@@ -13,8 +10,6 @@ RSpec.describe AutoVerifyMatchJob, type: :job do
   let(:creator_user)    { create(:user) }
   let(:challenger_user) { create(:user) }
 
-  # A match that is already in pending_verification, with two players that
-  # have known in_game_names so the verifier can resolve a winner.
   let(:record) do
     create(:match, :pending_verification, game: game).tap do |m|
       create(:match_player, match: m, user: creator_user,    role: "creator",    in_game_name: "Magnus", deposited: true)
@@ -22,22 +17,34 @@ RSpec.describe AutoVerifyMatchJob, type: :job do
     end
   end
 
-  # We do NOT call real verifiers — stub at the verifier instance level via
-  # the verifier class double. We stub `GameApi::ChessComVerifier` construction
-  # to return a double that answers `#verify`.
   let(:verifier) { instance_double(GameApi::ChessComVerifier) }
 
   before do
     allow(GameApi::ChessComVerifier).to receive(:new).and_return(verifier)
     allow(record).to receive(:broadcast_match_content)
-    # Silence OracleSettlementJob and Trust::ScoreCalculator side effects
     allow(OracleSettlementJob).to receive(:perform_later)
     allow_any_instance_of(Trust::ScoreCalculator).to receive(:call) # rubocop:disable RSpec/AnyInstance
   end
 
-  # -------------------------------------------------------------------
-  # State guard
-  # -------------------------------------------------------------------
+  describe "when match_id does not exist" do
+    it "raises ActiveRecord::RecordNotFound" do
+      expect { described_class.new.perform(999_999) }
+        .to raise_error(ActiveRecord::RecordNotFound)
+    end
+  end
+
+  describe "retry configuration" do
+    it "retries on Faraday::TooManyRequestsError" do
+      rescues = described_class.rescue_handlers.map(&:first)
+      expect(rescues).to include("Faraday::TooManyRequestsError")
+    end
+
+    it "retries on Faraday::Error" do
+      rescues = described_class.rescue_handlers.map(&:first)
+      expect(rescues).to include("Faraday::Error")
+    end
+  end
+
   describe "state guard" do
     it "does nothing when the match is not matched? or pending_verification?" do
       record.update_columns(status: "waiting")
@@ -52,16 +59,12 @@ RSpec.describe AutoVerifyMatchJob, type: :job do
           { status: GameApi::BaseVerifier::STATUS_NOT_FOUND,
             details: { message: "none" }, raw_response: "[]", source: "chess_com_api" }
         )
-        # The match must transition from matched → pending_verification
         expect { described_class.new.perform(record.id) }
           .to change { record.reload.status }.from("matched").to("pending_verification")
       end
     end
   end
 
-  # -------------------------------------------------------------------
-  # STATUS_WINNER_FOUND branch
-  # -------------------------------------------------------------------
   describe "STATUS_WINNER_FOUND result" do
     let(:winner_result) do
       {
@@ -127,11 +130,27 @@ RSpec.describe AutoVerifyMatchJob, type: :job do
       expect(OracleSettlementJob).to have_received(:perform_later).with(record.id)
     end
 
+    it "calls Trust::ScoreCalculator for the winner" do
+      expect_any_instance_of(Trust::ScoreCalculator).to receive(:call) # rubocop:disable RSpec/AnyInstance
+      described_class.new.perform(record.id)
+    end
+
+    context "when winner_name differs in case (case-insensitive match)" do
+      let(:case_winner_result) do
+        winner_result.merge(winner_name: "MAGNUS")
+      end
+
+      before { allow(verifier).to receive(:verify).and_return(case_winner_result) }
+
+      it "still resolves the winner correctly" do
+        described_class.new.perform(record.id)
+        expect(record.reload.winner).to eq(creator_user)
+      end
+    end
+
     it "broadcasts match content" do
       allow(record).to receive(:broadcast_match_content)
       described_class.new.perform(record.id)
-      # broadcast is called on the reloaded match instance inside the job,
-      # so we verify it was called at least once on any Match instance
       expect(Match).to satisfy { Match.find(record.id).status == "verified" }
     end
 
@@ -165,9 +184,6 @@ RSpec.describe AutoVerifyMatchJob, type: :job do
     end
   end
 
-  # -------------------------------------------------------------------
-  # STATUS_DRAW branch
-  # -------------------------------------------------------------------
   describe "STATUS_DRAW result" do
     let(:draw_result) do
       {
@@ -215,9 +231,6 @@ RSpec.describe AutoVerifyMatchJob, type: :job do
     end
   end
 
-  # -------------------------------------------------------------------
-  # STATUS_NOT_FOUND branch
-  # -------------------------------------------------------------------
   describe "STATUS_NOT_FOUND result" do
     let(:not_found_result) do
       {
@@ -283,9 +296,6 @@ RSpec.describe AutoVerifyMatchJob, type: :job do
     end
   end
 
-  # -------------------------------------------------------------------
-  # STATUS_ERROR branch
-  # -------------------------------------------------------------------
   describe "STATUS_ERROR result" do
     let(:error_result) do
       {
@@ -379,9 +389,66 @@ RSpec.describe AutoVerifyMatchJob, type: :job do
     end
   end
 
-  # -------------------------------------------------------------------
-  # Provider routing
-  # -------------------------------------------------------------------
+  describe "unknown verifier status" do
+    before do
+      allow(verifier).to receive(:verify).and_return(
+        { status: "SOMETHING_UNEXPECTED", details: {}, raw_response: "", source: "chess_com_api" }
+      )
+    end
+
+    it "does not raise" do
+      expect { described_class.new.perform(record.id) }.not_to raise_error
+    end
+
+    it "logs an error" do
+      expect(Rails.logger).to receive(:error).with(/unknown verifier status/i)
+      described_class.new.perform(record.id)
+    end
+
+    it "does not change match status" do
+      expect { described_class.new.perform(record.id) }
+        .not_to change { record.reload.status }
+    end
+  end
+
+  describe "re-enqueue delays" do
+    context "NOT_FOUND re-enqueues with 3-minute delay" do
+      before do
+        allow(verifier).to receive(:verify).and_return(
+          { status: GameApi::BaseVerifier::STATUS_NOT_FOUND,
+            details: {}, raw_response: "[]", source: "chess_com_api" }
+        )
+      end
+
+      it "schedules retry with 3-minute wait" do
+        freeze_time do
+          described_class.new.perform(record.id, attempt: 1)
+          expect(AutoVerifyMatchJob).to have_been_enqueued
+            .with(record.id, attempt: 2)
+            .at(3.minutes.from_now)
+        end
+      end
+    end
+
+    context "ERROR re-enqueues with 1-minute delay" do
+      before do
+        allow(verifier).to receive(:verify).and_return(
+          { status: GameApi::BaseVerifier::STATUS_ERROR,
+            details: { message: "timeout" }, raw_response: "", source: "chess_com_api" }
+        )
+      end
+
+      it "schedules retry with 1-minute wait" do
+        freeze_time do
+          described_class.new.perform(record.id, attempt: 1)
+          expect(AutoVerifyMatchJob).to have_been_enqueued
+            .with(record.id, attempt: 2)
+            .at(1.minute.from_now)
+        end
+      end
+    end
+  end
+
   describe "build_verifier routing" do
     context "when game provider_type is 'supercell'" do
       let(:supercell_provider) { create(:provider, :supercell) }

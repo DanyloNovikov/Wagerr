@@ -48,6 +48,18 @@ RSpec.describe Starknet::Constants do
       it "rejects a plain decimal number" do
         expect(re).not_to match("1234567890")
       end
+
+      it "rejects an address with whitespace" do
+        expect(re).not_to match(" 0x1 ")
+      end
+
+      it "rejects uppercase 0X prefix" do
+        expect(re).not_to match("0X" + "a" * 10)
+      end
+
+      it "rejects an address embedded in other text" do
+        expect(re).not_to match("addr:0x1end")
+      end
     end
   end
 
@@ -92,6 +104,18 @@ RSpec.describe Starknet::Constants do
       it "rejects a bare domain with no scheme or slashes" do
         expect(re).not_to match("not a url")
       end
+
+      it "rejects a URL with query params" do
+        expect(re).not_to match("https://example.com?key=val")
+      end
+
+      it "rejects a URL with a fragment" do
+        expect(re).not_to match("https://example.com#section")
+      end
+    end
+
+    it "matches a URL with an IP address" do
+      expect(re).to match("http://192.168.1.1:8080/api")
     end
   end
 
@@ -136,6 +160,14 @@ RSpec.describe Starknet::Constants do
       it "rejects a purely decimal string" do
         expect(re).not_to match("12345")
       end
+
+      it "rejects bare 0x with no hex digits" do
+        expect(re).not_to match("0x")
+      end
+
+      it "matches uppercase 0X prefix (case-insensitive flag)" do
+        expect(re).to match("0X1abc")
+      end
     end
   end
 
@@ -176,6 +208,36 @@ RSpec.describe Starknet::Constants do
       it "rejects a hex-prefixed string" do
         expect(re).not_to match("0x1a2b")
       end
+
+      it "rejects a negative number" do
+        expect(re).not_to match("-1")
+      end
+
+      it "rejects a float" do
+        expect(re).not_to match("1.5")
+      end
+
+      it "rejects a number with spaces" do
+        expect(re).not_to match(" 123 ")
+      end
+    end
+  end
+
+  describe "path constants" do
+    it "defines STARKLI_PATH as an absolute path" do
+      expect(described_class::STARKLI_PATH).to start_with("/")
+    end
+
+    it "defines ACCOUNT_PATH as an absolute path" do
+      expect(described_class::ACCOUNT_PATH).to start_with("/")
+    end
+
+    it "STARKLI_PATH ends with starkli binary" do
+      expect(described_class::STARKLI_PATH).to end_with("/starkli")
+    end
+
+    it "ACCOUNT_PATH ends with account.json" do
+      expect(described_class::ACCOUNT_PATH).to end_with("/account.json")
     end
   end
 end

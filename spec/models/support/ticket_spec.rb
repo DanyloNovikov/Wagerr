@@ -6,9 +6,6 @@ RSpec.describe Support::Ticket, type: :model do
   let(:user) { create(:user) }
   let(:ticket) { create(:support_ticket, user: user) }
 
-  # ---------------------------------------------------------------------------
-  # Associations
-  # ---------------------------------------------------------------------------
   describe "associations" do
     it { is_expected.to belong_to(:user) }
     it { is_expected.to belong_to(:match).optional }
@@ -19,17 +16,27 @@ RSpec.describe Support::Ticket, type: :model do
                                             .inverse_of(:ticket) }
   end
 
-  # ---------------------------------------------------------------------------
-  # Validations
-  # ---------------------------------------------------------------------------
   describe "validations" do
     it { is_expected.to validate_presence_of(:subject) }
     it { is_expected.to validate_length_of(:subject).is_at_most(255) }
+
+    it "is valid with a 255-character subject" do
+      ticket = build(:support_ticket, subject: "A" * 255)
+      expect(ticket).to be_valid
+    end
+
+    it "is invalid with a 256-character subject" do
+      ticket = build(:support_ticket, subject: "A" * 256)
+      expect(ticket).not_to be_valid
+      expect(ticket.errors[:subject]).to be_present
+    end
+
+    it "is invalid with a blank subject" do
+      ticket = build(:support_ticket, subject: "")
+      expect(ticket).not_to be_valid
+    end
   end
 
-  # ---------------------------------------------------------------------------
-  # AASM state machine
-  # ---------------------------------------------------------------------------
   describe "AASM states" do
     it "starts in the open state" do
       expect(ticket).to be_open
@@ -45,6 +52,22 @@ RSpec.describe Support::Ticket, type: :model do
 
       context "when ticket is in_progress" do
         let(:ticket) { create(:support_ticket, :in_progress) }
+
+        it "raises AASM::InvalidTransition" do
+          expect { ticket.start! }.to raise_error(AASM::InvalidTransition)
+        end
+      end
+
+      context "when ticket is resolved" do
+        let(:ticket) { create(:support_ticket, :resolved) }
+
+        it "raises AASM::InvalidTransition" do
+          expect { ticket.start! }.to raise_error(AASM::InvalidTransition)
+        end
+      end
+
+      context "when ticket is closed" do
+        let(:ticket) { create(:support_ticket, :closed) }
 
         it "raises AASM::InvalidTransition" do
           expect { ticket.start! }.to raise_error(AASM::InvalidTransition)
@@ -103,6 +126,14 @@ RSpec.describe Support::Ticket, type: :model do
           expect(ticket).to be_closed
         end
       end
+
+      context "when ticket is already closed" do
+        let(:ticket) { create(:support_ticket, :closed) }
+
+        it "raises AASM::InvalidTransition" do
+          expect { ticket.close! }.to raise_error(AASM::InvalidTransition)
+        end
+      end
     end
 
     describe "event :reopen" do
@@ -140,9 +171,6 @@ RSpec.describe Support::Ticket, type: :model do
     end
   end
 
-  # ---------------------------------------------------------------------------
-  # Scopes
-  # ---------------------------------------------------------------------------
   describe ".active" do
     let!(:open_ticket)        { create(:support_ticket, status: "open") }
     let!(:in_progress_ticket) { create(:support_ticket, status: "in_progress") }
@@ -182,9 +210,6 @@ RSpec.describe Support::Ticket, type: :model do
     end
   end
 
-  # ---------------------------------------------------------------------------
-  # Instance methods
-  # ---------------------------------------------------------------------------
   describe "#accepting_messages?" do
     it "returns true when ticket is open" do
       expect(ticket.accepting_messages?).to be true
@@ -206,9 +231,6 @@ RSpec.describe Support::Ticket, type: :model do
     end
   end
 
-  # ---------------------------------------------------------------------------
-  # DB-level: optional match association
-  # ---------------------------------------------------------------------------
   describe "match association" do
     it "can be created without a match" do
       expect(create(:support_ticket)).to be_persisted
@@ -220,6 +242,33 @@ RSpec.describe Support::Ticket, type: :model do
       match = create(:match, game: game, token: token)
       ticket = create(:support_ticket, match: match)
       expect(ticket.match).to eq(match)
+    end
+  end
+
+  describe "one active ticket per user constraint" do
+    it "allows a second ticket once the first is closed" do
+      first = create(:support_ticket, user: user, subject: "First issue")
+      first.close!
+      second = create(:support_ticket, user: user, subject: "Second issue")
+      expect(second).to be_persisted
+    end
+
+    it "prevents two active tickets for the same user" do
+      create(:support_ticket, user: user, subject: "First issue")
+      expect {
+        create(:support_ticket, user: user, subject: "Second issue")
+      }.to raise_error(ActiveRecord::RecordNotUnique)
+    end
+  end
+
+  describe ".active scope count" do
+    it "returns only open and in_progress tickets" do
+      create(:support_ticket, status: "open")
+      create(:support_ticket, status: "in_progress")
+      create(:support_ticket, status: "resolved")
+      create(:support_ticket, status: "closed")
+
+      expect(described_class.active.count).to eq(2)
     end
   end
 end

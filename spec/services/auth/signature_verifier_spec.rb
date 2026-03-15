@@ -3,8 +3,6 @@
 require "rails_helper"
 
 RSpec.describe Auth::SignatureVerifier do
-  # A valid Starknet felt: non-zero hex string that fits within the field prime.
-  # Using a realistic 63-hex-digit value (well under the 252-bit prime).
   let(:valid_felt_r) { "0x06d24e2c7a5e6a3b3ac4d84c9e8f1b2a3c4d5e6f7a8b9c0d1e2f3a4b5c6d7e8" }
   let(:valid_felt_s) { "0x01a2b3c4d5e6f7a8b9c0d1e2f3a4b5c6d7e8f9a0b1c2d3e4f5a6b7c8d9e0f1a" }
   let(:address) { "0x049d36570d4e46f48e99674bd3fcc84644ddd6b96f7c741b1562b82f9e004dc7" }
@@ -20,7 +18,6 @@ RSpec.describe Auth::SignatureVerifier do
 
   describe "#call" do
     context "in test environment" do
-      # All non-production tests run without the NotImplementedError guard.
 
       context "with a valid ArgentX signature [r, s]" do
         it "returns true" do
@@ -31,9 +28,6 @@ RSpec.describe Auth::SignatureVerifier do
       end
 
       context "with a valid Braavos signature [sig_type, r, s, ...]" do
-        # Braavos prepends a sig_type integer before r and s.
-        # sig_type itself may not be a valid felt (e.g. "1"), so the verifier
-        # tries both (sig[0], sig[1]) and (sig[1], sig[2]).
         it "returns true when r and s are at positions 1 and 2" do
           sig_type = "1"
           extra    = "0x0000000000000000000000000000000000000000000000000000000000000000"
@@ -75,7 +69,6 @@ RSpec.describe Auth::SignatureVerifier do
       end
 
       context "when both candidate pairs contain zero felts" do
-        # "0x0" is explicitly rejected by Starknet::Validations.valid_felt?.
         it "returns false when r is the zero felt (hex)" do
           expect(verifier(signature: [ "0x0", valid_felt_s ]).call).to be false
         end
@@ -93,9 +86,36 @@ RSpec.describe Auth::SignatureVerifier do
         end
       end
 
+      context "with Braavos decimal r/s (both non-hex)" do
+        let(:decimal_r) { "123456789012345678901234567890" }
+        let(:decimal_s) { "987654321098765432109876543210" }
+
+        it "returns true when sig_type + decimal r + decimal s" do
+          result = verifier(signature: [ "1", decimal_r, decimal_s ]).call
+          expect(result).to be true
+        end
+      end
+
+      context "with a very long signature array" do
+        it "returns true as long as first two elements are valid" do
+          extras = Array.new(5, "0x0")
+          result = verifier(signature: [ valid_felt_r, valid_felt_s ] + extras).call
+          expect(result).to be true
+        end
+      end
+
+      context "with nil elements in signature array" do
+        it "returns false for [nil, nil]" do
+          expect(verifier(signature: [ nil, nil ]).call).to be false
+        end
+
+        it "returns false for [valid_r, nil]" do
+          expect(verifier(signature: [ valid_felt_r, nil ]).call).to be false
+        end
+      end
+
       context "when felts have invalid format" do
         it "returns false when r is a non-prefixed decimal zero" do
-          # "0" is rejected: valid_felt? returns false for "0"
           expect(verifier(signature: [ "0", valid_felt_s ]).call).to be false
         end
 
@@ -120,6 +140,17 @@ RSpec.describe Auth::SignatureVerifier do
         expect {
           verifier(signature: [ valid_felt_r, valid_felt_s ]).call
         }.to raise_error(NotImplementedError, /not implemented for production/)
+      end
+    end
+
+    context "address and message are not validated in test env" do
+      it "returns true regardless of address value" do
+        v = described_class.new(
+          starknet_address: "0x0",
+          signature: [ valid_felt_r, valid_felt_s ],
+          expected_message: "anything"
+        )
+        expect(v.call).to be true
       end
     end
   end

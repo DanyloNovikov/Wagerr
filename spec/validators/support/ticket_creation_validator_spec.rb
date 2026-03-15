@@ -7,7 +7,6 @@ RSpec.describe Support::TicketCreationValidator do
 
   let(:user) { create(:user) }
 
-  # Build params that pass every rule
   def valid_params(overrides = {})
     {
       user: user,
@@ -24,9 +23,6 @@ RSpec.describe Support::TicketCreationValidator do
       end
     end
 
-    # -------------------------------------------------------------------------
-    # Authentication rule — raises immediately (guard)
-    # -------------------------------------------------------------------------
     context "when user is nil" do
       it "raises ValidationError with base authentication message" do
         expect { validator.validate!(valid_params(user: nil)) }
@@ -36,9 +32,6 @@ RSpec.describe Support::TicketCreationValidator do
       end
     end
 
-    # -------------------------------------------------------------------------
-    # One active ticket limit rule
-    # -------------------------------------------------------------------------
     context "when user already has an open ticket" do
       before { create(:support_ticket, user: user, status: "open") }
 
@@ -77,9 +70,6 @@ RSpec.describe Support::TicketCreationValidator do
       end
     end
 
-    # -------------------------------------------------------------------------
-    # Subject presence rule
-    # -------------------------------------------------------------------------
     context "when subject is nil" do
       it "raises ValidationError for missing subject" do
         expect { validator.validate!(valid_params(subject: nil)) }
@@ -98,9 +88,6 @@ RSpec.describe Support::TicketCreationValidator do
       end
     end
 
-    # -------------------------------------------------------------------------
-    # Subject length rule (min: 5, max: 255)
-    # -------------------------------------------------------------------------
     context "when subject is shorter than 5 characters" do
       it "raises ValidationError with the length message" do
         expect { validator.validate!(valid_params(subject: "Hi")) }
@@ -131,9 +118,6 @@ RSpec.describe Support::TicketCreationValidator do
       end
     end
 
-    # -------------------------------------------------------------------------
-    # initial_body presence and length rules
-    # -------------------------------------------------------------------------
     context "when initial_body is nil" do
       it "raises ValidationError for missing message body" do
         expect { validator.validate!(valid_params(initial_body: nil)) }
@@ -152,9 +136,6 @@ RSpec.describe Support::TicketCreationValidator do
       end
     end
 
-    # -------------------------------------------------------------------------
-    # match_id rule — must belong to the authenticated user
-    # -------------------------------------------------------------------------
     context "when match_id is nil" do
       it "does not raise" do
         expect { validator.validate!(valid_params(match_id: nil)) }.not_to raise_error
@@ -213,7 +194,6 @@ RSpec.describe Support::TicketCreationValidator do
       expect(validator.errors[:subject]).to eq("Subject is required")
     end
 
-    # The guard rule raises immediately even in #valid? when user is nil
     it "propagates ValidationError when user is nil (guard rule raises early)" do
       expect { validator.valid?(valid_params(user: nil)) }
         .to raise_error(BaseValidator::ValidationError)

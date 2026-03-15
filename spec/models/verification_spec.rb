@@ -17,7 +17,6 @@ RSpec.describe Verification, type: :model do
   describe "status inclusion" do
     %w[pending processing confirmed rejected error].each do |valid_status|
       it "accepts '#{valid_status}' as a valid status" do
-        # confirmed requires winner_user per DB constraint — use the :confirmed trait
         verification = valid_status == "confirmed" ? build(:verification, :confirmed) : build(:verification, status: valid_status)
 
         expect(verification).to be_valid
@@ -78,6 +77,53 @@ RSpec.describe Verification, type: :model do
       verification = build(:verification, winner_user: winner)
 
       expect(verification).to be_valid
+    end
+  end
+
+  describe "defaults" do
+    it "defaults status to pending" do
+      verification = described_class.new
+      expect(verification.status).to eq("pending")
+    end
+  end
+
+  describe "optional fields" do
+    let(:verification) { create(:verification) }
+
+    it "stores and retrieves source" do
+      verification.update!(source: "chess_com_api")
+      expect(verification.reload.source).to eq("chess_com_api")
+    end
+
+    it "stores and retrieves error_message" do
+      verification.update!(error_message: "API timeout")
+      expect(verification.reload.error_message).to eq("API timeout")
+    end
+
+    it "stores and retrieves raw_ai_response" do
+      verification.update!(raw_ai_response: '{"game":"data"}')
+      expect(verification.reload.raw_ai_response).to eq('{"game":"data"}')
+    end
+
+    it "stores and retrieves winner_detected" do
+      verification.update!(winner_detected: "Magnus")
+      expect(verification.reload.winner_detected).to eq("Magnus")
+    end
+
+    it "stores and retrieves verified_at" do
+      now = Time.current
+      verification.update!(verified_at: now)
+      expect(verification.reload.verified_at).to be_within(1.second).of(now)
+    end
+  end
+
+  describe "multiple verifications per match" do
+    it "allows multiple verifications for the same match" do
+      match = create(:match)
+      v1 = create(:verification, match: match, status: "rejected")
+      v2 = create(:verification, :confirmed, match: match)
+      expect(match.verifications.count).to eq(2)
+      expect(match.verifications).to include(v1, v2)
     end
   end
 end

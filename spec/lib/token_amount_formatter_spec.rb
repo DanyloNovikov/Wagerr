@@ -52,20 +52,15 @@ RSpec.describe TokenAmountFormatter do
 
     context "with trailing zero stripping" do
       it "strips trailing zeros from the decimal part by default" do
-        # 1.10 ETH → "1.1 ETH"
         expect(described_class.display(1_100_000_000_000_000_000, symbol: "ETH")).to eq("1.1 ETH")
       end
 
       it "does not strip trailing zeros when strip_trailing_zeros: false" do
-        # 1_000_000_000_000_000_000 wei = 1.0 ETH.
-        # BigDecimal("1.0").to_s("F") => "1.0", so the decimal point and zero are preserved.
-        # With strip_trailing_zeros: true the output is "1 ETH" (zero and dot removed).
         result = described_class.display(1_000_000_000_000_000_000, symbol: "ETH", strip_trailing_zeros: false)
         expect(result).to eq("1.0 ETH")
       end
 
       it "does not append a trailing decimal point after stripping" do
-        # whole number — should be "1 ETH" not "1. ETH"
         result = described_class.display(1_000_000_000_000_000_000, symbol: "ETH")
         expect(result).not_to include(".")
       end
@@ -74,6 +69,58 @@ RSpec.describe TokenAmountFormatter do
     context "with a string wei amount (as stored in DB)" do
       it "accepts a string representation of the amount" do
         expect(described_class.display("500000000000000000", symbol: "ETH")).to eq("0.5 ETH")
+      end
+    end
+
+    context "with very small amounts" do
+      it "formats 1 wei as full decimal" do
+        expect(described_class.display(1, symbol: "ETH")).to eq("0.000000000000000001 ETH")
+      end
+
+      it "formats 10 wei correctly" do
+        expect(described_class.display(10, symbol: "ETH")).to eq("0.00000000000000001 ETH")
+      end
+    end
+
+    context "with very large amounts" do
+      it "formats 1000 ETH" do
+        expect(described_class.display("1000000000000000000000", symbol: "ETH")).to eq("1000 ETH")
+      end
+
+      it "preserves precision for large wei values that lose precision in Float" do
+        wei = "9999999999999999999"
+        result = described_class.display(wei, symbol: "ETH")
+        expect(result).to eq("9.999999999999999999 ETH")
+      end
+    end
+
+    context "with nil input" do
+      it "treats nil as zero" do
+        expect(described_class.display(nil, symbol: "ETH")).to eq("0 ETH")
+      end
+    end
+
+    context "with decimals: 0" do
+      it "returns the raw integer amount" do
+        expect(described_class.display(42, decimals: 0, symbol: "WEI")).to eq("42 WEI")
+      end
+    end
+
+    context "with default symbol" do
+      it "uses TOKEN when symbol is not specified" do
+        expect(described_class.display(1_000_000_000_000_000_000)).to eq("1 TOKEN")
+      end
+    end
+
+    context "strip_trailing_zeros: false with fractional amount" do
+      it "preserves trailing zeros in the decimal part" do
+        result = described_class.display(1_100_000_000_000_000_000, symbol: "ETH", strip_trailing_zeros: false)
+        expect(result).to eq("1.1 ETH")
+      end
+
+      it "preserves .0 for whole number" do
+        result = described_class.display(2_000_000_000_000_000_000, symbol: "ETH", strip_trailing_zeros: false)
+        expect(result).to eq("2.0 ETH")
       end
     end
   end

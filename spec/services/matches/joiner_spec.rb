@@ -104,5 +104,50 @@ RSpec.describe Matches::Joiner do
         ).call
       }.to raise_error(AASM::InvalidTransition)
     end
+
+    it "returns the match" do
+      result = described_class.new(
+        user: challenger, match: match, in_game_name: "Challenger#456"
+      ).call
+
+      expect(result).to eq(match)
+    end
+
+    it "defaults challenger deposited to false" do
+      described_class.new(
+        user: challenger, match: match, in_game_name: "Challenger#456"
+      ).call
+
+      expect(match.match_players.find_by(role: "challenger").deposited).to be false
+    end
+
+    it "raises ValidationError if user is banned" do
+      challenger.update!(banned: true)
+
+      expect {
+        described_class.new(
+          user: challenger, match: match, in_game_name: "Banned#456"
+        ).call
+      }.to raise_error(BaseValidator::ValidationError)
+    end
+
+    it "raises ValidationError if in_game_name is blank" do
+      expect {
+        described_class.new(
+          user: challenger, match: match, in_game_name: ""
+        ).call
+      }.to raise_error(BaseValidator::ValidationError)
+    end
+
+    it "raises when match is already full" do
+      create(:match_player, match: match, user: create(:user), role: "challenger")
+      match.join_match!
+
+      expect {
+        described_class.new(
+          user: challenger, match: match, in_game_name: "Third#789"
+        ).call
+      }.to raise_error(BaseValidator::ValidationError)
+    end
   end
 end

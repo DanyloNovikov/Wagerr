@@ -3,9 +3,6 @@
 require "rails_helper"
 
 RSpec.describe InviteCodeGenerator do
-  # ---------------------------------------------------------------------------
-  # CODE_FORMAT constant
-  # ---------------------------------------------------------------------------
 
   describe "CODE_FORMAT" do
     subject(:re) { described_class::CODE_FORMAT }
@@ -41,14 +38,24 @@ RSpec.describe InviteCodeGenerator do
     it "rejects codes containing special characters" do
       expect(re).not_to match("ABCD-123")
     end
+
+    it "rejects mixed-case codes" do
+      expect(re).not_to match("AbCd1234")
+    end
+
+    it "rejects codes with surrounding whitespace" do
+      expect(re).not_to match(" ABCD1234 ")
+    end
   end
 
-  # ---------------------------------------------------------------------------
-  # .generate_unique
-  # ---------------------------------------------------------------------------
+  describe "CODE_LENGTH" do
+    it "equals 8" do
+      expect(described_class::CODE_LENGTH).to eq(8)
+    end
+  end
+
 
   describe ".generate_unique" do
-    # Use the Match model as a real model_class (it has an invite_code column).
 
     it "returns an 8-character uppercase alphanumeric string" do
       code = described_class.generate_unique(Match)
@@ -61,14 +68,12 @@ RSpec.describe InviteCodeGenerator do
     end
 
     it "retries until a unique code is found when a collision occurs" do
-      # Force two collisions then allow a unique code on the third attempt.
       collision_code = "AAAAAAAA"
       unique_code = "BBBBBBBB"
 
       allow(SecureRandom).to receive(:alphanumeric).with(8)
         .and_return(collision_code, collision_code, unique_code)
 
-      # Make it look like collision_code already exists.
       allow(Match).to receive(:exists?).with(invite_code: "AAAAAAAA").and_return(true)
       allow(Match).to receive(:exists?).with(invite_code: "BBBBBBBB").and_return(false)
 
@@ -79,6 +84,22 @@ RSpec.describe InviteCodeGenerator do
     it "returns immediately when the first candidate is unique" do
       expect(SecureRandom).to receive(:alphanumeric).with(8).once.and_call_original
       described_class.generate_unique(Match)
+    end
+
+    it "works with Tournament model as well" do
+      code = described_class.generate_unique(Tournament)
+      expect(code).to match(described_class::CODE_FORMAT)
+    end
+
+    it "always returns an uppercased code" do
+      allow(SecureRandom).to receive(:alphanumeric).with(8).and_return("abcd1234")
+      code = described_class.generate_unique(Match)
+      expect(code).to eq("ABCD1234")
+    end
+
+    it "generates different codes on successive calls" do
+      codes = Array.new(5) { described_class.generate_unique(Match) }
+      expect(codes.uniq.size).to eq(5)
     end
   end
 end

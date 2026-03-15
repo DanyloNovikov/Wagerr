@@ -4,11 +4,8 @@ require "rails_helper"
 
 RSpec.describe ApplicationCable::Connection, type: :channel do
   let(:user)      { create(:user) }
-  let(:jwt_token) { Auth::TokenIssuer.new(user: user).call }
+  let(:jwt_token) { jwt_token_for(user) }
 
-  # ---------------------------------------------------------------------------
-  # JWT user authentication
-  # ---------------------------------------------------------------------------
   describe "when a valid JWT token is provided" do
     it "connects and identifies current_user" do
       connect "/cable?token=#{jwt_token}"
@@ -36,7 +33,6 @@ RSpec.describe ApplicationCable::Connection, type: :channel do
 
   describe "when an expired JWT token is provided" do
     let(:expired_token) do
-      # Travel far enough into the past that the 24h expiry has passed
       travel_to(25.hours.ago) { Auth::TokenIssuer.new(user: user).call }
     end
 
@@ -46,9 +42,31 @@ RSpec.describe ApplicationCable::Connection, type: :channel do
     end
   end
 
-  # ---------------------------------------------------------------------------
-  # Warden admin user authentication
-  # ---------------------------------------------------------------------------
+  describe "when a JWT token references a deleted user" do
+    let(:token_for_deleted_user) { Auth::TokenIssuer.new(user: user).call }
+
+    before { user.destroy! }
+
+    it "rejects the connection" do
+      expect { connect "/cable?token=#{token_for_deleted_user}" }
+        .to raise_error(ActionCable::Connection::Authorization::UnauthorizedError)
+    end
+  end
+
+  describe "when the token param is an empty string" do
+    it "rejects the connection" do
+      expect { connect "/cable?token=" }
+        .to raise_error(ActionCable::Connection::Authorization::UnauthorizedError)
+    end
+  end
+
+  describe "when the token is malformed garbage" do
+    it "rejects the connection" do
+      expect { connect "/cable?token=aaaa.bbbb.not-base64-!!!" }
+        .to raise_error(ActionCable::Connection::Authorization::UnauthorizedError)
+    end
+  end
+
   describe "when a valid admin_user warden session exists" do
     let(:admin_user) { create(:admin_user) }
     let(:warden_mock) { instance_double(Warden::Proxy) }
@@ -60,6 +78,24 @@ RSpec.describe ApplicationCable::Connection, type: :channel do
     it "connects and identifies current_admin_user" do
       connect "/cable", env: { "warden" => warden_mock }
       expect(connection.current_admin_user).to eq(admin_user)
+    end
+
+    it "leaves current_user nil" do
+      connect "/cable", env: { "warden" => warden_mock }
+      expect(connection.current_user).to be_nil
+    end
+  end
+
+  describe "when warden exists but returns nil for admin_user" do
+    let(:warden_mock) { instance_double(Warden::Proxy) }
+
+    before do
+      allow(warden_mock).to receive(:user).with(:admin_user).and_return(nil)
+    end
+
+    it "rejects the connection" do
+      expect { connect "/cable", env: { "warden" => warden_mock } }
+        .to raise_error(ActionCable::Connection::Authorization::UnauthorizedError)
     end
   end
 

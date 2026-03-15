@@ -83,11 +83,28 @@ RSpec.describe Auth::TokenIssuer do
 
     it "uses HS256 algorithm" do
       header_b64 = token.split(".").first
-      # JWT header is base64url-encoded; pad to multiple of 4 for decode
       padding    = "=" * ((4 - header_b64.length % 4) % 4)
       header     = JSON.parse(Base64.urlsafe_decode64(header_b64 + padding))
 
       expect(header["alg"]).to eq("HS256")
+    end
+
+    it "has EXPIRY constant of 24 hours" do
+      expect(described_class::EXPIRY).to eq(24.hours)
+    end
+
+    it "produces different tokens for different users" do
+      user2 = create(:user)
+      token2 = described_class.new(user: user2).call
+      expect(token).not_to eq(token2)
+    end
+
+    it "produces different tokens for the same user at different times" do
+      token1 = nil
+      token2 = nil
+      freeze_time { token1 = described_class.new(user: user).call }
+      travel_to(1.second.from_now) { token2 = described_class.new(user: user).call }
+      expect(token1).not_to eq(token2)
     end
   end
 end

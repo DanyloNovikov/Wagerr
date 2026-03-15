@@ -42,5 +42,51 @@ RSpec.describe TournamentParticipant, type: :model do
 
       expect(participant_b).to be_valid
     end
+
+    it "rejects blank in_game_name" do
+      participant = build(:tournament_participant, in_game_name: "")
+      expect(participant).not_to be_valid
+    end
+  end
+
+  describe "defaults" do
+    it "defaults deposited to false" do
+      participant = described_class.new
+      expect(participant.deposited).to be false
+    end
+
+    it "defaults seed to nil" do
+      participant = described_class.new
+      expect(participant.seed).to be_nil
+    end
+
+    it "defaults eliminated_at_round to nil" do
+      participant = described_class.new
+      expect(participant.eliminated_at_round).to be_nil
+    end
+  end
+
+  describe "optional fields" do
+    let(:participant) { create(:tournament_participant) }
+
+    it "can set and read seed" do
+      participant.update!(seed: 3)
+      expect(participant.reload.seed).to eq(3)
+    end
+
+    it "can set and read eliminated_at_round" do
+      participant.update!(eliminated_at_round: 2)
+      expect(participant.reload.eliminated_at_round).to eq(2)
+    end
+
+    it "can set and read deposit_tx_hash" do
+      participant.update!(deposit_tx_hash: "0xdeposit123")
+      expect(participant.reload.deposit_tx_hash).to eq("0xdeposit123")
+    end
+
+    it "can mark as deposited" do
+      participant.update!(deposited: true)
+      expect(participant.reload.deposited).to be true
+    end
   end
 end

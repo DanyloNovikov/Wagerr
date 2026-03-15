@@ -88,4 +88,69 @@ RSpec.describe TournamentMatch, type: :model do
       expect { tm.fill_player_slot!(extra) }.to raise_error(RuntimeError, /Both player slots already filled/)
     end
   end
+
+  describe "defaults" do
+    it "defaults bye to false" do
+      tm = described_class.new
+      expect(tm.bye).to be false
+    end
+  end
+
+  describe "bye matches" do
+    let(:tournament) { create(:tournament) }
+    let(:p1) { create(:tournament_participant, tournament: tournament) }
+
+    it "can be marked as a bye" do
+      tm = create(:tournament_match, tournament: tournament, bye: true,
+                  player1_participant: p1)
+      expect(tm.bye).to be true
+    end
+  end
+
+  describe "winner_participant" do
+    let(:tournament) { create(:tournament) }
+    let(:p1) { create(:tournament_participant, tournament: tournament) }
+    let(:p2) { create(:tournament_participant, tournament: tournament) }
+
+    it "can be set to track the winner" do
+      tm = create(:tournament_match, tournament: tournament,
+                  player1_participant: p1, player2_participant: p2)
+      tm.update!(winner_participant: p1)
+      expect(tm.reload.winner_participant).to eq(p1)
+    end
+  end
+
+  describe "previous_matches relationship" do
+    let(:tournament) { create(:tournament) }
+
+    it "returns matches that feed into this match" do
+      final = create(:tournament_match, tournament: tournament, round_number: 2, slot_number: 1)
+      semi1 = create(:tournament_match, tournament: tournament, round_number: 1, slot_number: 1, next_match: final)
+      semi2 = create(:tournament_match, tournament: tournament, round_number: 1, slot_number: 2, next_match: final)
+
+      expect(final.previous_matches).to contain_exactly(semi1, semi2)
+    end
+
+    it "returns empty for round-1 matches" do
+      tm = create(:tournament_match, tournament: tournament, round_number: 1, slot_number: 1)
+      expect(tm.previous_matches).to be_empty
+    end
+  end
+
+  describe "match association" do
+    let(:tournament) { create(:tournament) }
+
+    it "can link to an actual Match record" do
+      game = create(:game)
+      token = create(:token)
+      match = create(:match, game: game, token: token)
+      tm = create(:tournament_match, tournament: tournament, match: match)
+      expect(tm.reload.match).to eq(match)
+    end
+
+    it "allows nil match (before match is created)" do
+      tm = create(:tournament_match, tournament: tournament, match: nil)
+      expect(tm.match).to be_nil
+    end
+  end
 end

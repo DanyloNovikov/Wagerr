@@ -36,7 +36,6 @@ RSpec.describe Tournaments::Creator do
     end
 
     it "calculates total_rounds from max_participants" do
-      # 4 participants → log2(4) = 2 rounds
       tournament = call_service(max_participants: 4)
       expect(tournament.total_rounds).to eq(2)
     end
@@ -146,8 +145,6 @@ RSpec.describe Tournaments::Creator do
       end
 
       it "does not call broadcast_prepend_to when the tournament is private" do
-        # TournamentBroadcastable#broadcast_lobby_prepend returns early when private? is true,
-        # so broadcast_prepend_to must never be invoked.
         expect_any_instance_of(Tournament).not_to receive(:broadcast_prepend_to) # rubocop:disable RSpec/AnyInstance
         call_service(private_tournament: true)
       end

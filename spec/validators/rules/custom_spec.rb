@@ -51,5 +51,10 @@ RSpec.describe Rules::Custom do
       rule.call({ banned: false }, errors)
       expect(errors).to be_empty
     end
+
+    it "raises NoMethodError when no block is given" do
+      rule = described_class.new
+      expect { rule.call({}, {}) }.to raise_error(NoMethodError)
+    end
   end
 end

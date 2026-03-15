@@ -69,5 +69,21 @@ RSpec.describe Support::MessageSerializer do
       expect(result.size).to eq(2)
       expect(result.first).to include(:id, :body, :from_admin)
     end
+
+    it "returns an empty array for empty input" do
+      expect(described_class.many([])).to eq([])
+    end
+  end
+
+  describe "edge cases" do
+    context "when user has no nickname" do
+      let(:no_nick_user) { create(:user, nickname: nil) }
+      let(:message) { create(:support_message, ticket: ticket, sender: no_nick_user, body: "Help") }
+
+      it "uses abbreviated address as sender" do
+        result = described_class.new(message).as_json
+        expect(result[:sender]).to eq(no_nick_user.abbreviated_address)
+      end
+    end
   end
 end

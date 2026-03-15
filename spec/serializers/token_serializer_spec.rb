@@ -65,5 +65,44 @@ RSpec.describe TokenSerializer do
       codes = result.map { |h| h[:code] }
       expect(codes).to contain_exactly("STRK", "ETH")
     end
+
+    it "returns an empty array for empty input" do
+      expect(described_class.many([])).to eq([])
+    end
+  end
+
+  describe "with USDC token (6 decimals)" do
+    let(:usdc) { create(:token, :usdc) }
+
+    it "serializes decimals as 6" do
+      result = described_class.new(usdc).as_json
+      expect(result[:decimals]).to eq(6)
+    end
+
+    it "serializes code as USDC" do
+      result = described_class.new(usdc).as_json
+      expect(result[:code]).to eq("USDC")
+    end
+  end
+
+  describe "token without logo_url" do
+    let(:no_logo) { create(:token, logo_url: nil) }
+
+    it "serializes logo_url as nil" do
+      result = described_class.new(no_logo).as_json
+      expect(result[:logo_url]).to be_nil
+    end
+  end
+
+  describe "#compact values" do
+    it "returns correct contract_address" do
+      result = serializer.compact
+      expect(result[:contract_address]).to eq(token.contract_address)
+    end
+
+    it "returns correct code" do
+      result = serializer.compact
+      expect(result[:code]).to eq(token.code)
+    end
   end
 end

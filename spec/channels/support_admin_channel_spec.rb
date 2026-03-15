@@ -11,9 +11,6 @@ RSpec.describe SupportAdminChannel, type: :channel do
     allow(ActionCable.server).to receive(:broadcast)
   end
 
-  # ---------------------------------------------------------------------------
-  # #subscribed
-  # ---------------------------------------------------------------------------
   describe "#subscribed" do
     context "when connected as an admin user" do
       before { stub_connection(current_user: nil, current_admin_user: admin_user) }
@@ -37,11 +34,28 @@ RSpec.describe SupportAdminChannel, type: :channel do
         expect(subscription).to be_rejected
       end
     end
+
+    context "when neither user nor admin is present" do
+      before { stub_connection(current_user: nil, current_admin_user: nil) }
+
+      it "rejects the subscription" do
+        subscribe
+        expect(subscription).to be_rejected
+      end
+    end
   end
 
-  # ---------------------------------------------------------------------------
-  # #reply
-  # ---------------------------------------------------------------------------
+  describe "#unsubscribed" do
+    before do
+      stub_connection(current_user: nil, current_admin_user: admin_user)
+      subscribe
+    end
+
+    it "does not raise" do
+      expect { subscription.unsubscribe_from_channel }.not_to raise_error
+    end
+  end
+
   describe "#reply" do
     before do
       stub_connection(current_user: nil, current_admin_user: admin_user)
@@ -116,6 +130,43 @@ RSpec.describe SupportAdminChannel, type: :channel do
         expect {
           perform :reply, ticket_id: ticket.id, body: "A" * 4001
         }.not_to change(Support::Message, :count)
+      end
+    end
+
+    context "when ticket_id is nil" do
+      it "transmits a ticket-not-found error" do
+        perform :reply, ticket_id: nil, body: "Some reply."
+        expect(transmissions.last).to include("error" => "Ticket not found")
+      end
+    end
+
+    context "when body is nil (missing key)" do
+      it "transmits a blank-body error" do
+        perform :reply, ticket_id: ticket.id
+        expect(transmissions.last).to include("error" => "Body cannot be blank")
+      end
+    end
+
+    context "when body is exactly 4000 characters" do
+      it "creates the message successfully" do
+        expect {
+          perform :reply, ticket_id: ticket.id, body: "A" * 4000
+        }.to change(Support::Message, :count).by(1)
+      end
+    end
+
+    context "when the ticket is in_progress" do
+      let(:ticket) { create(:support_ticket, user: user, status: "in_progress") }
+
+      it "creates a message" do
+        expect {
+          perform :reply, ticket_id: ticket.id, body: "Following up."
+        }.to change(Support::Message, :count).by(1)
+      end
+
+      it "does not change ticket status" do
+        perform :reply, ticket_id: ticket.id, body: "Following up."
+        expect(ticket.reload).to be_in_progress
       end
     end
 

@@ -3,9 +3,6 @@
 require "rails_helper"
 
 RSpec.describe OracleSettlementJob, type: :job do
-  # -------------------------------------------------------------------
-  # Setup — a verified match with a winner
-  # -------------------------------------------------------------------
   let!(:token)       { create(:token) }
   let(:game)         { create(:game) }
   let(:winner_user)  { create(:user) }
@@ -27,12 +24,27 @@ RSpec.describe OracleSettlementJob, type: :job do
     allow_any_instance_of(Match).to receive(:broadcast_match_content) # rubocop:disable RSpec/AnyInstance
   end
 
-  # -------------------------------------------------------------------
-  # Happy path
-  # -------------------------------------------------------------------
+  describe "when match_id does not exist" do
+    it "raises ActiveRecord::RecordNotFound" do
+      expect { described_class.new.perform(999_999) }
+        .to raise_error(ActiveRecord::RecordNotFound)
+    end
+  end
+
+  describe "retry configuration" do
+    it "retries on TransactionError" do
+      rescues = described_class.rescue_handlers.map(&:first)
+      expect(rescues).to include("Starknet::TransactionSender::TransactionError")
+    end
+
+    it "retries on StandardError" do
+      rescues = described_class.rescue_handlers.map(&:first)
+      expect(rescues).to include("StandardError")
+    end
+  end
+
   describe "happy path" do
     it "creates an OracleTransaction with action settle_winner and status pending" do
-      # We capture the transaction before it gets updated to confirmed
       oracle_tx = nil
       allow(OracleTransaction).to receive(:create!).and_wrap_original do |m, **attrs|
         oracle_tx = m.call(**attrs)
@@ -68,6 +80,21 @@ RSpec.describe OracleSettlementJob, type: :job do
         .to change { record.reload.status }.from("verified").to("settled")
     end
 
+    it "stores the winner address in the OracleTransaction payload" do
+      described_class.new.perform(record.id)
+      expect(OracleTransaction.last.payload).to include("winner" => winner_user.starknet_address)
+    end
+
+    it "sets completed_at on the match" do
+      described_class.new.perform(record.id)
+      expect(record.reload.completed_at).to be_present
+    end
+
+    it "broadcasts match content" do
+      expect_any_instance_of(Match).to receive(:broadcast_match_content) # rubocop:disable RSpec/AnyInstance
+      described_class.new.perform(record.id)
+    end
+
     it "links the OracleTransaction to the most recent Verification" do
       verification = create(:verification, :confirmed, match: record, winner_user: winner_user)
       described_class.new.perform(record.id)
@@ -76,15 +103,14 @@ RSpec.describe OracleSettlementJob, type: :job do
     end
   end
 
-  # -------------------------------------------------------------------
-  # State guards
-  # -------------------------------------------------------------------
   describe "state guards" do
-    context "when match is not verified" do
-      it "does nothing" do
-        record.update_columns(status: "settled")
-        expect(Starknet::TransactionSender).not_to receive(:new)
-        described_class.new.perform(record.id)
+    %w[waiting pending_deposits matched pending_verification settled cancelled disputed].each do |bad_status|
+      context "when match status is #{bad_status}" do
+        it "does nothing" do
+          record.update_columns(status: bad_status)
+          expect(Starknet::TransactionSender).not_to receive(:new)
+          described_class.new.perform(record.id)
+        end
       end
     end
 
@@ -97,9 +123,6 @@ RSpec.describe OracleSettlementJob, type: :job do
     end
   end
 
-  # -------------------------------------------------------------------
-  # Idempotency guard
-  # -------------------------------------------------------------------
   describe "idempotency guard" do
     context "when a pending OracleTransaction already exists" do
       before do
@@ -140,9 +163,6 @@ RSpec.describe OracleSettlementJob, type: :job do
     end
   end
 
-  # -------------------------------------------------------------------
-  # TransactionError handling
-  # -------------------------------------------------------------------
   describe "TransactionSender::TransactionError handling" do
     before do
       allow(sender).to receive(:settle_match)
@@ -170,9 +190,6 @@ RSpec.describe OracleSettlementJob, type: :job do
     end
   end
 
-  # -------------------------------------------------------------------
-  # RpcError handling
-  # -------------------------------------------------------------------
   describe "ApiClients::StarknetRpc::RpcError handling" do
     before do
       allow(sender).to receive(:settle_match)
@@ -190,9 +207,6 @@ RSpec.describe OracleSettlementJob, type: :job do
     end
   end
 
-  # -------------------------------------------------------------------
-  # Tournament advancement trigger
-  # -------------------------------------------------------------------
   describe "TournamentAdvancementJob enqueueing" do
     context "when match has a tournament_match_id in metadata" do
       before do
