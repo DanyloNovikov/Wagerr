@@ -125,7 +125,7 @@ class Match < ApplicationRecord
       "match_#{id}",
       target: "match_content",
       partial: "matches/match_content",
-      locals: { match: reload }
+      locals: { match: Match.includes(:game, :token, :winner, :verifications, match_players: :user).find(id) }
     )
   end
 
@@ -148,7 +148,7 @@ class Match < ApplicationRecord
   end
 
   def both_deposited?
-    match_players.where(deposited: true).count >= 2
+    match_players.select(&:deposited?).size >= 2
   end
 
   def self.generate_unique_invite_code
@@ -172,7 +172,7 @@ class Match < ApplicationRecord
   private
 
   def generate_slug
-    wager = TokenAmountFormatter.display(wager_amount_wei, decimals: token&.decimals || 18, symbol: "").strip
+    wager = TokenAmountFormatter.display(wager_amount_wei, decimals: token&.decimals || 18, symbol: "").strip.tr(".", "-")
     base = [game&.slug, "#{wager}-#{token&.code&.downcase}"].compact.join("-")
     hex = SecureRandom.hex(4)
     self.slug = "#{base}-#{hex}"

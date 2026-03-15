@@ -82,11 +82,11 @@ class Tournament < ApplicationRecord
   end
 
   def full?
-    tournament_participants.count >= max_participants
+    tournament_participants.size >= max_participants
   end
 
   def participants_count
-    tournament_participants.count
+    tournament_participants.size
   end
 
   def entry_fee_display
@@ -114,7 +114,7 @@ class Tournament < ApplicationRecord
   private
 
   def generate_slug
-    fee = TokenAmountFormatter.display(entry_fee_wei, decimals: token&.decimals || 18, symbol: "").strip
+    fee = TokenAmountFormatter.display(entry_fee_wei, decimals: token&.decimals || 18, symbol: "").strip.tr(".", "-")
     base = [game&.slug, title.parameterize, "#{fee}-#{token&.code&.downcase}"].compact.join("-")
     hex = SecureRandom.hex(4)
     self.slug = "#{base}-#{hex}"

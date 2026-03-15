@@ -168,7 +168,7 @@ class MatchesController < ApplicationController
 
   def set_match
     scope = Match.includes(:game, :token, :winner, :verifications, match_players: :user)
-    @match = scope.find_by(slug: params[:id]) || scope.find(params[:id])
+    @match = scope.find_by!(slug: params[:id])
   end
 
   def verify_player_exists!(game, in_game_name)

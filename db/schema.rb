@@ -15,12 +15,12 @@ ActiveRecord::Schema[8.1].define(version: 2026_03_14_153136) do
   enable_extension "pg_catalog.plpgsql"
 
   create_table "active_admin_comments", force: :cascade do |t|
-    t.integer "author_id"
+    t.bigint "author_id"
     t.string "author_type"
     t.text "body"
     t.datetime "created_at", null: false
     t.string "namespace"
-    t.integer "resource_id"
+    t.bigint "resource_id"
     t.string "resource_type"
     t.datetime "updated_at", null: false
     t.index ["author_type", "author_id"], name: "index_active_admin_comments_on_author"

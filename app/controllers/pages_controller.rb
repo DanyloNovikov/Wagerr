@@ -10,14 +10,17 @@ class PagesController < ApplicationController
     @recent_tournaments = Tournament.open_lobby
       .includes(:game, :creator, :token)
       .limit(3)
-    @home_stats = {
-      matches_played: Match.count,
-      active_games: Game.active.count,
-      players: User.count,
-      total_wagered: Match.where(status: "settled").count
-    }
-    @game_match_counts = Match.where(status: %w[waiting matched])
-      .group(:game_id).count
+    @home_stats = Rails.cache.fetch("home_stats", expires_in: 10.minutes) do
+      {
+        matches_played: Match.count,
+        active_games: Game.active.count,
+        players: User.count,
+        total_wagered: Match.where(status: "settled").count
+      }
+    end
+    @game_match_counts = Rails.cache.fetch("game_match_counts", expires_in: 5.minutes) do
+      Match.where(status: %w[waiting matched]).group(:game_id).count
+    end
   end
 
   def profile

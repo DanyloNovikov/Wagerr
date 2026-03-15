@@ -1,13 +1,11 @@
 service: starkzeal
 
-image: starkzeal
+image: <%= ENV.fetch("DOCKER_REGISTRY_USER", "danylonovikov") %>/starkzeal
 
 servers:
   web:
     hosts:
       - <%= ENV["DEPLOY_WEB_HOST"] %>
-    labels:
-      traefik.http.routers.starkzeal.rule: Host(`<%= ENV.fetch("APP_DOMAIN", "starkzeal.com") %>`)
     options:
       memory: 512m
   job:
@@ -21,10 +19,9 @@ proxy:
   ssl: true
   host: <%= ENV.fetch("APP_DOMAIN", "starkzeal.com") %>
 
-# AWS ECR registry
 registry:
-  server: <%= ENV["AWS_ACCOUNT_ID"] %>.dkr.ecr.<%= ENV.fetch("AWS_REGION", "eu-west-1") %>.amazonaws.com
-  username: AWS
+  username:
+    - DOCKER_REGISTRY_USER
   password:
     - KAMAL_REGISTRY_PASSWORD
 
@@ -36,16 +33,29 @@ env:
   clear:
     RAILS_LOG_LEVEL: info
     RAILS_SERVE_STATIC_FILES: true
+    RAILS_MAX_THREADS: 5
     WEB_CONCURRENCY: 2
+    DB_POOL: 15
     SOLID_QUEUE_IN_PUMA: true
     APP_DOMAIN: <%= ENV.fetch("APP_DOMAIN", "starkzeal.com") %>
 
-aliases:
-  console: app exec --interactive --reuse "bin/rails console"
-  shell: app exec --interactive --reuse "bash"
-  logs: app logs -f
-  dbc: app exec --interactive --reuse "bin/rails dbconsole --include-password"
-  deploy-contract: app exec --interactive --reuse "bin/rails starknet:deploy"
+accessories:
+  db:
+    image: postgres:16
+    host: <%= ENV["DEPLOY_WEB_HOST"] %>
+    port: "127.0.0.1:5432:5432"
+    env:
+      clear:
+        POSTGRES_DB: starkzeal_production
+        POSTGRES_USER: starkzeal
+      secret:
+        - POSTGRES_PASSWORD
+    directories:
+      - starkzeal_pgdata:/var/lib/postgresql/data
+    options:
+      memory: 512m
+      restart: always
+      shm-size: 256m
 
 volumes:
   - "starkzeal_storage:/rails/storage"
@@ -58,21 +68,12 @@ builder:
     RUBY_VERSION: 3.4.8
 
 ssh:
-  user: ubuntu
+  user: root
 
-# PostgreSQL as accessory (if not using RDS)
-# Uncomment if you want Kamal-managed DB on the same server.
-# For production, use AWS RDS and set DATABASE_URL in secrets.
-#
-# accessories:
-#   db:
-#     image: postgres:16
-#     host: <%= ENV["DEPLOY_WEB_HOST"] %>
-#     port: "127.0.0.1:5432:5432"
-#     env:
-#       clear:
-#         POSTGRES_DB: starkzeal_production
-#       secret:
-#         - POSTGRES_PASSWORD
-#     directories:
-#       - data:/var/lib/postgresql/data
+aliases:
+  console: app exec --interactive --reuse "bin/rails console"
+  shell: app exec --interactive --reuse "bash"
+  logs: app logs -f
+  dbc: app exec --interactive --reuse "bin/rails dbconsole --include-password"
+  dump: app exec "bin/rails db:dump"
+  deploy-contract: app exec --interactive --reuse "bin/rails starknet:deploy"

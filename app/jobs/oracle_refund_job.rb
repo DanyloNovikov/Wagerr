@@ -15,7 +15,7 @@ class OracleRefundJob < ApplicationJob
       payload: { match_id: match.contract_match_id }
     )
 
-    player_addresses = match.match_players.where(deposited: true).map { |mp| mp.user.starknet_address }
+    player_addresses = match.match_players.includes(:user).where(deposited: true).map { |mp| mp.user.starknet_address }
 
     sender = Starknet::TransactionSender.new
     tx_hash = sender.refund_match(match_id: match.contract_match_id.to_i, player_addresses: player_addresses)
