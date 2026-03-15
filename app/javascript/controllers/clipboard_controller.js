@@ -1,8 +1,21 @@
 import { Controller } from "@hotwired/stimulus"
 
 export default class extends Controller {
-  static targets = ["icon"]
-  static values = { text: String }
+  static targets = ["icon", "label"]
+  static values = { text: String, masked: String }
+
+  connect() {
+    if (this.hasMaskedValue && this.hasLabelTarget) {
+      this.revealed = false
+    }
+  }
+
+  toggleReveal(e) {
+    e.stopPropagation()
+    if (!this.hasLabelTarget) return
+    this.revealed = !this.revealed
+    this.labelTarget.textContent = this.revealed ? this.textValue : this.maskedValue
+  }
 
   async copy() {
     try {
