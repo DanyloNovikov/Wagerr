@@ -44,3 +44,4 @@
 /config/credentials/*.key
 
 .claude/
+db/dumps/

@@ -198,20 +198,18 @@ namespace :starknet do
 
   def network
     Chain.current_network
-  rescue
-    ENV.fetch("STARKNET_NETWORK", "sepolia")
   end
 
   def rpc_url
-    Chain.current_rpc_url || ENV.fetch("STARKNET_RPC_URL")
+    Chain.current_rpc_url || abort("No RPC URL configured. Set it in Chain (admin) or credentials[:starknet][:rpc_url].")
   end
 
   def account_file
-    ENV.fetch("STARKNET_ACCOUNT", File.expand_path("~/.starkli-wallets/deployer/account.json"))
+    Starknet::Constants::ACCOUNT_PATH
   end
 
   def keystore_file
-    ENV.fetch("STARKNET_KEYSTORE", File.expand_path("~/.starkli-wallets/deployer/keystore.json"))
+    File.expand_path("~/.starkli-wallets/deployer/keystore.json")
   end
 
   def ensure_tools!
