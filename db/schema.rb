@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_03_05_210002) do
+ActiveRecord::Schema[8.1].define(version: 2026_03_14_153136) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
 
@@ -140,6 +140,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_03_05_210002) do
     t.jsonb "metadata"
     t.boolean "private", default: false, null: false
     t.text "resolution_notes"
+    t.string "slug"
     t.datetime "started_at"
     t.string "status", default: "waiting", null: false
     t.bigint "token_id", null: false
@@ -150,6 +151,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_03_05_210002) do
     t.index ["created_at"], name: "index_matches_on_open_lobby_created_at", order: :desc, where: "(((status)::text = 'waiting'::text) AND (private = false))"
     t.index ["game_id"], name: "index_matches_on_game_id"
     t.index ["invite_code"], name: "index_matches_on_invite_code", unique: true, where: "(invite_code IS NOT NULL)"
+    t.index ["slug"], name: "index_matches_on_slug", unique: true, where: "(slug IS NOT NULL)"
     t.index ["status", "created_at"], name: "index_matches_on_status_and_created_at_desc", order: { created_at: :desc }
     t.index ["status", "updated_at"], name: "index_matches_on_status_and_updated_at"
     t.index ["status"], name: "index_matches_on_status"
@@ -229,19 +231,20 @@ ActiveRecord::Schema[8.1].define(version: 2026_03_05_210002) do
 
   create_table "tokens", force: :cascade do |t|
     t.boolean "active", default: true, null: false
+    t.bigint "chain_id", null: false
     t.string "code", null: false
+    t.string "coingecko_id"
     t.string "contract_address", null: false
     t.datetime "created_at", null: false
     t.integer "decimals", default: 18, null: false
     t.string "logo_url"
     t.string "name", null: false
-    t.string "network", default: "all", null: false
     t.integer "position", default: 0, null: false
     t.string "symbol", null: false
     t.datetime "updated_at", null: false
-    t.index ["active", "network"], name: "index_tokens_on_active_and_network"
-    t.index ["code"], name: "index_tokens_on_code", unique: true
-    t.index ["contract_address"], name: "index_tokens_on_contract_address", unique: true
+    t.index ["chain_id", "active"], name: "index_tokens_on_chain_id_and_active"
+    t.index ["chain_id", "code"], name: "index_tokens_on_chain_id_and_code", unique: true
+    t.index ["chain_id", "contract_address"], name: "index_tokens_on_chain_id_and_contract_address", unique: true
   end
 
   create_table "tournament_matches", force: :cascade do |t|
@@ -303,6 +306,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_03_05_210002) do
     t.boolean "private", default: false, null: false
     t.string "prize_pool_model", null: false
     t.string "prize_pool_wei", default: "0", null: false
+    t.string "slug"
     t.datetime "started_at"
     t.string "status", default: "draft", null: false
     t.string "title", null: false
@@ -316,6 +320,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_03_05_210002) do
     t.index ["game_id"], name: "index_tournaments_on_game_id"
     t.index ["invite_code"], name: "index_tournaments_on_invite_code", unique: true, where: "(invite_code IS NOT NULL)"
     t.index ["prize_pool_model"], name: "index_tournaments_on_prize_pool_model"
+    t.index ["slug"], name: "index_tournaments_on_slug", unique: true, where: "(slug IS NOT NULL)"
     t.index ["status"], name: "index_tournaments_on_status"
     t.index ["token_id"], name: "index_tournaments_on_token_id"
     t.index ["winner_id"], name: "index_tournaments_on_winner_id"
@@ -390,6 +395,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_03_05_210002) do
   add_foreign_key "support_messages", "support_tickets"
   add_foreign_key "support_tickets", "matches"
   add_foreign_key "support_tickets", "users"
+  add_foreign_key "tokens", "chains", on_delete: :cascade
   add_foreign_key "tournament_matches", "matches", on_delete: :nullify
   add_foreign_key "tournament_matches", "tournament_matches", column: "next_match_id", on_delete: :nullify
   add_foreign_key "tournament_matches", "tournament_participants", column: "player1_participant_id", on_delete: :nullify

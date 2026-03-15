@@ -34,7 +34,8 @@ class TournamentsController < ApplicationController
       :game, :token, :creator, :winner,
       tournament_participants: :user,
       tournament_matches: [ { player1_participant: :user }, { player2_participant: :user }, { winner_participant: :user }, :match ]
-    ).find(params[:id])
+    )
+    @tournament = scope.find_by(slug: params[:id]) || scope.find(params[:id])
 
     # Private tournaments are only accessible via invite code (show_by_invite)
     raise ActiveRecord::RecordNotFound if @tournament.private?
@@ -107,6 +108,7 @@ class TournamentsController < ApplicationController
   private
 
   def set_tournament
-    @tournament = Tournament.includes(:game, :token, :creator, :winner, tournament_participants: :user).find(params[:id])
+    scope = Tournament.includes(:game, :token, :creator, :winner, tournament_participants: :user)
+    @tournament = scope.find_by(slug: params[:id]) || scope.find(params[:id])
   end
 end

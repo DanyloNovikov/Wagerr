@@ -13,6 +13,7 @@ class MatchSerializer < BaseSerializer
   def as_json
     {
       id: @record.id,
+      slug: @record.slug,
       status: @record.status,
       wager_display: @record.wager_display,
       wager_amount_wei: @record.wager_amount_wei,

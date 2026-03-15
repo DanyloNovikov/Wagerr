@@ -36,6 +36,8 @@ class Match < ApplicationRecord
   validates :wager_amount_wei, presence: true, format: { with: /\A\d+\z/, message: "must be a numeric string" }
   validates :commission_rate, numericality: { greater_than_or_equal_to: 0, less_than_or_equal_to: 100 }
 
+  before_create :generate_slug
+
   scope :open_lobby, -> {
     where(status: "waiting", private: false)
       .where("EXISTS (SELECT 1 FROM match_players WHERE match_players.match_id = matches.id AND match_players.role = 'creator' AND match_players.deposited = TRUE)")
@@ -163,7 +165,18 @@ class Match < ApplicationRecord
     Rails.application.routes.url_helpers.match_invite_path(code: invite_code) if invite_code.present?
   end
 
+  def to_param
+    slug || id.to_s
+  end
+
   private
+
+  def generate_slug
+    wager = TokenAmountFormatter.display(wager_amount_wei, decimals: token&.decimals || 18, symbol: "").strip
+    base = [game&.slug, "#{wager}-#{token&.code&.downcase}"].compact.join("-")
+    hex = SecureRandom.hex(4)
+    self.slug = "#{base}-#{hex}"
+  end
 
   def set_contract_match_id
     update_column(:contract_match_id, id.to_s) if contract_match_id.blank?

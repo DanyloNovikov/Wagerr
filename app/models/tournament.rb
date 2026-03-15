@@ -43,6 +43,8 @@ class Tournament < ApplicationRecord
   validates :entry_fee_wei, presence: true, format: { with: /\A\d+\z/, message: "must be a numeric string" }
   validates :commission_rate, numericality: { greater_than_or_equal_to: 0, less_than_or_equal_to: 100 }
 
+  before_create :generate_slug
+
   scope :open_lobby, -> {
     where(status: "registration", private: false).order(created_at: :desc)
   }
@@ -103,5 +105,18 @@ class Tournament < ApplicationRecord
 
   def invite_path
     Rails.application.routes.url_helpers.tournament_invite_path(code: invite_code) if invite_code.present?
+  end
+
+  def to_param
+    slug || id.to_s
+  end
+
+  private
+
+  def generate_slug
+    fee = TokenAmountFormatter.display(entry_fee_wei, decimals: token&.decimals || 18, symbol: "").strip
+    base = [game&.slug, title.parameterize, "#{fee}-#{token&.code&.downcase}"].compact.join("-")
+    hex = SecureRandom.hex(4)
+    self.slug = "#{base}-#{hex}"
   end
 end

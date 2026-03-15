@@ -95,7 +95,7 @@ export default class extends Controller {
     ` : ""
 
     return `
-      <a href="/matches/${match.id}" class="match-card">
+      <a href="/matches/${match.slug}" class="match-card">
         <div class="flex items-center justify-between mb-3">
           <span class="text-xs font-semibold uppercase tracking-wider" style="color:var(--purple-light)">${this.escape(match.game.name)}</span>
           <span class="text-xs font-medium px-2 py-0.5 rounded-[var(--radius-full)] ${statusCls}">${statusLabel}</span>

@@ -9,6 +9,7 @@ class TournamentSerializer < BaseSerializer
   def as_json
     {
       id: @record.id,
+      slug: @record.slug,
       title: @record.title,
       status: @record.status,
       prize_pool_model: @record.prize_pool_model,

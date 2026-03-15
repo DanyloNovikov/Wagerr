@@ -250,7 +250,7 @@ export default class extends Controller {
       if (createResp.ok) {
         showStatus(this.statusTarget, "Tournament created! Redirecting...", "success")
         setTimeout(() => {
-          Turbo.visit(`/tournaments/${createData.tournament.id}`)
+          Turbo.visit(`/tournaments/${createData.tournament.slug}`)
         }, 800)
       } else {
         const errors = createData.errors || { general: createData.error || "Failed to create tournament" }

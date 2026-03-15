@@ -163,7 +163,7 @@ export default class extends Controller {
       if (data.matches.length === 0) return
 
       this.matchHistoryTarget.innerHTML = data.matches.map(match => `
-        <a href="/matches/${match.id}" class="match-card flex items-center justify-between gap-4 mb-2">
+        <a href="/matches/${match.slug}" class="match-card flex items-center justify-between gap-4 mb-2">
           <div class="flex items-center gap-3">
             <div class="w-9 h-9 rounded-lg flex items-center justify-center text-sm" style="background:var(--purple-muted);color:var(--purple-light)">
               &#127918;

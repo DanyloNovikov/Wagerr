@@ -204,7 +204,7 @@ export default class extends Controller {
 
       if (createResp.ok) {
         showStatus(this.statusTarget, "Match created! Redirecting...", "success")
-        setTimeout(() => { Turbo.visit(`/matches/${createData.match.id}`) }, 1000)
+        setTimeout(() => { Turbo.visit(`/matches/${createData.match.slug}`) }, 1000)
       } else {
         showStatus(this.statusTarget, "Match creation failed after deposit. Contact support.", "error")
       }
