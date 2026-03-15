@@ -1,7 +1,7 @@
 // Shared form helpers used by create-match and create-tournament controllers.
 
 export const CURRENCY_PRESETS = {
-  STRK: [0.1, 0.5, 1, 5, 10],
+  STRK: [10, 25, 50, 100, 250],
   USDC: [1, 5, 10, 25, 50],
   ETH:  [0.001, 0.005, 0.01, 0.05, 0.1]
 }

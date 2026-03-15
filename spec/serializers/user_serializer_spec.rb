@@ -3,11 +3,13 @@
 require "rails_helper"
 
 RSpec.describe UserSerializer do
+  subject(:serializer) { described_class.new(user) }
+
   let(:user) do
     create(:user, nickname: "ChessMaster", trust_score: 87.5, matches_won: 10,
            matches_lost: 3, matches_drawn: 1)
   end
-  subject(:serializer) { described_class.new(user) }
+
 
   describe "#as_json" do
     subject(:result) { serializer.as_json }
@@ -68,7 +70,7 @@ RSpec.describe UserSerializer do
     let(:user2) { create(:user, nickname: "Rival") }
 
     it "returns an array of serialized user hashes" do
-      result = described_class.many([user, user2])
+      result = described_class.many([ user, user2 ])
       nicknames = result.map { |h| h[:nickname] }
       expect(nicknames).to contain_exactly("ChessMaster", "Rival")
     end

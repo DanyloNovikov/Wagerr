@@ -1,0 +1,6 @@
+/ Parameters: percentage (Integer 0-100), height (Integer, default 4)
+- _pct    = local_assigns.fetch(:percentage)
+- _height = local_assigns.fetch(:height, 4)
+
+.w-full.rounded-full style="background:rgba(139,92,246,0.12);height:#{_height}px"
+  div style="height:#{_height}px;border-radius:9999px;background:var(--gradient-purple);width:#{_pct}%"

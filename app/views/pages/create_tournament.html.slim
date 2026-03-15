@@ -1,17 +1,8 @@
-.max-w-xl.mx-auto.px-4.py-8 data-controller="auth-gate"
-  .mb-6
-    h1 class="text-xl font-bold" style="color:var(--text-normal)" Create Tournament
-    p class="text-sm mt-1" style="color:var(--text-muted)" Set up a new tournament and invite players to compete
+- content_for :title, "Create Tournament"
+- content_for :description, "Create a single-elimination tournament with crypto prize pools. Set entry fees, player limits, and invite competitors."
 
-  / Not authenticated — connect wallet prompt
-  div data-auth-gate-target="unauthenticated"
-    .surface.p-10.text-center
-      div.text-4xl.mb-4 aria-hidden="true" &#128274;
-      h3 class="text-base font-semibold mb-2" style="color:var(--text-secondary)" Connect your wallet
-      p class="text-sm mb-6" style="color:var(--text-muted)" You need to connect a Starknet wallet to create a tournament
-      button class="btn-primary px-6 py-2.5 text-sm" data-action="auth-gate#connectWallet"
-        | Connect Wallet
-
-  / Authenticated — show form
-  div.hidden data-auth-gate-target="authenticated"
-    = render "pages/create_tournament_form"
+= render "shared/auth_gate_wrapper",
+         page_title: "Create Tournament",
+         page_description: "Set up a new tournament and invite players to compete",
+         connect_hint: "You need to connect a Starknet wallet to create a tournament",
+         form_partial: "pages/create_tournament_form"

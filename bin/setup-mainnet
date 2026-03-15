@@ -1,0 +1,275 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+# ============================================================
+# StarkZeal — Starknet Mainnet Deployment
+#
+# Reads config from Rails production credentials:
+#   - starknet.rpc_url
+#   - starknet.oracle_wallet_address
+#   - starknet.oracle_private_key
+#
+# Usage:
+#   RAILS_ENV=production ./bin/setup-mainnet
+#
+# Prerequisites:
+#   1. Fill production credentials:
+#      bin/rails credentials:edit --environment production
+#   2. Fund the oracle wallet with STRK/ETH for gas
+# ============================================================
+
+PROJECT_DIR="$(cd "$(dirname "$0")/.." && pwd)"
+CONTRACT_DIR="$PROJECT_DIR/contracts/starkzeal"
+WALLETS_DIR="$HOME/.starkli-wallets/mainnet-deployer"
+ACCOUNT_FILE="$WALLETS_DIR/account.json"
+
+# Mainnet token addresses
+STRK_MAINNET="0x04718f5a0fc34cc1af16a1cdee98ffb20c31f5cd61d6ab07201858f4287c938d"
+ETH_MAINNET="0x049d36570d4e46f48e99674bd3fcc84644ddd6b96f7c741b1562b82f9e004dc7"
+USDC_MAINNET="0x033068F6539f8e6e6b131e6B2B814e6c34A5224bC66947c47DaB9dFeE93b35fb"
+
+# Colors
+RED='\033[0;31m'
+GREEN='\033[0;32m'
+YELLOW='\033[1;33m'
+CYAN='\033[0;36m'
+NC='\033[0m'
+
+log()  { echo -e "${GREEN}[+]${NC} $1"; }
+warn() { echo -e "${YELLOW}[!]${NC} $1"; }
+err()  { echo -e "${RED}[x]${NC} $1" >&2; }
+info() { echo -e "${CYAN}[i]${NC} $1"; }
+
+echo ""
+echo -e "${RED}========================================${NC}"
+echo -e "${RED}  StarkZeal — MAINNET Deployment       ${NC}"
+echo -e "${RED}  ⚠ This uses REAL funds!              ${NC}"
+echo -e "${RED}========================================${NC}"
+echo ""
+
+# ============================================================
+# Safety confirmation
+# ============================================================
+
+echo -e "${YELLOW}You are about to deploy to Starknet MAINNET.${NC}"
+echo -e "${YELLOW}This will spend real STRK/ETH for gas fees.${NC}"
+echo ""
+read -p "Type 'mainnet' to confirm: " CONFIRM
+if [ "$CONFIRM" != "mainnet" ]; then
+  err "Aborted."
+  exit 1
+fi
+echo ""
+
+# ============================================================
+# Step 1: Read credentials
+# ============================================================
+
+export RAILS_ENV=production
+
+log "Reading Rails production credentials..."
+
+read_cred() {
+  bin/rails runner "puts Rails.application.credentials.dig(:starknet, :$1) || ''" 2>/dev/null
+}
+
+RPC_URL=$(read_cred rpc_url)
+ORACLE_ADDRESS=$(read_cred oracle_wallet_address)
+PRIVATE_KEY=$(read_cred oracle_private_key)
+TREASURY_ADDRESS=$(read_cred treasury_address)
+
+if [ -z "$RPC_URL" ]; then
+  err "Missing starknet.rpc_url in production credentials"
+  echo "  Run: bin/rails credentials:edit --environment production"
+  exit 1
+fi
+
+if [ -z "$ORACLE_ADDRESS" ]; then
+  err "Missing starknet.oracle_wallet_address in production credentials"
+  exit 1
+fi
+
+if [ -z "$PRIVATE_KEY" ]; then
+  err "Missing starknet.oracle_private_key in production credentials"
+  exit 1
+fi
+
+info "RPC:      $RPC_URL"
+info "Oracle:   $ORACLE_ADDRESS"
+info "Treasury: ${TREASURY_ADDRESS:-$ORACLE_ADDRESS (same as oracle)}"
+log "Credentials loaded."
+
+# ============================================================
+# Step 2: Install tools
+# ============================================================
+
+if ! command -v starkli &>/dev/null; then
+  warn "Installing starkli..."
+  curl https://get.starkli.sh | sh
+  source "$HOME/.starkli/env" 2>/dev/null || true
+  starkliup
+fi
+log "starkli: $(starkli --version)"
+
+if ! command -v scarb &>/dev/null; then
+  warn "Installing scarb..."
+  curl --proto '=https' --tlsv1.2 -sSf https://docs.swmansion.com/scarb/install.sh | sh
+fi
+log "scarb: $(scarb --version)"
+
+# ============================================================
+# Step 3: Setup wallet from credentials
+# ============================================================
+
+mkdir -p "$WALLETS_DIR"
+
+log "Fetching account from Mainnet..."
+starkli account fetch "$ORACLE_ADDRESS" \
+  --rpc "$RPC_URL" \
+  --output "$ACCOUNT_FILE" --force 2>&1
+log "Account fetched."
+
+STARKLI_SIGN="--private-key $PRIVATE_KEY"
+DEPLOYER_ADDRESS="$ORACLE_ADDRESS"
+
+# ============================================================
+# Step 4: Build contract
+# ============================================================
+
+log "Building Cairo contract..."
+cd "$CONTRACT_DIR"
+scarb build
+cd - >/dev/null
+
+SIERRA="$CONTRACT_DIR/target/dev/starkzeal_Escrow.contract_class.json"
+CASM="$CONTRACT_DIR/target/dev/starkzeal_Escrow.compiled_contract_class.json"
+
+if [ ! -f "$SIERRA" ] || [ ! -f "$CASM" ]; then
+  err "Build artifacts not found. Check scarb build output."
+  exit 1
+fi
+
+log "Contract built successfully."
+
+# ============================================================
+# Step 5: Declare contract
+# ============================================================
+
+log "Declaring contract on Mainnet..."
+
+DECLARE_OUTPUT=$(starkli declare "$SIERRA" \
+  --rpc "$RPC_URL" \
+  --account "$ACCOUNT_FILE" \
+  $STARKLI_SIGN 2>&1) || {
+    if echo "$DECLARE_OUTPUT" | grep -q "already declared"; then
+      warn "Contract class already declared."
+      CLASS_HASH=$(echo "$DECLARE_OUTPUT" | grep -o '0x[0-9a-f]\{50,\}' | head -1)
+    else
+      echo "$DECLARE_OUTPUT"
+      err "Declare failed."
+      exit 1
+    fi
+  }
+
+if [ -z "${CLASS_HASH:-}" ]; then
+  CLASS_HASH=$(echo "$DECLARE_OUTPUT" | grep -o '0x[0-9a-f]\{50,\}' | head -1)
+fi
+
+log "Class hash: $CLASS_HASH"
+
+# ============================================================
+# Step 6: Deploy contract
+# ============================================================
+
+OWNER="$DEPLOYER_ADDRESS"
+ORACLE="$DEPLOYER_ADDRESS"
+TREASURY="${TREASURY_ADDRESS:-$DEPLOYER_ADDRESS}"
+COMMISSION_BPS="350" # 3.5%
+
+log "Deploying escrow contract on MAINNET..."
+info "  Owner:      $OWNER"
+info "  Oracle:     $ORACLE"
+info "  Treasury:   $TREASURY"
+info "  Commission: $COMMISSION_BPS bps (3.5%)"
+echo ""
+
+read -p "Proceed with deployment? (y/N): " DEPLOY_CONFIRM
+if [ "$DEPLOY_CONFIRM" != "y" ]; then
+  err "Aborted."
+  exit 1
+fi
+
+DEPLOY_OUTPUT=$(starkli deploy "$CLASS_HASH" \
+  "$OWNER" "$ORACLE" "$TREASURY" "$COMMISSION_BPS" \
+  --rpc "$RPC_URL" \
+  --account "$ACCOUNT_FILE" \
+  $STARKLI_SIGN 2>&1) || {
+    echo "$DEPLOY_OUTPUT"
+    err "Deploy failed."
+    exit 1
+  }
+
+CONTRACT_ADDRESS=$(echo "$DEPLOY_OUTPUT" | grep -o '0x[0-9a-f]\{50,\}' | tail -1)
+log "Contract deployed: $CONTRACT_ADDRESS"
+
+# ============================================================
+# Step 7: Whitelist tokens
+# ============================================================
+
+whitelist_token() {
+  local name=$1
+  local address=$2
+
+  info "Whitelisting $name..."
+  starkli invoke "$CONTRACT_ADDRESS" "add_allowed_token" "$address" \
+    --rpc "$RPC_URL" \
+    --account "$ACCOUNT_FILE" \
+    $STARKLI_SIGN 2>&1 || {
+      warn "Failed to whitelist $name — you can do it manually later"
+      return 0
+    }
+  log "$name whitelisted."
+}
+
+echo ""
+log "Waiting 2 minutes for contract to propagate on-chain..."
+for i in $(seq 120 -1 1); do
+  printf "\r  %3d seconds remaining..." "$i"
+  sleep 1
+done
+printf "\r                              \n"
+
+log "Whitelisting tokens..."
+whitelist_token "STRK" "$STRK_MAINNET"
+info "Waiting 30s for nonce to update..."
+sleep 30
+whitelist_token "ETH"  "$ETH_MAINNET"
+info "Waiting 30s for nonce to update..."
+sleep 30
+whitelist_token "USDC" "$USDC_MAINNET"
+
+# ============================================================
+# Done
+# ============================================================
+
+echo ""
+echo -e "${GREEN}===========================================${NC}"
+echo -e "${GREEN}  MAINNET deployment complete!             ${NC}"
+echo -e "${GREEN}===========================================${NC}"
+echo ""
+echo -e "  Network:          ${CYAN}Mainnet${NC}"
+echo -e "  Contract:         ${CYAN}$CONTRACT_ADDRESS${NC}"
+echo -e "  Class hash:       ${CYAN}$CLASS_HASH${NC}"
+echo -e "  Deployer/Oracle:  ${CYAN}$DEPLOYER_ADDRESS${NC}"
+echo -e "  Treasury:         ${CYAN}$TREASURY${NC}"
+echo ""
+echo "  Update production credentials with:"
+echo ""
+echo "    bin/rails credentials:edit --environment production"
+echo ""
+echo "  Set:"
+echo "    starknet.escrow_contract_address: \"$CONTRACT_ADDRESS\""
+echo ""
+echo "  View on explorer:"
+echo -e "    ${CYAN}https://starkscan.co/contract/$CONTRACT_ADDRESS${NC}"
+echo ""

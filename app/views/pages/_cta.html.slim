@@ -2,9 +2,10 @@ section class="py-20 relative"
   div class="absolute inset-0 pointer-events-none" style="background:radial-gradient(ellipse 50% 60% at 50% 50%, rgba(139,92,246,0.06), transparent)"
   .max-w-lg.mx-auto.px-4.text-center.relative
     .surface-raised.p-10
-      h2 class="text-2xl font-bold mb-3" style="color:var(--text-normal)" Ready to compete?
-      p class="text-sm mb-8" style="color:var(--text-muted)" Connect your Starknet wallet and create your first wager in under 60 seconds.
+      h2 class="text-2xl font-bold mb-3" style="color:var(--text-normal)" Ready for a bigger challenge?
+      p class="text-sm mb-8" style="color:var(--text-muted)" Create a tournament, set the stakes, and compete against multiple players in a single-elimination bracket.
       .flex.flex-col.sm:flex-row.items-center.justify-center.gap-3
-        = link_to create_match_path, class: "btn-primary px-8 py-3 text-base" do
-          | Start Now
-        = link_to "How it works", "#how-it-works", class: "btn-ghost px-6 py-3 text-sm"
+        = link_to tournaments_path, class: "btn-primary px-8 py-3 text-base" do
+          | Browse Tournaments
+        = link_to create_tournament_path, class: "btn-ghost px-6 py-3 text-sm" do
+          | Create Tournament

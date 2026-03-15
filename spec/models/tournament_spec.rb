@@ -132,7 +132,7 @@ RSpec.describe Tournament, type: :model do
     it "orders by created_at descending" do
       older = create(:tournament, :registration, private: false, created_at: 2.hours.ago)
       newer = create(:tournament, :registration, private: false, created_at: 1.hour.ago)
-      expect(described_class.open_lobby.to_a).to eq([newer, older])
+      expect(described_class.open_lobby.to_a).to eq([ newer, older ])
     end
   end
 
@@ -145,7 +145,7 @@ RSpec.describe Tournament, type: :model do
 
     it "returns true when participant count equals max_participants" do
       tournament = create(:tournament, max_participants: 4, total_rounds: 2)
-      4.times { create(:tournament_participant, tournament: tournament) }
+      create_list(:tournament_participant, 4, tournament: tournament)
       expect(tournament.full?).to be(true)
     end
   end

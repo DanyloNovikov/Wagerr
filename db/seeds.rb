@@ -2,44 +2,54 @@
 
 puts "Seeding tokens..."
 
-tokens = [
+token_definitions = [
   {
-    code: "STRK",
-    name: "Starknet Token",
-    symbol: "STRK",
-    decimals: 18,
-    contract_address: "0x04718f5a0fc34cc1af16a1cdee98ffb20c31f5cd61d6ab07201858f4287c938d",
+    code: "STRK", name: "Starknet Token", symbol: "STRK", decimals: 18,
+    coingecko_id: "starknet",
     logo_url: "https://assets.coingecko.com/coins/images/26433/standard/starknet.png",
-    network: "all",
-    position: 1
+    contract_addresses: {
+      "sepolia" => "0x04718f5a0fc34cc1af16a1cdee98ffb20c31f5cd61d6ab07201858f4287c938d",
+      "mainnet" => "0x04718f5a0fc34cc1af16a1cdee98ffb20c31f5cd61d6ab07201858f4287c938d"
+    }
   },
   {
-    code: "ETH",
-    name: "Ether",
-    symbol: "ETH",
-    decimals: 18,
-    contract_address: "0x049d36570d4e46f48e99674bd3fcc84644ddd6b96f7c741b1562b82f9e004dc7",
+    code: "ETH", name: "Ether", symbol: "ETH", decimals: 18,
+    coingecko_id: "ethereum",
     logo_url: "https://assets.coingecko.com/coins/images/279/standard/ethereum.png",
-    network: "all",
-    position: 2
+    contract_addresses: {
+      "sepolia" => "0x049d36570d4e46f48e99674bd3fcc84644ddd6b96f7c741b1562b82f9e004dc7",
+      "mainnet" => "0x049d36570d4e46f48e99674bd3fcc84644ddd6b96f7c741b1562b82f9e004dc7"
+    }
   },
   {
-    code: "USDC",
-    name: "USD Coin",
-    symbol: "USDC",
-    decimals: 6,
-    contract_address: "0x053c91253bc9682c04929ca02ed00b3e423f6710d2ee7e0d5ebb06f3ecf368a8",
+    code: "USDC", name: "USD Coin", symbol: "USDC", decimals: 6,
+    coingecko_id: "usd-coin",
     logo_url: "https://assets.coingecko.com/coins/images/6319/standard/usdc.png",
-    network: "mainnet",
-    position: 3
+    contract_addresses: {
+      "sepolia" => "0x0512feAc6339Ff7889822cb5aA2a86C848e9D392bB0E3E237C008674feeD8343",
+      "mainnet" => "0x033068F6539f8e6e6b131e6B2B814e6c34A5224bC66947c47DaB9dFeE93b35fb"
+    }
   }
 ]
 
-tokens.each do |attrs|
-  Token.find_or_create_by!(code: attrs[:code]) do |token|
-    token.assign_attributes(attrs.except(:code))
+Chain.find_each do |chain|
+  token_definitions.each_with_index do |defn, idx|
+    address = defn[:contract_addresses][chain.network]
+    next unless address
+
+    token = Token.find_or_initialize_by(chain: chain, code: defn[:code])
+    token.update!(
+      name: defn[:name],
+      symbol: defn[:symbol],
+      decimals: defn[:decimals],
+      contract_address: address,
+      coingecko_id: defn[:coingecko_id],
+      logo_url: defn[:logo_url],
+      position: idx + 1,
+      active: true
+    )
+    puts "  #{chain.network}/#{defn[:code]}: #{address}"
   end
-  puts "  Created: #{attrs[:code]} (#{attrs[:name]})"
 end
 
 puts "Done! #{Token.count} tokens seeded."
@@ -164,25 +174,31 @@ puts ""
 
 puts "Seeding chains..."
 
-Chain.find_or_create_by!(network: "sepolia") do |c|
-  c.name = "Starknet Sepolia"
-  c.chain_id = "SN_SEPOLIA"
-  c.rpc_url = ENV.fetch("STARKNET_RPC_URL", "https://starknet-sepolia.g.alchemy.com/starknet/version/rpc/v0_8/demo")
-  c.escrow_contract_address = ENV.fetch("ESCROW_CONTRACT_ADDRESS", nil)
-  c.oracle_wallet_address = ENV.fetch("ORACLE_WALLET_ADDRESS", nil)
-  c.explorer_url = "https://sepolia.voyager.online"
-  c.active = true
-end
-puts "  Created: Starknet Sepolia (active)"
+starknet_creds = Rails.application.credentials.starknet || {}
 
-Chain.find_or_create_by!(network: "mainnet") do |c|
-  c.name = "Starknet Mainnet"
-  c.chain_id = "SN_MAIN"
-  c.rpc_url = "https://starknet-mainnet.g.alchemy.com/starknet/version/rpc/v0_8/demo"
-  c.explorer_url = "https://voyager.online"
-  c.active = false
-end
-puts "  Created: Starknet Mainnet (inactive)"
+sepolia = Chain.find_or_initialize_by(network: "sepolia")
+sepolia.update!(
+  name: "Starknet Sepolia",
+  chain_id: "SN_SEPOLIA",
+  rpc_url: starknet_creds[:rpc_url_sepolia],
+  escrow_contract_address: starknet_creds[:escrow_contract_address],
+  oracle_wallet_address: starknet_creds[:oracle_wallet_address],
+  explorer_url: "https://sepolia.voyager.online",
+  active: true
+)
+puts "  Upserted: Starknet Sepolia (active)"
+
+mainnet = Chain.find_or_initialize_by(network: "mainnet")
+mainnet.update!(
+  name: "Starknet Mainnet",
+  chain_id: "SN_MAIN",
+  rpc_url: starknet_creds[:rpc_url],
+  escrow_contract_address: starknet_creds[:escrow_contract_address],
+  oracle_wallet_address: starknet_creds[:oracle_wallet_address],
+  explorer_url: "https://voyager.online",
+  active: false
+)
+puts "  Upserted: Starknet Mainnet (inactive)"
 
 puts "Done! #{Chain.count} chains seeded."
 puts ""

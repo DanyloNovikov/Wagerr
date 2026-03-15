@@ -80,4 +80,72 @@ RSpec.describe User, type: :model do
       expect(user.nonce).not_to eq(old_nonce)
     end
   end
+
+  describe "#short_nonce" do
+    it "returns the first 20 characters of the nonce" do
+      user = build(:user, nonce: "abcdefghijklmnopqrstuvwxyz1234")
+
+      expect(user.short_nonce).to eq("abcdefghijklmnopqrst")
+    end
+  end
+
+  describe "#nonce_message" do
+    it "returns a starkzeal-prefixed message using the short nonce" do
+      user = build(:user, nonce: "abcdefghijklmnopqrstuvwxyz1234")
+
+      expect(user.nonce_message).to eq("starkzeal:abcdefghijklmnopqrst")
+    end
+
+    it "fits within 31 ASCII characters for Starknet felt252 compatibility" do
+      user = build(:user)
+
+      expect(user.nonce_message.length).to be <= 31
+    end
+  end
+
+  describe "#admin?" do
+    let(:admin_address) { "0x049d36570d4e46f48e99674bd3fcc84644ddd6b96f7c741b1562b82f9e004dc7" }
+
+    before do
+      allow(Rails.application.credentials).to receive(:dig)
+        .with(:admin, :addresses)
+        .and_return([ admin_address ])
+    end
+
+    it "returns true when the user's address is in the admin list" do
+      user = build(:user, starknet_address: admin_address)
+
+      expect(user.admin?).to be(true)
+    end
+
+    it "returns false when the user's address is not in the admin list" do
+      user = build(:user)
+
+      expect(user.admin?).to be(false)
+    end
+
+    it "returns false when admin addresses list is nil" do
+      allow(Rails.application.credentials).to receive(:dig)
+        .with(:admin, :addresses)
+        .and_return(nil)
+      user = build(:user, starknet_address: admin_address)
+
+      expect(user.admin?).to be(false)
+    end
+  end
+
+  describe ".active scope" do
+    it "returns users who are not banned" do
+      active_user = create(:user, banned: false)
+      create(:user, :banned)
+
+      expect(described_class.active).to include(active_user)
+    end
+
+    it "excludes banned users" do
+      banned_user = create(:user, :banned)
+
+      expect(described_class.active).not_to include(banned_user)
+    end
+  end
 end

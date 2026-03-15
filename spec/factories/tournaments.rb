@@ -5,7 +5,7 @@ FactoryBot.define do
     sequence(:title) { |n| "Tournament #{n}" }
     game
     token
-    association :creator, factory: :user
+    creator factory: %i[user]
     entry_fee_wei { "100000000000000000" }
     prize_pool_model { "per_match" }
     max_participants { 4 }

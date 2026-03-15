@@ -122,15 +122,15 @@ RSpec.describe SupportAdminChannel, type: :channel do
     context "when the ticket is not accepting messages (resolved)" do
       let(:ticket) { create(:support_ticket, user: user, status: "resolved") }
 
+      it "transmits a not-accepting-messages error" do
+        perform :reply, ticket_id: ticket.id, body: "Late reply."
+        expect(transmissions.last).to include("error" => "Ticket is not accepting messages")
+      end
+
       it "does not create a message" do
-        # MessageCreator raises TicketClosedError which propagates through the channel.
-        count_before = Support::Message.count
-        begin
+        expect {
           perform :reply, ticket_id: ticket.id, body: "Late reply."
-        rescue Support::MessageCreator::TicketClosedError
-          nil
-        end
-        expect(Support::Message.count).to eq(count_before)
+        }.not_to change(Support::Message, :count)
       end
     end
   end

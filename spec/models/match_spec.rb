@@ -221,4 +221,158 @@ RSpec.describe Match, type: :model do
       expect(match.private).to be(true)
     end
   end
+
+  describe "#creator" do
+    it "returns the creator user when a creator match_player exists" do
+      creator_user = create(:user)
+      record = create(:match)
+      create(:match_player, match: record, user: creator_user, role: "creator")
+
+      expect(record.creator).to eq(creator_user)
+    end
+
+    it "returns nil when no match_players exist" do
+      record = create(:match)
+
+      expect(record.creator).to be_nil
+    end
+  end
+
+  describe "#challenger" do
+    it "returns the challenger user when a challenger match_player exists" do
+      challenger_user = create(:user)
+      record = create(:match)
+      create(:match_player, :challenger, match: record, user: challenger_user)
+
+      expect(record.challenger).to eq(challenger_user)
+    end
+
+    it "returns nil when no challenger exists" do
+      record = create(:match)
+
+      expect(record.challenger).to be_nil
+    end
+  end
+
+  describe "#full?" do
+    it "returns true when match_players count equals game max_players" do
+      game = create(:game, max_players: 2)
+      record = create(:match, game: game)
+      create(:match_player, match: record, role: "creator")
+      create(:match_player, :challenger, match: record, user: create(:user))
+
+      expect(record.full?).to be(true)
+    end
+
+    it "returns false when match_players count is below max_players" do
+      game = create(:game, max_players: 2)
+      record = create(:match, game: game)
+      create(:match_player, match: record, role: "creator")
+
+      expect(record.full?).to be(false)
+    end
+  end
+
+  describe "#both_deposited?" do
+    it "returns true when at least 2 players have deposited" do
+      record = create(:match, :with_players)
+
+      expect(record.both_deposited?).to be(true)
+    end
+
+    it "returns false when only one player has deposited" do
+      record = create(:match)
+      create(:match_player, :deposited, match: record, role: "creator")
+      create(:match_player, :challenger, match: record, user: create(:user))
+
+      expect(record.both_deposited?).to be(false)
+    end
+
+    it "returns false when no players have deposited" do
+      record = create(:match)
+
+      expect(record.both_deposited?).to be(false)
+    end
+  end
+
+  describe "AASM forfeit transition" do
+    it "transitions from matched to verified via forfeit!" do
+      record = create(:match, :matched)
+      record.forfeit!
+
+      expect(record).to be_verified
+    end
+
+    it "transitions from pending_verification to verified via forfeit!" do
+      record = create(:match, :pending_verification)
+      record.forfeit!
+
+      expect(record).to be_verified
+    end
+
+    it "cannot forfeit from waiting state" do
+      record = create(:match)
+
+      expect { record.forfeit! }.to raise_error(AASM::InvalidTransition)
+    end
+  end
+
+  describe "AASM resolve transition" do
+    it "transitions from disputed to verified via resolve!" do
+      record = create(:match, :disputed)
+      record.resolve!
+
+      expect(record).to be_verified
+    end
+
+    it "cannot resolve from waiting state" do
+      record = create(:match)
+
+      expect { record.resolve! }.to raise_error(AASM::InvalidTransition)
+    end
+  end
+
+  describe "AASM cancel transition" do
+    it "transitions from pending_deposits to cancelled via cancel!" do
+      record = create(:match, :pending_deposits)
+      record.cancel!
+
+      expect(record).to be_cancelled
+    end
+
+    it "transitions from disputed to cancelled via cancel!" do
+      record = create(:match, :disputed)
+      record.cancel!
+
+      expect(record).to be_cancelled
+    end
+
+    it "sets completed_at when cancelling" do
+      record = create(:match)
+      record.cancel!
+
+      expect(record.completed_at).to be_present
+    end
+
+    it "cannot cancel from matched state" do
+      record = create(:match, :matched)
+
+      expect { record.cancel! }.to raise_error(AASM::InvalidTransition)
+    end
+  end
+
+  describe "after_create set_contract_match_id callback" do
+    it "sets contract_match_id to the record id after create" do
+      record = create(:match)
+
+      expect(record.contract_match_id).to eq(record.id.to_s)
+    end
+
+    it "does not overwrite an existing contract_match_id" do
+      record = build(:match, contract_match_id: "custom-id-99")
+      record.save!
+
+      expect(record.contract_match_id).to eq("custom-id-99")
+    end
+  end
 end

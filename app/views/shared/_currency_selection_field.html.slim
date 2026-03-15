@@ -1,0 +1,17 @@
+/ Shared partial: currency radio grid
+/ Parameters:
+/   controller_name — e.g. "create-match" or "create-tournament"
+- ctrl = local_assigns.fetch(:controller_name)
+
+fieldset data-field="currency"
+  legend class="text-xs font-bold uppercase tracking-wider mb-3" style="color:var(--purple-light)" Currency
+  .grid.grid-cols-2.sm:grid-cols-3.gap-3
+    - @tokens.each_with_index do |token, i|
+      label.cursor-pointer
+        input.hidden.peer type="radio" name="currency" value=token.code data-action="#{ctrl}#currencyChanged" data-decimals=token.decimals checked=(i == 0 ? true : nil) data={"#{ctrl}-target" => "currencyRadio"}
+        .radio-card-currency
+          .flex.items-center.justify-center.gap-2
+            - if token.logo_url.present?
+              img.w-5.h-5.rounded-full src=token.logo_url alt=token.symbol
+            span class="text-sm font-bold" style="color:var(--text-normal)" = token.code
+          div class="text-xs mt-0.5" style="color:var(--text-faint)" = token.name

@@ -26,7 +26,7 @@ RSpec.describe BaseSerializer do
 
   describe ".many" do
     it "returns an array of serialized hashes" do
-      collection = [{ id: 1, name: "First" }, { id: 2, name: "Second" }]
+      collection = [ { id: 1, name: "First" }, { id: 2, name: "Second" } ]
       result = concrete_class.many(collection)
       expect(result).to eq([
         { id: 1, name: "First" },
@@ -41,7 +41,7 @@ RSpec.describe BaseSerializer do
     it "preserves order" do
       collection = (1..5).map { |n| { id: n, name: "Item #{n}" } }
       result = concrete_class.many(collection)
-      expect(result.map { |h| h[:id] }).to eq([1, 2, 3, 4, 5])
+      expect(result.map { |h| h[:id] }).to eq([ 1, 2, 3, 4, 5 ])
     end
   end
 end

@@ -86,7 +86,7 @@ RSpec.describe TournamentRegistrationValidator do
       it "raises when tournament is full" do
         # Fill a 4-person tournament to capacity
         small_tournament = create(:tournament, :registration, max_participants: 4)
-        4.times { create(:tournament_participant, tournament: small_tournament) }
+        create_list(:tournament_participant, 4, tournament: small_tournament)
 
         expect { validator.validate!(valid_params(tournament: small_tournament)) }
           .to raise_error(BaseValidator::ValidationError) do |err|

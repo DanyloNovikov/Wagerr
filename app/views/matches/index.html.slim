@@ -1,3 +1,6 @@
+- content_for :title, "Match Lobby"
+- content_for :description, "Browse open 1v1 wager matches. Pick your game, stake your crypto, and compete for real rewards on Starknet."
+
 / Real-time lobby stream
 - if @selected_game
   = turbo_stream_from "lobby_game_#{@selected_game.slug}"
@@ -30,8 +33,11 @@
           .animate-pulse.text-sm style="color:var(--text-faint)" Loading...
 
   / Empty state
-  .lobby-glass-panel.text-center.py-20 data-lobby-grid-target="empty" class=("hidden" if @matches.any?)
-    .text-5xl.mb-4 &#127918;
-    h3 class="text-base font-semibold mb-2" style="color:var(--text-secondary)" No open matches yet
-    p class="text-sm mb-6" style="color:var(--text-muted)" Be the first to create a match!
-    = link_to "Create Match", create_match_path, class: "btn-primary px-6 py-2.5 text-sm"
+  = render "shared/lobby_empty_state",
+    emoji: "&#127918;",
+    title: "No open matches yet",
+    description: "Be the first to create a match!",
+    create_path: create_match_path,
+    create_text: "Create Match",
+    extra_class: (@matches.any? ? "hidden" : nil),
+    wrapper_data: { "lobby-grid-target": "empty" }

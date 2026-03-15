@@ -51,7 +51,7 @@ RSpec.describe Tournaments::Canceller do
       before do
         allow(Rails.application.credentials).to receive(:dig)
           .with(:admin, :addresses)
-          .and_return([admin_address])
+          .and_return([ admin_address ])
       end
 
       it "cancels a tournament created by another user" do
@@ -93,7 +93,7 @@ RSpec.describe Tournaments::Canceller do
     end
 
     context "when the tournament is already cancelled" do
-      it "raises AASM::InvalidTransition" do
+      it "raises ValidationError because the status is not cancellable" do
         tournament = create(:tournament, creator: creator)
         tournament.cancel!
 

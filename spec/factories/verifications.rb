@@ -10,7 +10,7 @@ FactoryBot.define do
 
     trait :confirmed do
       status { "confirmed" }
-      association :winner_user, factory: :user
+      winner_user factory: %i[user]
     end
   end
 end

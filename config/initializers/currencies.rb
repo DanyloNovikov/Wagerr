@@ -1,6 +1,6 @@
 # frozen_string_literal: true
 
-STARKNET_NETWORK = ENV.fetch("STARKNET_NETWORK", "sepolia")
+STARKNET_NETWORK = Rails.application.credentials.dig(:starknet, :network) || "sepolia"
 
 # Legacy compatibility — these constants now delegate to the Token model.
 # Use Token.available in new code instead.

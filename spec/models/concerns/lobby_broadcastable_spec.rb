@@ -2,7 +2,7 @@
 
 require "rails_helper"
 
-RSpec.describe LobbyBroadcastable, type: :model do
+RSpec.describe LobbyBroadcastable, type: :model, broadcasts: true do
   # Match is the primary includer of this concern.
   let(:game) { create(:game) }
   let(:token) { create(:token) }

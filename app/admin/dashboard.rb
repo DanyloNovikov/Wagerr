@@ -8,7 +8,7 @@ ActiveAdmin.register_page "Dashboard" do
 
   content title: "StarkZeal Dashboard" do
     chain = Chain.current
-    tokens = Token.active.ordered
+    tokens = Token.where(chain: Chain.current).active.ordered
 
     # ── Gather all stats — single GROUP BY query per table ──
     match_counts = Match.group(:status).count
@@ -24,7 +24,7 @@ ActiveAdmin.register_page "Dashboard" do
 
     total_users  = User.count
     active_games = Game.active.count
-    active_tokens = Token.active.count
+    active_tokens = Token.where(chain: Chain.current).active.count
     banned_users = User.where(banned: true).count
 
     # Time-based stats
@@ -33,23 +33,28 @@ ActiveAdmin.register_page "Dashboard" do
     today_users   = User.where("created_at >= ?", Time.current.beginning_of_day).count
     week_users    = User.where("created_at >= ?", 7.days.ago).count
 
+    is_super_admin = current_admin_user.super_admin?
+
     # Volume per token — BigDecimal to avoid float precision loss on large wei values
     total_volume_by_token = {}
-    tokens.each do |t|
-      vol_wei = Match.where(status: "settled", token: t).sum("CAST(wager_amount_wei AS numeric)") * 2
-      total_volume_by_token[t.code] = (vol_wei.to_d / BigDecimal(10)**t.decimals).round(4)
-    end
-
-    # On-chain balances (best-effort; RPC may be unavailable)
     escrow_balances = {}
-    begin
-      reader = Starknet::ContractReader.new
+
+    if is_super_admin
       tokens.each do |t|
-        bal = begin; reader.escrow_balance(t.contract_address); rescue StandardError; nil; end
-        escrow_balances[t.code] = bal ? (bal.to_d / BigDecimal(10)**t.decimals).round(6) : nil
+        vol_wei = Match.where(status: "settled", token: t).sum("CAST(wager_amount_wei AS numeric)") * 2
+        total_volume_by_token[t.code] = (vol_wei.to_d / BigDecimal(10)**t.decimals).round(4)
       end
-    rescue StandardError
-      # RPC unavailable — escrow_balances stays empty
+
+      # On-chain balances (best-effort; RPC may be unavailable)
+      begin
+        reader = Starknet::ContractReader.new
+        tokens.each do |t|
+          bal = begin; reader.escrow_balance(t.contract_address); rescue StandardError; nil; end
+          escrow_balances[t.code] = bal ? (bal.to_d / BigDecimal(10)**t.decimals).round(6) : nil
+        end
+      rescue StandardError
+        # RPC unavailable — escrow_balances stays empty
+      end
     end
 
     # Verification stats — single GROUP BY query
@@ -65,8 +70,9 @@ ActiveAdmin.register_page "Dashboard" do
     oracle_failed   = o_counts["failed"].to_i
     oracle_total    = o_counts.values.sum
 
-    # ── Network Banner ──
-    div class: "aa-banner" do
+    # ── Network Banner (super_admin only) ──
+    if is_super_admin
+      div class: "aa-banner" do
       div class: "aa-banner__row" do
         div do
           div(class: "aa-banner__label") { text_node "Active Network" }
@@ -101,6 +107,7 @@ ActiveAdmin.register_page "Dashboard" do
         end
       end
     end
+    end # if is_super_admin (network banner)
 
     # ── Main Stats Cards (6 cards) ──
     div class: "aa-grid-6" do
@@ -155,55 +162,57 @@ ActiveAdmin.register_page "Dashboard" do
         end
       end
 
-      # Escrow contract balances
-      div class: "aa-card" do
-        div(class: "aa-section-title") { text_node "Escrow Contract" }
-        tokens.each do |t|
-          bal = escrow_balances[t.code]
-          div class: "aa-row-10" do
-            div class: "aa-row__left-10" do
-              div class: "aa-icon-box-sm", style: "background: rgba(16,185,129,0.15); color: #10b981;" do
-                text_node t.symbol[0]
+      if is_super_admin
+        # Escrow contract balances
+        div class: "aa-card" do
+          div(class: "aa-section-title") { text_node "Escrow Contract" }
+          tokens.each do |t|
+            bal = escrow_balances[t.code]
+            div class: "aa-row-10" do
+              div class: "aa-row__left-10" do
+                div class: "aa-icon-box-sm", style: "background: rgba(16,185,129,0.15); color: #10b981;" do
+                  text_node t.symbol[0]
+                end
+                span(class: "aa-text-bold", style: "font-size: 14px;") { text_node t.code }
               end
-              span(class: "aa-text-bold", style: "font-size: 14px;") { text_node t.code }
-            end
-            div class: "aa-text-right" do
-              if bal
-                div(class: "aa-value-18") { text_node bal.to_s }
-              else
-                div(class: "aa-text-dim", style: "font-size: 14px;") { text_node "N/A" }
+              div class: "aa-text-right" do
+                if bal
+                  div(class: "aa-value-18") { text_node bal.to_s }
+                else
+                  div(class: "aa-text-dim", style: "font-size: 14px;") { text_node "N/A" }
+                end
               end
             end
           end
-        end
-        div class: "aa-text-center", style: "margin-top: 12px;" do
-          a href: admin_treasury_path, class: "aa-link" do
-            text_node "View Treasury Details \u2192"
+          div class: "aa-text-center", style: "margin-top: 12px;" do
+            a href: admin_treasury_path, class: "aa-link" do
+              text_node "View Treasury Details \u2192"
+            end
           end
         end
-      end
 
-      # Volume by token
-      div class: "aa-card" do
-        div(class: "aa-section-title") { text_node "Trading Volume (Settled)" }
-        tokens.each do |t|
-          vol = total_volume_by_token[t.code] || 0
-          div class: "aa-row-10" do
-            div class: "aa-row__left-10" do
-              div class: "aa-icon-box-sm", style: "background: rgba(139,92,246,0.15); color: #8b5cf6;" do
-                text_node t.symbol[0]
+        # Volume by token
+        div class: "aa-card" do
+          div(class: "aa-section-title") { text_node "Trading Volume (Settled)" }
+          tokens.each do |t|
+            vol = total_volume_by_token[t.code] || 0
+            div class: "aa-row-10" do
+              div class: "aa-row__left-10" do
+                div class: "aa-icon-box-sm", style: "background: rgba(139,92,246,0.15); color: #8b5cf6;" do
+                  text_node t.symbol[0]
+                end
+                span(class: "aa-text-bold", style: "font-size: 14px;") { text_node t.code }
               end
-              span(class: "aa-text-bold", style: "font-size: 14px;") { text_node t.code }
-            end
-            div class: "aa-text-right" do
-              div(class: "aa-value-18") { text_node vol.to_s }
-              div(class: "aa-text-muted", style: "font-size: 11px;") { text_node "total pot" }
+              div class: "aa-text-right" do
+                div(class: "aa-value-18") { text_node vol.to_s }
+                div(class: "aa-text-muted", style: "font-size: 11px;") { text_node "total pot" }
+              end
             end
           end
-        end
-        div class: "aa-summary-footer", style: "margin-top: 14px;" do
-          div(class: "aa-summary-footer__label") { text_node "THIS WEEK" }
-          div(class: "aa-summary-footer__value") { text_node "#{week_matches} matches" }
+          div class: "aa-summary-footer", style: "margin-top: 14px;" do
+            div(class: "aa-summary-footer__label") { text_node "THIS WEEK" }
+            div(class: "aa-summary-footer__value") { text_node "#{week_matches} matches" }
+          end
         end
       end
     end

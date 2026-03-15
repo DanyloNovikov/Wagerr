@@ -1,0 +1,11 @@
+/ Parameters: status (String), css_class (String),
+/             size (Symbol :sm or :md, default :md)
+/             :sm  → px-2 py-0.5  (used in cards)
+/             :md  → px-2.5 py-1  (used in detail pages)
+- _status    = local_assigns.fetch(:status)
+- _css_class = local_assigns.fetch(:css_class)
+- _size      = local_assigns.fetch(:size, :md)
+- _padding   = _size == :sm ? "px-2 py-0.5" : "px-2.5 py-1"
+
+span class="text-xs font-medium #{_padding} rounded-[var(--radius-full)] #{_css_class}"
+  = _status.humanize

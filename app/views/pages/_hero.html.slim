@@ -37,22 +37,36 @@ section class="py-24 sm:py-32 relative overflow-hidden"
   .max-w-6xl.mx-auto.px-4.relative
     .max-w-2xl.mx-auto.text-center
       .badge.mb-6.mx-auto.w-fit
-        span class="w-2 h-2 rounded-full animate-pulse" style="background:var(--green)"
+        span aria-hidden="true" class="w-2 h-2 rounded-full animate-pulse" style="background:var(--green)"
         span Live on Starknet Sepolia
 
-      h1 class="text-4xl sm:text-6xl font-bold leading-tight"
+      h1 class="text-3xl sm:text-4xl lg:text-6xl font-bold leading-tight"
         span class="block" style="color:var(--text-normal)" Wager. Play.
         span class="block" style="background:linear-gradient(135deg, #C084FC, #8B5CF6, #6D28D9);-webkit-background-clip:text;-webkit-text-fill-color:transparent" Get Paid.
 
-      p class="mt-6 text-base sm:text-lg leading-relaxed max-w-lg mx-auto" style="color:var(--text-muted)"
+      p class="mt-4 sm:mt-6 text-sm sm:text-base lg:text-lg leading-relaxed max-w-lg mx-auto" style="color:var(--text-muted)"
         | Create a match, play your game, click verify.
         br
         span.font-semibold style="color:var(--purple-light)" Game API confirms the winner. Smart contract pays.
 
-      .mt-10.flex.flex-col.sm:flex-row.items-center.justify-center.gap-3
-        = link_to lobby_path, class: "btn-primary px-8 py-3 text-base" do
-          | Browse Matches
-        = link_to "Create Match", create_match_path, class: "btn-secondary px-8 py-3 text-base"
+      / Social proof stats strip
+      .hero-stats-strip.mt-8
+        span.hero-stats-item
+          span.hero-stats-number = number_with_delimiter(@home_stats[:matches_played])
+          span.hero-stats-label  Matches Played
+        span.hero-stats-divider aria-hidden="true" ·
+        span.hero-stats-item
+          span.hero-stats-number = number_with_delimiter(@home_stats[:players])
+          span.hero-stats-label  Players
+        span.hero-stats-divider aria-hidden="true" ·
+        span.hero-stats-item
+          span.hero-stats-number = number_with_delimiter(@home_stats[:active_games])
+          span.hero-stats-label  Games
+
+      .mt-8.sm:mt-10.flex.flex-col.sm:flex-row.items-stretch.sm:items-center.justify-center.gap-3
+        = link_to lobby_path, class: "btn-primary px-8 py-3 text-base w-full sm:w-auto text-center" do
+          | Find an Opponent
+        = link_to "Create Match", create_match_path, class: "btn-secondary px-8 py-3 text-base w-full sm:w-auto text-center"
 
       / Tech stack
       .mt-14.flex.items-center.justify-center.gap-6

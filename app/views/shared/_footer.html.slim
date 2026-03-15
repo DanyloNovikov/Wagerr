@@ -1,8 +1,34 @@
 footer style="background:transparent;border-top:1px solid rgba(139,92,246,0.08)" class="mt-auto relative z-10"
-  .max-w-6xl.mx-auto.px-4.py-6
-    .flex.flex-col.sm:flex-row.items-center.justify-between.gap-2
-      span class="text-xs font-medium" style="color:var(--text-faint)"
-        | StarkZeal &mdash; The Universal Wagering Layer
+  .max-w-6xl.mx-auto.px-4.py-8
+    / Branding
+    .mb-6
+      .flex.items-center.gap-2
+        span class="w-2 h-2 rounded-full" style="background:var(--purple);box-shadow:0 0 6px var(--purple)"
+        span class="text-sm font-bold" style="background:linear-gradient(135deg, #A78BFA, #8B5CF6);-webkit-background-clip:text;-webkit-text-fill-color:transparent" StarkZeal
+      p class="text-xs mt-1.5" style="color:var(--text-faint)" The Universal Wagering Layer
+
+    / Navigation — 3 columns on mobile, 3 on desktop
+    .grid.grid-cols-3.gap-6.mb-6
+      div
+        p class="text-xs font-semibold uppercase tracking-wider mb-2.5" style="color:var(--text-muted)" Play
+        ul.space-y-1.5
+          li = link_to "Lobby", lobby_path, class: "footer-link"
+          li = link_to "Create Match", create_match_path, class: "footer-link"
+          li = link_to "My Matches", my_matches_path, class: "footer-link"
+      div
+        p class="text-xs font-semibold uppercase tracking-wider mb-2.5" style="color:var(--text-muted)" Compete
+        ul.space-y-1.5
+          li = link_to "Tournaments", tournaments_path, class: "footer-link"
+          li = link_to "Create", create_tournament_path, class: "footer-link"
+      div
+        p class="text-xs font-semibold uppercase tracking-wider mb-2.5" style="color:var(--text-muted)" Help
+        ul.space-y-1.5
+          li = link_to "Support", support_path, class: "footer-link"
+
+    / Bottom bar
+    .flex.items-center.justify-between.pt-4 style="border-top:1px solid rgba(139,92,246,0.06)"
+      span class="text-xs" style="color:var(--text-faint)"
+        | &copy; #{Time.current.year} StarkZeal
       span class="text-xs" style="color:var(--text-faint)"
         | Built on
         span.font-semibold.ml-1 style="color:var(--purple-light)" Starknet

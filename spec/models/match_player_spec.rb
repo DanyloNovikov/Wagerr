@@ -23,5 +23,26 @@ RSpec.describe MatchPlayer, type: :model do
       mp = create(:match_player)
       expect(mp.joined_at).to be_present
     end
+
+    it "does not overwrite an existing joined_at value" do
+      existing_time = 1.hour.ago
+      mp = create(:match_player, joined_at: existing_time)
+
+      expect(mp.joined_at).to be_within(1.second).of(existing_time)
+    end
+  end
+
+  describe "deposited default" do
+    it "defaults deposited to false" do
+      mp = create(:match_player)
+
+      expect(mp.deposited).to be(false)
+    end
+
+    it "can be set to true via the :deposited trait" do
+      mp = create(:match_player, :deposited)
+
+      expect(mp.deposited).to be(true)
+    end
   end
 end

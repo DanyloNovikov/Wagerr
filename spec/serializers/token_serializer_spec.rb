@@ -3,8 +3,10 @@
 require "rails_helper"
 
 RSpec.describe TokenSerializer do
-  let!(:token) { create(:token) }
   subject(:serializer) { described_class.new(token) }
+
+  let!(:token) { create(:token) }
+
 
   describe "#as_json" do
     subject(:result) { serializer.as_json }
@@ -59,7 +61,7 @@ RSpec.describe TokenSerializer do
     let!(:eth_token) { create(:token, :eth) }
 
     it "returns an array of serialized hashes" do
-      result = described_class.many([token, eth_token])
+      result = described_class.many([ token, eth_token ])
       codes = result.map { |h| h[:code] }
       expect(codes).to contain_exactly("STRK", "ETH")
     end

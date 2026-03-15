@@ -2,7 +2,8 @@
 import { Controller } from "@hotwired/stimulus"
 
 export default class extends Controller {
-  static values = { addresses: { type: Array, default: [] } }
+  static values = { addresses: { type: Array, default: [] }, creator: { type: String, default: "" } }
+  static targets = ["creatorOnly"]
 
   connect() {
     this.applyPrivacy()
@@ -17,6 +18,12 @@ export default class extends Controller {
   applyPrivacy() {
     const myAddr = (localStorage.getItem("starkzeal_address") || "").toLowerCase()
     const participants = this.addressesValue.map(a => a.toLowerCase())
+    const creatorAddr = this.creatorValue.toLowerCase()
+
+    // Show creator-only elements only for the match creator
+    this.creatorOnlyTargets.forEach(el => {
+      el.classList.toggle("hidden", !myAddr || myAddr !== creatorAddr)
+    })
 
     if (myAddr && participants.includes(myAddr)) return
 

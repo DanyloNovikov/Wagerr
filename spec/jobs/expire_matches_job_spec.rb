@@ -65,19 +65,26 @@ RSpec.describe ExpireMatchesJob, type: :job do
     context "when a waiting match cannot be transitioned (AASM guard)" do
       it "continues processing remaining matches without raising" do
         # Two stale matches exist; both are picked up by the query.
-        # The job has a rescue AASM::InvalidTransition guard — verify it protects batch processing.
+        # Simulate a concurrent cancellation on the first match by making cancel! raise
+        # AASM::InvalidTransition once, then proceeding normally for subsequent calls.
         stale1 = travel_to(3.hours.ago) { create(:match, game: game, status: "waiting") }
         stale2 = travel_to(3.hours.ago) { create(:match, game: game, status: "waiting") }
 
-        # Simulate that one match has already been cancelled by a concurrent process:
-        # force the in-memory cancel! to raise on the first match instance by bypassing
-        # validation and setting it to a state that already allows no further cancellation.
-        # We do this AFTER the query would have loaded, by using DB-level direct update via
-        # a callback triggered inside find_each. The practical test is that both end up cancelled
-        # when no error occurs — the guard is a defensive belt-and-suspenders in the job.
+        call_count = 0
+        allow_any_instance_of(Match).to receive(:cancel!).and_wrap_original do |original, *args| # rubocop:disable RSpec/AnyInstance
+          call_count += 1
+          if call_count == 1
+            raise AASM::InvalidTransition.new(stale1, :cancel, :default, [])
+          else
+            original.call(*args)
+          end
+        end
+
         expect { described_class.new.perform }.not_to raise_error
-        expect(stale1.reload.status).to eq("cancelled")
+        # The second match should have been cancelled despite the first raising
         expect(stale2.reload.status).to eq("cancelled")
+        # The first match was not cancelled because cancel! raised
+        expect(stale1.reload.status).to eq("waiting")
       end
     end
   end
@@ -140,9 +147,21 @@ RSpec.describe ExpireMatchesJob, type: :job do
         stalled1 = travel_to(45.minutes.ago) { create(:match, game: game, status: "pending_deposits") }
         stalled2 = travel_to(45.minutes.ago) { create(:match, game: game, status: "pending_deposits") }
 
+        call_count = 0
+        allow_any_instance_of(Match).to receive(:cancel!).and_wrap_original do |original, *args| # rubocop:disable RSpec/AnyInstance
+          call_count += 1
+          if call_count == 1
+            raise AASM::InvalidTransition.new(stalled1, :cancel, :default, [])
+          else
+            original.call(*args)
+          end
+        end
+
         expect { described_class.new.perform }.not_to raise_error
-        expect(stalled1.reload.status).to eq("cancelled")
+        # The second match should have been cancelled despite the first raising
         expect(stalled2.reload.status).to eq("cancelled")
+        # The first match was not cancelled because cancel! raised
+        expect(stalled1.reload.status).to eq("pending_deposits")
       end
     end
   end

@@ -7,6 +7,8 @@ RSpec.describe OracleRefundJob, type: :job do
   # Setup — helpers to produce matches in states that permit refund
   # -------------------------------------------------------------------
   let!(:token)       { create(:token) }
+  let(:sender) { instance_double(Starknet::TransactionSender) }
+  let(:returned_tx_hash) { "0xrefundtxhash" }
   let(:game)         { create(:game) }
   let(:creator_user) { create(:user) }
 
@@ -18,8 +20,6 @@ RSpec.describe OracleRefundJob, type: :job do
     end
   end
 
-  let(:sender) { instance_double(Starknet::TransactionSender) }
-  let(:returned_tx_hash) { "0xrefundtxhash" }
 
   before do
     allow(Starknet::TransactionSender).to receive(:new).and_return(sender)

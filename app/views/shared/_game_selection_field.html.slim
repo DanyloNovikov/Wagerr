@@ -1,0 +1,31 @@
+/ Shared partial: game radio grid + rules template blocks + rules display
+/ Parameters:
+/   controller_name  — e.g. "create-match" or "create-tournament"
+/   rules_id_prefix  — e.g. "rules" or "tournament-rules"
+/   game_description — e.g. "1v1" or "1v1 Bracket"
+/   field_key        — data-field value, e.g. "game" or "game_slug" (must match controller's selector)
+- ctrl      = local_assigns.fetch(:controller_name)
+- id_prefix = local_assigns.fetch(:rules_id_prefix)
+- game_desc = local_assigns.fetch(:game_description)
+- field_key = local_assigns.fetch(:field_key)
+
+fieldset data-field=field_key
+  legend class="text-xs font-bold uppercase tracking-wider mb-3" style="color:var(--purple-light)" Game
+  .grid.grid-cols-2.gap-3
+    - @games.each do |game|
+      label.cursor-pointer
+        input.hidden.peer type="radio" name="game_slug" value=game.slug data-action="#{ctrl}#gameChanged" data-rules-id="#{id_prefix}-#{game.slug}" data-identifier-label=(game.api_identifier_label || "In-Game Name") data-identifier-hint=(game.api_identifier_hint || "e.g. Player#12345") data={"#{ctrl}-target" => "gameRadio"}
+        .radio-card
+          div class="text-sm font-semibold" style="color:var(--text-normal)" = game.name
+          div class="text-xs mt-0.5" style="color:var(--text-faint)" = game_desc
+
+  / Pre-rendered rules blocks (hidden, used as source for JS)
+  - @games.each do |game|
+    - next unless game.rules.present?
+    template id="#{id_prefix}-#{game.slug}"
+      = render "shared/rules_block", rules_text: game.rules
+
+  / Game Rules display area (shown when a game is selected)
+  div class="surface-rules mt-3 px-4 py-3 hidden" data={"#{ctrl}-target" => "rulesDisplay"}
+    div class="text-xs font-bold uppercase tracking-wider mb-2" style="color:var(--purple-light)" Rules
+    div data={"#{ctrl}-target" => "rulesText"}

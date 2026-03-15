@@ -98,8 +98,9 @@ class AutoVerifyMatchJob < ApplicationJob
       create_verification(match, "rejected", result, "Game not found after #{MAX_NOT_FOUND_ATTEMPTS} attempts")
       match.update!(dispute_reason: "Could not find game result via API after 30 minutes")
       match.dispute!
-      match.enqueue_refund_if_deposited
-      Rails.logger.warn("[AutoVerify] Match ##{match.id} gave up after #{MAX_NOT_FOUND_ATTEMPTS} attempts")
+      notify_admin_disputed(match, "game_not_found")
+      match.broadcast_match_content
+      Rails.logger.warn("[AutoVerify] Match ##{match.id} gave up after #{MAX_NOT_FOUND_ATTEMPTS} attempts — awaiting admin resolution")
     end
   end
 
@@ -113,8 +114,20 @@ class AutoVerifyMatchJob < ApplicationJob
       create_verification(match, "error", result, error_msg)
       match.update!(dispute_reason: "API verification failed: #{error_msg.truncate(200)}")
       match.dispute!
-      match.enqueue_refund_if_deposited
+      notify_admin_disputed(match, "api_error")
+      match.broadcast_match_content
     end
+  end
+
+  def notify_admin_disputed(match, reason)
+    ActionCable.server.broadcast("support_admin", {
+      type: "disputed_match",
+      match_id: match.id,
+      game: match.game.name,
+      wager: match.wager_display,
+      reason: reason,
+      players: match.match_players.includes(:user).map { |mp| mp.user.display_name }
+    })
   end
 
   def create_verification(match, status, result, error_message = nil, winner_user_id: nil)

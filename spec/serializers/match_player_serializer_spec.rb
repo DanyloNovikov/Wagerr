@@ -3,13 +3,15 @@
 require "rails_helper"
 
 RSpec.describe MatchPlayerSerializer do
+  subject(:serializer) { described_class.new(match_player) }
+
   let(:user) { create(:user, nickname: "TopPlayer") }
   let(:match) { create(:match) }
   let(:match_player) do
     create(:match_player, match: match, user: user, role: "creator",
            in_game_name: "TopPlayer#1234", result: "win")
   end
-  subject(:serializer) { described_class.new(match_player) }
+
 
   describe "#as_json" do
     subject(:result) { serializer.as_json }
@@ -66,7 +68,7 @@ RSpec.describe MatchPlayerSerializer do
     end
 
     it "returns an array of serialized match_player hashes" do
-      result = described_class.many([match_player, challenger_mp])
+      result = described_class.many([ match_player, challenger_mp ])
       roles = result.map { |h| h[:role] }
       expect(roles).to contain_exactly("creator", "challenger")
     end

@@ -1,0 +1,33 @@
+/ Shared partial: amount input + currency suffix + preset buttons
+/ Parameters:
+/   controller_name — e.g. "create-match" or "create-tournament"
+/   field_label     — e.g. "Wager Amount" or "Entry Fee"
+/   field_key       — e.g. "wager_amount" or "entry_fee_amount"
+/   input_id        — e.g. "match_wager" or "tournament_entry_fee"
+/   input_target    — e.g. "wagerInput" or "entryFeeInput"
+/   set_action      — e.g. "setWager" or "setEntryFee"
+/   usd_target      — e.g. "wagerUsd" or "entryFeeUsd"
+- ctrl         = local_assigns.fetch(:controller_name)
+- field_label  = local_assigns.fetch(:field_label)
+- field_key    = local_assigns.fetch(:field_key)
+- input_id     = local_assigns.fetch(:input_id)
+- input_target = local_assigns.fetch(:input_target)
+- set_action   = local_assigns.fetch(:set_action)
+- usd_target   = local_assigns.fetch(:usd_target)
+- default_token = @tokens.first
+
+div data-field=field_key
+  label.block.text-xs.font-bold.uppercase.tracking-wider.mb-3 for=input_id style="color:var(--purple-light)"
+    = "#{field_label} ("
+    span data={"#{ctrl}-target" => "currencyLabel"} = default_token&.code
+    | )
+  .relative
+    input.input-field id=input_id type="text" inputmode="decimal" pattern="[0-9]*\.?[0-9]*" placeholder="10" data={"#{ctrl}-target" => input_target}
+    span class="absolute right-3 top-1/2 -translate-y-1/2 text-xs font-medium" style="color:var(--text-faint)" data={"#{ctrl}-target" => "currencySuffix"} = default_token&.code
+  span class="hidden text-xs mt-1.5" style="color:var(--text-faint)" data={"#{ctrl}-target" => usd_target}
+  .flex.flex-wrap.items-center.gap-2.mt-3 data={"#{ctrl}-target" => "presets"}
+    - [10, 25, 50, 100, 250].each do |amount|
+      button.btn-preset type="button" data-action="#{ctrl}##{set_action}" data-amount=amount
+        span.preset-amount = amount
+        |
+        span.preset-currency = default_token&.code

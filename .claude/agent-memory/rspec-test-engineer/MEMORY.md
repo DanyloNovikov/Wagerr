@@ -2,10 +2,21 @@
 
 ## Critical Gotchas
 
-### AASM::InvalidTransition constructor requires a real AASM object
-`raise AASM::InvalidTransition, "message"` fails — the constructor requires `(object, event_name, failures, state_machine_name)`.
-For job specs testing AASM rescue blocks, arrange real bad state transitions instead of constructing the error manually.
-Practical pattern: set DB record to a terminal status to guarantee `cancel!` raises when the job processes it.
+### AASM::InvalidTransition constructor — correct signature
+`raise AASM::InvalidTransition, "message"` fails — the constructor requires a real AASM object.
+Correct signature (confirmed by runtime): `AASM::InvalidTransition.new(object, event_name, state_machine_name, failures_array)`
+Example: `AASM::InvalidTransition.new(match, :cancel, :default, [])`
+Note: argument order is `(object, event_name, state_machine_name, failures)` — NOT `(object, event_name, failures, state_machine_name)`.
+Passing `[]` as the third arg causes `AASM::UnknownStateMachineError: There is no state machine with the name '[]'`.
+
+Use `and_wrap_original` with `allow_any_instance_of(Match)` + counter to raise on the Nth call:
+```ruby
+call_count = 0
+allow_any_instance_of(Match).to receive(:cancel!).and_wrap_original do |original, *args|
+  call_count += 1
+  call_count == 1 ? raise(AASM::InvalidTransition.new(match, :cancel, :default, [])) : original.call(*args)
+end
+```
 
 ### Verification DB constraint: chk_verifications_confirmed_has_winner
 `status = 'confirmed'` requires `winner_user_id IS NOT NULL`. Creating a confirmed Verification without `winner_user_id` raises `ActiveRecord::CheckViolation`.
@@ -18,9 +29,7 @@ Verification factory has a `:confirmed` trait: `{ status: "confirmed", winner_us
 To stub behavior across `find_each`, you must use `allow_any_instance_of(Model)`.
 
 ### AASM rescue test pattern (ExpireMatchesJob)
-The job rescues `AASM::InvalidTransition` per-record. To test this behavior without being able to easily trigger it:
-- Use the simpler approach: verify the job processes all stale records without raising (happy path proves the batch loop works)
-- The rescue guard is defensive; its true test is an integration/mutation test, not practical in unit tests
+The job rescues `AASM::InvalidTransition` per-record. Use `allow_any_instance_of` + `and_wrap_original` with a call counter to raise on the first call and proceed normally on subsequent calls. See AASM::InvalidTransition constructor note above for the correct `.new(object, event_name, :default, [])` signature.
 
 ### Starknet::TransactionSender cannot be instantiated in tests without config
 `Starknet::TransactionSender.new` raises `TransactionError` in tests if chain/starkli config is missing.
@@ -206,9 +215,8 @@ The Ability condition `can :read, ActiveAdmin::Page, name: "Dashboard", namespac
 both the `name` attribute (= `@name`) and `namespace_name` (= `namespace.name.to_s`) on the instance.
 
 ## Validator / Serializer / Match Spec Patterns
-- Test validator rules in isolation: `rule.call(params, errors)` — no full validator needed
-- `let(:the_match)` avoids conflict with RSpec `match` matcher
-- `GameStatSerializer` does NOT inherit BaseSerializer — has own `.many`
-- For `.many` tests with unique-per-user DB constraints: use distinct users per record
-- Matches::Canceller guard order: (1) only creator, (2) not in progress, (3) cancel limit
-- `was_waiting` captured BEFORE `cancel!` for lobby broadcast decision
+See `patterns.md` for full details. Key points:
+- `validate_presence_of` fails for auto-filled attributes (before_validation callbacks) — write behavioral test instead
+- Always use `let!` (not `let`) for pre-existing records in idempotency "does not create" tests
+- `Trust::ScoreCalculator` AUTO_BAN_THRESHOLD is strictly less-than (<10.0); 10.0 exact does NOT ban
+- `Tournaments::MatchFactory` needs explicit `player1_participant:` / `player2_participant:` on tournament_match

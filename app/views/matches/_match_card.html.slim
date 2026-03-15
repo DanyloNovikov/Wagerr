@@ -1,8 +1,7 @@
 = link_to match_path(match), id: dom_id(match), class: "match-card"
   .flex.items-center.justify-between.mb-3
     span class="text-xs font-semibold uppercase tracking-wider" style="color:var(--purple-light)" = match.game.name
-    span class="text-xs font-medium px-2 py-0.5 rounded-[var(--radius-full)] #{match_status_class(match.status)}"
-      = match.status.humanize
+    = render "shared/status_badge", status: match.status, css_class: match_status_class(match.status), size: :sm
 
   div class="text-xl font-bold mb-3" style="color:var(--text-normal)"
     = match.wager_display

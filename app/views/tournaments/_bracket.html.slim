@@ -1,12 +1,12 @@
 - if tournament.tournament_matches.any?
-  div.overflow-x-auto role="region" aria-label="Tournament bracket"
+  div.overflow-x-auto.bracket-scroll-hint role="region" aria-label="Tournament bracket"
     .tournament-bracket style="display:flex;gap:0;align-items:flex-start;padding:8px 4px;min-width:max-content"
       - (1..tournament.total_rounds).each do |round|
         - round_matches = tournament.tournament_matches.select { |m| m.round_number == round }.sort_by(&:slot_number)
         - is_last_round = round == tournament.total_rounds
 
         / Round column — add right gap except for last column
-        .tournament-round style="display:flex;flex-direction:column;min-width:200px;margin-right:#{is_last_round ? '0' : '40px'}"
+        .tournament-round style="display:flex;flex-direction:column;margin-right:#{is_last_round ? '0' : '32px'}"
           / Round header
           div.bracket-round-header
             - if is_last_round

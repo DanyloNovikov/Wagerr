@@ -8,8 +8,8 @@ pub trait IEscrow<TContractState> {
     /// Oracle settles: pays winner minus commission. Only oracle.
     fn settle(ref self: TContractState, match_id: u64, winner: ContractAddress);
 
-    /// Oracle refunds: sends pot to oracle wallet for distribution. Only oracle.
-    fn refund(ref self: TContractState, match_id: u64);
+    /// Oracle refunds: returns each player's deposit. Only oracle.
+    fn refund(ref self: TContractState, match_id: u64, players: Span<ContractAddress>);
 
     // Admin
     fn set_oracle(ref self: TContractState, new_oracle: ContractAddress);
@@ -178,22 +178,33 @@ pub mod Escrow {
             self.emit(Settled { match_id, winner, token, payout, commission });
         }
 
-        fn refund(ref self: ContractState, match_id: u64) {
+        fn refund(ref self: ContractState, match_id: u64, players: Span<ContractAddress>) {
             self.assert_oracle();
             let pot = self.balances.read(match_id);
             assert(pot > 0, Errors::NOTHING_TO_SETTLE);
             assert(!self.settled.read(match_id), Errors::ALREADY_SETTLED);
 
             let token = self.match_tokens.read(match_id);
-
             let erc20 = IERC20Dispatcher { contract_address: token };
-            let ok = erc20.transfer(self.oracle.read(), pot);
-            assert(ok, Errors::TRANSFER_FAILED);
+
+            let mut total_refunded: u256 = 0;
+            let mut i: u32 = 0;
+            while i < players.len() {
+                let player = *players.at(i);
+                let amount = self.deposits.read((match_id, player));
+                if amount > 0 {
+                    let ok = erc20.transfer(player, amount);
+                    assert(ok, Errors::TRANSFER_FAILED);
+                    self.deposits.write((match_id, player), 0);
+                    total_refunded += amount;
+                }
+                i += 1;
+            };
 
             self.settled.write(match_id, true);
-            self.balances.write(match_id, 0);
+            self.balances.write(match_id, pot - total_refunded);
 
-            self.emit(Refunded { match_id, token, amount: pot });
+            self.emit(Refunded { match_id, token, amount: total_refunded });
         }
 
         // Admin

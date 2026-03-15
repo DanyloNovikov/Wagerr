@@ -24,7 +24,7 @@ RSpec.describe Auth::SignatureVerifier do
 
       context "with a valid ArgentX signature [r, s]" do
         it "returns true" do
-          result = verifier(signature: [valid_felt_r, valid_felt_s]).call
+          result = verifier(signature: [ valid_felt_r, valid_felt_s ]).call
 
           expect(result).to be true
         end
@@ -37,14 +37,14 @@ RSpec.describe Auth::SignatureVerifier do
         it "returns true when r and s are at positions 1 and 2" do
           sig_type = "1"
           extra    = "0x0000000000000000000000000000000000000000000000000000000000000000"
-          result   = verifier(signature: [sig_type, valid_felt_r, valid_felt_s, extra]).call
+          result   = verifier(signature: [ sig_type, valid_felt_r, valid_felt_s, extra ]).call
 
           expect(result).to be true
         end
 
         it "returns true with a Braavos decimal sig_type and valid hex r/s" do
           sig_type = "123456789"
-          result   = verifier(signature: [sig_type, valid_felt_r, valid_felt_s]).call
+          result   = verifier(signature: [ sig_type, valid_felt_r, valid_felt_s ]).call
 
           expect(result).to be true
         end
@@ -66,7 +66,7 @@ RSpec.describe Auth::SignatureVerifier do
 
       context "when the signature array is too short" do
         it "returns false with only one element" do
-          expect(verifier(signature: [valid_felt_r]).call).to be false
+          expect(verifier(signature: [ valid_felt_r ]).call).to be false
         end
 
         it "returns false for an empty array" do
@@ -77,38 +77,38 @@ RSpec.describe Auth::SignatureVerifier do
       context "when both candidate pairs contain zero felts" do
         # "0x0" is explicitly rejected by Starknet::Validations.valid_felt?.
         it "returns false when r is the zero felt (hex)" do
-          expect(verifier(signature: ["0x0", valid_felt_s]).call).to be false
+          expect(verifier(signature: [ "0x0", valid_felt_s ]).call).to be false
         end
 
         it "returns false when s is the zero felt (hex)" do
-          expect(verifier(signature: [valid_felt_r, "0x0"]).call).to be false
+          expect(verifier(signature: [ valid_felt_r, "0x0" ]).call).to be false
         end
 
         it "returns false when r is the zero felt (padded hex)" do
-          expect(verifier(signature: ["0x000000000000000000000000000000000000000000000000000000000000000", valid_felt_s]).call).to be false
+          expect(verifier(signature: [ "0x000000000000000000000000000000000000000000000000000000000000000", valid_felt_s ]).call).to be false
         end
 
         it "returns false when both r and s are zero" do
-          expect(verifier(signature: ["0x0", "0x0"]).call).to be false
+          expect(verifier(signature: [ "0x0", "0x0" ]).call).to be false
         end
       end
 
       context "when felts have invalid format" do
         it "returns false when r is a non-prefixed decimal zero" do
           # "0" is rejected: valid_felt? returns false for "0"
-          expect(verifier(signature: ["0", valid_felt_s]).call).to be false
+          expect(verifier(signature: [ "0", valid_felt_s ]).call).to be false
         end
 
         it "returns false when r contains non-hex characters" do
-          expect(verifier(signature: ["0xGGGGGG", valid_felt_s]).call).to be false
+          expect(verifier(signature: [ "0xGGGGGG", valid_felt_s ]).call).to be false
         end
 
         it "returns false when r is an empty string" do
-          expect(verifier(signature: ["", valid_felt_s]).call).to be false
+          expect(verifier(signature: [ "", valid_felt_s ]).call).to be false
         end
 
         it "returns false for a 3-element array where all three are invalid" do
-          expect(verifier(signature: ["0x0", "0x0", "0x0"]).call).to be false
+          expect(verifier(signature: [ "0x0", "0x0", "0x0" ]).call).to be false
         end
       end
     end
@@ -118,7 +118,7 @@ RSpec.describe Auth::SignatureVerifier do
         allow(Rails).to receive(:env).and_return(ActiveSupport::StringInquirer.new("production"))
 
         expect {
-          verifier(signature: [valid_felt_r, valid_felt_s]).call
+          verifier(signature: [ valid_felt_r, valid_felt_s ]).call
         }.to raise_error(NotImplementedError, /not implemented for production/)
       end
     end

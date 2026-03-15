@@ -62,8 +62,8 @@ RSpec.describe GameApi::SupercellVerifier do
     name1: "PlayerOne", name2: "PlayerTwo")
     bt = battle_time == :default ? supercell_time(30.minutes.ago) : battle_time
     hash = {
-      "team" => [{ "tag" => tag1, "name" => name1, "crowns" => crowns1 }],
-      "opponent" => [{ "tag" => tag2, "name" => name2, "crowns" => crowns2 }]
+      "team" => [ { "tag" => tag1, "name" => name1, "crowns" => crowns1 } ],
+      "opponent" => [ { "tag" => tag2, "name" => name2, "crowns" => crowns2 } ]
     }
     hash["battleTime"] = bt unless bt.nil?
     hash
@@ -73,8 +73,8 @@ RSpec.describe GameApi::SupercellVerifier do
   def cr_battle_with_nil_time(tag1:, tag2:, crowns1: 3, crowns2: 1, name1: "PlayerOne", name2: "PlayerTwo")
     {
       "battleTime" => nil,
-      "team" => [{ "tag" => tag1, "name" => name1, "crowns" => crowns1 }],
-      "opponent" => [{ "tag" => tag2, "name" => name2, "crowns" => crowns2 }]
+      "team" => [ { "tag" => tag1, "name" => name1, "crowns" => crowns1 } ],
+      "opponent" => [ { "tag" => tag2, "name" => name2, "crowns" => crowns2 } ]
     }
   end
 
@@ -90,8 +90,8 @@ RSpec.describe GameApi::SupercellVerifier do
       "battle" => {
         "result" => result,
         "teams" => [
-          [{ "tag" => tag1, "name" => name1 }],
-          [{ "tag" => tag2, "name" => name2 }]
+          [ { "tag" => tag1, "name" => name1 } ],
+          [ { "tag" => tag2, "name" => name2 } ]
         ]
       }
     }
@@ -145,9 +145,10 @@ RSpec.describe GameApi::SupercellVerifier do
     # Happy path: player1 wins (more crowns)
     # -------------------------------------------------------------------------
     context "when player1 has more crowns" do
+      subject(:result) { build_verifier(cr_match, battles: [ battle ]).verify }
+
       let(:battle) { cr_battle(tag1: tag1, tag2: tag2, crowns1: 3, crowns2: 1, name1: "PlayerOne", name2: "PlayerTwo") }
 
-      subject(:result) { build_verifier(cr_match, battles: [battle]).verify }
 
       it "returns status winner_found" do
         expect(result[:status]).to eq(GameApi::BaseVerifier::STATUS_WINNER_FOUND)
@@ -179,9 +180,10 @@ RSpec.describe GameApi::SupercellVerifier do
     # Happy path: player2 wins
     # -------------------------------------------------------------------------
     context "when player2 has more crowns" do
+      subject(:result) { build_verifier(cr_match, battles: [ battle ]).verify }
+
       let(:battle) { cr_battle(tag1: tag1, tag2: tag2, crowns1: 1, crowns2: 3, name1: "PlayerOne", name2: "PlayerTwo") }
 
-      subject(:result) { build_verifier(cr_match, battles: [battle]).verify }
 
       it "returns status winner_found" do
         expect(result[:status]).to eq(GameApi::BaseVerifier::STATUS_WINNER_FOUND)
@@ -200,9 +202,10 @@ RSpec.describe GameApi::SupercellVerifier do
     # Draw: equal crowns
     # -------------------------------------------------------------------------
     context "when both players have equal crowns" do
+      subject(:result) { build_verifier(cr_match, battles: [ battle ]).verify }
+
       let(:battle) { cr_battle(tag1: tag1, tag2: tag2, crowns1: 2, crowns2: 2) }
 
-      subject(:result) { build_verifier(cr_match, battles: [battle]).verify }
 
       it "returns status draw" do
         expect(result[:status]).to eq(GameApi::BaseVerifier::STATUS_DRAW)
@@ -221,9 +224,10 @@ RSpec.describe GameApi::SupercellVerifier do
     # Battle not found
     # -------------------------------------------------------------------------
     context "when no battle exists between the two players" do
+      subject(:result) { build_verifier(cr_match, battles: [ unrelated_battle ]).verify }
+
       let(:unrelated_battle) { cr_battle(tag1: "#AAAA11", tag2: "#BBBB22") }
 
-      subject(:result) { build_verifier(cr_match, battles: [unrelated_battle]).verify }
 
       it "returns status not_found" do
         expect(result[:status]).to eq(GameApi::BaseVerifier::STATUS_NOT_FOUND)
@@ -250,12 +254,13 @@ RSpec.describe GameApi::SupercellVerifier do
     # Time filtering: battles before match start are ignored
     # -------------------------------------------------------------------------
     context "when a matching battle happened before the match started" do
+      subject(:result) { build_verifier(cr_match, battles: [ old_battle ]).verify }
+
       let(:old_battle) do
         cr_battle(tag1: tag1, tag2: tag2, crowns1: 3, crowns2: 0,
           battle_time: supercell_time(3.hours.ago))
       end
 
-      subject(:result) { build_verifier(cr_match, battles: [old_battle]).verify }
 
       it "ignores the old battle and returns not_found" do
         expect(result[:status]).to eq(GameApi::BaseVerifier::STATUS_NOT_FOUND)
@@ -266,6 +271,9 @@ RSpec.describe GameApi::SupercellVerifier do
     # Multiple battles: find uses first match in list order (API sends newest first)
     # -------------------------------------------------------------------------
     context "when there are multiple battles between the same players after match start" do
+      # API returns newest first; find picks first match in list
+      subject(:result) { build_verifier(cr_match, battles: [ newest_battle, older_battle ]).verify }
+
       let(:newest_battle) do
         cr_battle(tag1: tag1, tag2: tag2, crowns1: 3, crowns2: 0, name1: "PlayerOne",
           battle_time: supercell_time(20.minutes.ago))
@@ -275,8 +283,6 @@ RSpec.describe GameApi::SupercellVerifier do
           battle_time: supercell_time(40.minutes.ago))
       end
 
-      # API returns newest first; find picks first match in list
-      subject(:result) { build_verifier(cr_match, battles: [newest_battle, older_battle]).verify }
 
       it "uses the first battle in the list (most recent per API ordering)" do
         expect(result[:winner_name]).to eq("PlayerOne")
@@ -288,15 +294,16 @@ RSpec.describe GameApi::SupercellVerifier do
     # -------------------------------------------------------------------------
     context "when player2 is on the team side and player1 is on the opponent side" do
       # team=tag2 with 2 crowns, opponent=tag1 with 3 crowns → tag1 wins
+      subject(:result) { build_verifier(cr_match, battles: [ battle ]).verify }
+
       let(:battle) do
         {
           "battleTime" => supercell_time(30.minutes.ago),
-          "team" => [{ "tag" => tag2, "name" => "PlayerTwo", "crowns" => 2 }],
-          "opponent" => [{ "tag" => tag1, "name" => "PlayerOne", "crowns" => 3 }]
+          "team" => [ { "tag" => tag2, "name" => "PlayerTwo", "crowns" => 2 } ],
+          "opponent" => [ { "tag" => tag1, "name" => "PlayerOne", "crowns" => 3 } ]
         }
       end
 
-      subject(:result) { build_verifier(cr_match, battles: [battle]).verify }
 
       it "still finds the battle regardless of team/opponent side" do
         expect(result[:status]).to eq(GameApi::BaseVerifier::STATUS_WINNER_FOUND)
@@ -320,12 +327,13 @@ RSpec.describe GameApi::SupercellVerifier do
     # Tag normalization: in_game_name stored without # prefix
     # -------------------------------------------------------------------------
     context "when in_game_name is stored without the # prefix" do
+      subject(:result) { build_verifier(cr_match, battles: [ battle ]).verify }
+
       let!(:cr_creator_mp) do
         create(:match_player, match: cr_match, user: creator_user, role: "creator", in_game_name: "ABC123")
       end
       let(:battle) { cr_battle(tag1: "#ABC123", tag2: "#XYZ789", crowns1: 3, crowns2: 1) }
 
-      subject(:result) { build_verifier(cr_match, battles: [battle]).verify }
 
       it "normalizes the tag and finds the battle" do
         expect(result[:status]).to eq(GameApi::BaseVerifier::STATUS_WINNER_FOUND)
@@ -336,6 +344,8 @@ RSpec.describe GameApi::SupercellVerifier do
     # No provider api_key → STATUS_ERROR without API call
     # -------------------------------------------------------------------------
     context "when the provider has no api_key" do
+      subject(:result) { described_class.new(cr_match_no_key).verify }
+
       let(:provider_without_key) do
         create(:provider, provider_type: "supercell", base_url: "https://api.clashroyale.com/v1", api_key: nil)
       end
@@ -353,7 +363,6 @@ RSpec.describe GameApi::SupercellVerifier do
         create(:match_player, match: cr_match_no_key, user: challenger_user, role: "challenger", in_game_name: "#XYZ789")
       end
 
-      subject(:result) { described_class.new(cr_match_no_key).verify }
 
       it "returns status error immediately" do
         expect(result[:status]).to eq(GameApi::BaseVerifier::STATUS_ERROR)
@@ -407,11 +416,12 @@ RSpec.describe GameApi::SupercellVerifier do
     # Invalid battle time string
     # -------------------------------------------------------------------------
     context "when the battle has an unparseable battleTime string" do
+      subject(:result) { build_verifier(cr_match, battles: [ bad_time_battle ]).verify }
+
       let(:bad_time_battle) do
         cr_battle(tag1: tag1, tag2: tag2, crowns1: 3, crowns2: 1, battle_time: "not-a-time")
       end
 
-      subject(:result) { build_verifier(cr_match, battles: [bad_time_battle]).verify }
 
       it "skips the battle with the bad time and returns not_found" do
         expect(result[:status]).to eq(GameApi::BaseVerifier::STATUS_NOT_FOUND)
@@ -419,9 +429,10 @@ RSpec.describe GameApi::SupercellVerifier do
     end
 
     context "when the battle has a nil battleTime" do
+      subject(:result) { build_verifier(cr_match, battles: [ nil_time_battle ]).verify }
+
       let(:nil_time_battle) { cr_battle_with_nil_time(tag1: tag1, tag2: tag2, crowns1: 3, crowns2: 1) }
 
-      subject(:result) { build_verifier(cr_match, battles: [nil_time_battle]).verify }
 
       it "skips the battle with nil time and returns not_found" do
         expect(result[:status]).to eq(GameApi::BaseVerifier::STATUS_NOT_FOUND)
@@ -437,9 +448,10 @@ RSpec.describe GameApi::SupercellVerifier do
     # Happy path: player1 wins
     # -------------------------------------------------------------------------
     context "when player1 wins (result: 'victory')" do
+      subject(:result) { build_verifier(bs_match, battles: [ battle ]).verify }
+
       let(:battle) { bs_battle(tag1: tag1, tag2: tag2, result: "victory", name1: "BSPlayer1", name2: "BSPlayer2") }
 
-      subject(:result) { build_verifier(bs_match, battles: [battle]).verify }
 
       it "returns status winner_found" do
         expect(result[:status]).to eq(GameApi::BaseVerifier::STATUS_WINNER_FOUND)
@@ -463,9 +475,10 @@ RSpec.describe GameApi::SupercellVerifier do
     # Happy path: player2 wins (player1's log says 'defeat')
     # -------------------------------------------------------------------------
     context "when player1's battlelog shows 'defeat' (player2 won)" do
+      subject(:result) { build_verifier(bs_match, battles: [ battle ]).verify }
+
       let(:battle) { bs_battle(tag1: tag1, tag2: tag2, result: "defeat", name1: "BSPlayer1", name2: "BSPlayer2") }
 
-      subject(:result) { build_verifier(bs_match, battles: [battle]).verify }
 
       it "returns status winner_found" do
         expect(result[:status]).to eq(GameApi::BaseVerifier::STATUS_WINNER_FOUND)
@@ -484,9 +497,10 @@ RSpec.describe GameApi::SupercellVerifier do
     # Draw
     # -------------------------------------------------------------------------
     context "when the Brawl Stars battle result is 'draw'" do
+      subject(:result) { build_verifier(bs_match, battles: [ battle ]).verify }
+
       let(:battle) { bs_battle(tag1: tag1, tag2: tag2, result: "draw") }
 
-      subject(:result) { build_verifier(bs_match, battles: [battle]).verify }
 
       it "returns status draw" do
         expect(result[:status]).to eq(GameApi::BaseVerifier::STATUS_DRAW)
@@ -501,9 +515,10 @@ RSpec.describe GameApi::SupercellVerifier do
     # Battle not found
     # -------------------------------------------------------------------------
     context "when no matching Brawl Stars battle exists" do
+      subject(:result) { build_verifier(bs_match, battles: [ unrelated_battle ]).verify }
+
       let(:unrelated_battle) { bs_battle(tag1: "#AAAA11", tag2: "#BBBB22") }
 
-      subject(:result) { build_verifier(bs_match, battles: [unrelated_battle]).verify }
 
       it "returns status not_found" do
         expect(result[:status]).to eq(GameApi::BaseVerifier::STATUS_NOT_FOUND)
@@ -514,12 +529,13 @@ RSpec.describe GameApi::SupercellVerifier do
     # Time filtering
     # -------------------------------------------------------------------------
     context "when the Brawl Stars battle occurred before match start" do
+      subject(:result) { build_verifier(bs_match, battles: [ old_battle ]).verify }
+
       let(:old_battle) do
         bs_battle(tag1: tag1, tag2: tag2, result: "victory",
           battle_time: supercell_time(3.hours.ago))
       end
 
-      subject(:result) { build_verifier(bs_match, battles: [old_battle]).verify }
 
       it "ignores the old battle and returns not_found" do
         expect(result[:status]).to eq(GameApi::BaseVerifier::STATUS_NOT_FOUND)
@@ -530,20 +546,21 @@ RSpec.describe GameApi::SupercellVerifier do
     # Battle does not contain both players
     # -------------------------------------------------------------------------
     context "when the battle does not contain both player tags" do
+      subject(:result) { build_verifier(bs_match, battles: [ battle ]).verify }
+
       let(:battle) do
         {
           "battleTime" => supercell_time(30.minutes.ago),
           "battle" => {
             "result" => "victory",
             "teams" => [
-              [{ "tag" => "#DIFFERENT1", "name" => "Someone" }],
-              [{ "tag" => tag2, "name" => "PlayerTwo" }]
+              [ { "tag" => "#DIFFERENT1", "name" => "Someone" } ],
+              [ { "tag" => tag2, "name" => "PlayerTwo" } ]
             ]
           }
         }
       end
 
-      subject(:result) { build_verifier(bs_match, battles: [battle]).verify }
 
       # brawl_stars_match? requires all_tags.include?(tag1) AND include?(tag2)
       it "returns not_found since tag1 is absent from the battle" do

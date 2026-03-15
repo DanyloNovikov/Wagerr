@@ -145,11 +145,11 @@ RSpec.describe Tournaments::Creator do
         call_service
       end
 
-      it "does not broadcast when the tournament is private" do
-        # private tournament → broadcast_lobby_prepend returns early without calling broadcast_prepend_to
-        tournament = call_service(private_tournament: true)
-        # Verify the tournament is private and was created (no error raised)
-        expect(tournament.private).to be(true)
+      it "does not call broadcast_prepend_to when the tournament is private" do
+        # TournamentBroadcastable#broadcast_lobby_prepend returns early when private? is true,
+        # so broadcast_prepend_to must never be invoked.
+        expect_any_instance_of(Tournament).not_to receive(:broadcast_prepend_to) # rubocop:disable RSpec/AnyInstance
+        call_service(private_tournament: true)
       end
     end
   end

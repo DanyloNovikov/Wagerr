@@ -7,6 +7,17 @@ class PagesController < ApplicationController
       .includes(:game, match_players: :user)
       .order(created_at: :desc)
       .limit(6)
+    @recent_tournaments = Tournament.open_lobby
+      .includes(:game, :creator, :token)
+      .limit(3)
+    @home_stats = {
+      matches_played: Match.count,
+      active_games: Game.active.count,
+      players: User.count,
+      total_wagered: Match.where(status: "settled").count
+    }
+    @game_match_counts = Match.where(status: %w[waiting matched])
+      .group(:game_id).count
   end
 
   def profile

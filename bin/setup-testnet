@@ -4,29 +4,24 @@ set -euo pipefail
 # ============================================================
 # StarkZeal — Starknet Sepolia Testnet Setup
 #
-# This script:
-#   1. Installs starkli + scarb (if missing)
-#   2. Creates a deployer wallet
-#   3. Tells you to fund it from faucet
-#   4. Builds, declares, deploys the escrow contract
-#   5. Whitelists testnet tokens (STRK, ETH, USDC)
+# Reads all config from Rails credentials (no ENV needed):
+#   - starknet.rpc_url_sepolia
+#   - starknet.oracle_wallet_address
+#   - starknet.oracle_private_key
 #
 # Usage:
 #   ./bin/setup-testnet
-#
-# After first run (wallet creation), fund the wallet and run again.
 # ============================================================
 
+PROJECT_DIR="$(cd "$(dirname "$0")/.." && pwd)"
+CONTRACT_DIR="$PROJECT_DIR/contracts/starkzeal"
 WALLETS_DIR="$HOME/.starkli-wallets/deployer"
 ACCOUNT_FILE="$WALLETS_DIR/account.json"
-KEYSTORE_FILE="$WALLETS_DIR/keystore.json"
-CONTRACT_DIR="$(cd "$(dirname "$0")/.." && pwd)/contracts/starkzeal"
-
-RPC_URL="${STARKNET_RPC_URL:-https://starknet-sepolia.g.alchemy.com/starknet/version/rpc/v0_8/demo}"
 
 # Sepolia testnet token addresses
 STRK_SEPOLIA="0x04718f5a0fc34cc1af16a1cdee98ffb20c31f5cd61d6ab07201858f4287c938d"
 ETH_SEPOLIA="0x049d36570d4e46f48e99674bd3fcc84644ddd6b96f7c741b1562b82f9e004dc7"
+USDC_SEPOLIA="0x0512feAc6339Ff7889822cb5aA2a86C848e9D392bB0E3E237C008674feeD8343"
 
 # Colors
 RED='\033[0;31m'
@@ -37,7 +32,7 @@ NC='\033[0m'
 
 log()  { echo -e "${GREEN}[+]${NC} $1"; }
 warn() { echo -e "${YELLOW}[!]${NC} $1"; }
-err()  { echo -e "${RED}[x]${NC} $1"; }
+err()  { echo -e "${RED}[x]${NC} $1" >&2; }
 info() { echo -e "${CYAN}[i]${NC} $1"; }
 
 echo ""
@@ -47,108 +42,77 @@ echo -e "${CYAN}========================================${NC}"
 echo ""
 
 # ============================================================
-# Step 1: Install tools
+# Step 1: Read credentials
 # ============================================================
 
-install_starkli() {
-  if command -v starkli &>/dev/null; then
-    log "starkli already installed: $(starkli --version)"
-  else
-    warn "Installing starkli..."
-    curl https://get.starkli.sh | sh
-    source "$HOME/.starkli/env" 2>/dev/null || true
-    starkliup
-    log "starkli installed: $(starkli --version)"
-  fi
+log "Reading Rails credentials..."
+
+read_cred() {
+  bin/rails runner "puts Rails.application.credentials.dig(:starknet, :$1) || ''" 2>/dev/null
 }
 
-install_scarb() {
-  if command -v scarb &>/dev/null; then
-    log "scarb already installed: $(scarb --version)"
-  else
-    warn "Installing scarb..."
-    curl --proto '=https' --tlsv1.2 -sSf https://docs.swmansion.com/scarb/install.sh | sh
-    log "scarb installed: $(scarb --version)"
-  fi
-}
+RPC_URL=$(read_cred rpc_url_sepolia)
+ORACLE_ADDRESS=$(read_cred oracle_wallet_address)
+PRIVATE_KEY=$(read_cred oracle_private_key)
 
-install_starkli
-install_scarb
-
-# ============================================================
-# Step 2: Create deployer wallet (if not exists)
-# ============================================================
-
-create_wallet() {
-  if [ -f "$KEYSTORE_FILE" ] && [ -f "$ACCOUNT_FILE" ]; then
-    log "Wallet already exists at $WALLETS_DIR"
-    return 0
-  fi
-
-  log "Creating deployer wallet..."
-  mkdir -p "$WALLETS_DIR"
-
-  # Generate keystore (will prompt for password)
-  echo ""
-  info "You'll be asked to set a password for the keystore."
-  info "Remember it — you'll need it for every deployment."
-  echo ""
-  starkli signer keystore new "$KEYSTORE_FILE"
-
-  # Get public key from keystore
-  echo ""
-  info "Enter the keystore password again to extract the public key:"
-  PUBLIC_KEY=$(starkli signer keystore inspect "$KEYSTORE_FILE" 2>&1 | grep -o '0x[0-9a-f]*')
-
-  log "Public key: $PUBLIC_KEY"
-
-  # For Sepolia, we use an OpenZeppelin account
-  # The user needs to deploy an account contract first
-  # But starkli can use pre-deployed accounts via init
-  echo ""
-  warn "Wallet keystore created."
-  echo ""
-  echo -e "${YELLOW}Next steps to create your account:${NC}"
-  echo ""
-  echo "  1. Install ArgentX or Braavos browser extension"
-  echo "  2. Create a wallet on Sepolia testnet"
-  echo "  3. Export the private key"
-  echo "  4. Fund it from the faucet:"
-  echo ""
-  echo -e "     ${CYAN}https://starknet-faucet.vercel.app/${NC}"
-  echo ""
-  echo "  5. Create account file manually:"
-  echo ""
-  echo "     starkli account oz init $ACCOUNT_FILE --keystore $KEYSTORE_FILE"
-  echo "     starkli account deploy $ACCOUNT_FILE --keystore $KEYSTORE_FILE --rpc $RPC_URL"
-  echo ""
-  echo "  OR use an existing ArgentX/Braavos account:"
-  echo ""
-  echo "     starkli account fetch <YOUR_ADDRESS> --rpc $RPC_URL --output $ACCOUNT_FILE"
-  echo ""
-  echo "  Then re-run this script."
-  exit 0
-}
-
-create_wallet
-
-# Check if account is deployed
-if ! starkli account fetch "$(grep -o '"address": *"0x[0-9a-f]*"' "$ACCOUNT_FILE" 2>/dev/null | grep -o '0x[0-9a-f]*')" --rpc "$RPC_URL" &>/dev/null; then
-  # Try parsing the address differently
-  DEPLOYER_ADDRESS=$(python3 -c "import json; print(json.load(open('$ACCOUNT_FILE'))['deployment']['address'])" 2>/dev/null || true)
-
-  if [ -z "$DEPLOYER_ADDRESS" ]; then
-    err "Cannot read account address from $ACCOUNT_FILE"
-    echo "  Make sure your account is set up. See instructions above."
-    exit 1
-  fi
+if [ -z "$RPC_URL" ]; then
+  err "Missing starknet.rpc_url_sepolia in credentials"
+  echo "  Run: bin/rails credentials:edit --environment development"
+  exit 1
 fi
 
-DEPLOYER_ADDRESS=$(python3 -c "import json; d=json.load(open('$ACCOUNT_FILE')); print(d.get('deployment',{}).get('address','') or d.get('address',''))" 2>/dev/null || true)
-log "Deployer address: $DEPLOYER_ADDRESS"
+if [ -z "$ORACLE_ADDRESS" ]; then
+  err "Missing starknet.oracle_wallet_address in credentials"
+  exit 1
+fi
+
+if [ -z "$PRIVATE_KEY" ]; then
+  err "Missing starknet.oracle_private_key in credentials"
+  exit 1
+fi
+
+info "RPC:     $RPC_URL"
+info "Oracle:  $ORACLE_ADDRESS"
+log "Credentials loaded."
 
 # ============================================================
-# Step 3: Build contract
+# Step 2: Install tools
+# ============================================================
+
+if ! command -v starkli &>/dev/null; then
+  warn "Installing starkli..."
+  curl https://get.starkli.sh | sh
+  source "$HOME/.starkli/env" 2>/dev/null || true
+  starkliup
+fi
+log "starkli: $(starkli --version)"
+
+if ! command -v scarb &>/dev/null; then
+  warn "Installing scarb..."
+  curl --proto '=https' --tlsv1.2 -sSf https://docs.swmansion.com/scarb/install.sh | sh
+fi
+log "scarb: $(scarb --version)"
+
+# ============================================================
+# Step 3: Setup wallet from credentials
+# ============================================================
+
+mkdir -p "$WALLETS_DIR"
+
+# Fetch account from chain
+log "Fetching account from Sepolia..."
+starkli account fetch "$ORACLE_ADDRESS" \
+  --rpc "$RPC_URL" \
+  --output "$ACCOUNT_FILE" --force 2>&1
+log "Account fetched."
+
+# Use --private-key flag instead of keystore (no interactive prompts)
+STARKLI_SIGN="--private-key $PRIVATE_KEY"
+
+DEPLOYER_ADDRESS="$ORACLE_ADDRESS"
+
+# ============================================================
+# Step 4: Build contract
 # ============================================================
 
 log "Building Cairo contract..."
@@ -167,19 +131,15 @@ fi
 log "Contract built successfully."
 
 # ============================================================
-# Step 4: Declare contract
+# Step 5: Declare contract
 # ============================================================
 
 log "Declaring contract on Sepolia..."
-echo ""
-info "Enter keystore password:"
 
 DECLARE_OUTPUT=$(starkli declare "$SIERRA" \
-  --casm-file "$CASM" \
   --rpc "$RPC_URL" \
   --account "$ACCOUNT_FILE" \
-  --keystore "$KEYSTORE_FILE" 2>&1) || {
-    # Check if already declared
+  $STARKLI_SIGN 2>&1) || {
     if echo "$DECLARE_OUTPUT" | grep -q "already declared"; then
       warn "Contract class already declared."
       CLASS_HASH=$(echo "$DECLARE_OUTPUT" | grep -o '0x[0-9a-f]\{50,\}' | head -1)
@@ -197,10 +157,9 @@ fi
 log "Class hash: $CLASS_HASH"
 
 # ============================================================
-# Step 5: Deploy contract
+# Step 6: Deploy contract
 # ============================================================
 
-# For testnet: owner, oracle, and treasury are all the deployer
 OWNER="$DEPLOYER_ADDRESS"
 ORACLE="$DEPLOYER_ADDRESS"
 TREASURY="$DEPLOYER_ADDRESS"
@@ -211,14 +170,12 @@ info "  Owner:      $OWNER"
 info "  Oracle:     $ORACLE"
 info "  Treasury:   $TREASURY"
 info "  Commission: $COMMISSION_BPS bps (3.5%)"
-echo ""
-info "Enter keystore password:"
 
 DEPLOY_OUTPUT=$(starkli deploy "$CLASS_HASH" \
   "$OWNER" "$ORACLE" "$TREASURY" "$COMMISSION_BPS" \
   --rpc "$RPC_URL" \
   --account "$ACCOUNT_FILE" \
-  --keystore "$KEYSTORE_FILE" 2>&1) || {
+  $STARKLI_SIGN 2>&1) || {
     echo "$DEPLOY_OUTPUT"
     err "Deploy failed."
     exit 1
@@ -228,18 +185,18 @@ CONTRACT_ADDRESS=$(echo "$DEPLOY_OUTPUT" | grep -o '0x[0-9a-f]\{50,\}' | tail -1
 log "Contract deployed: $CONTRACT_ADDRESS"
 
 # ============================================================
-# Step 6: Whitelist tokens
+# Step 7: Whitelist tokens
 # ============================================================
 
 whitelist_token() {
   local name=$1
   local address=$2
 
-  info "Whitelisting $name ($address)..."
+  info "Whitelisting $name..."
   starkli invoke "$CONTRACT_ADDRESS" "add_allowed_token" "$address" \
     --rpc "$RPC_URL" \
     --account "$ACCOUNT_FILE" \
-    --keystore "$KEYSTORE_FILE" 2>&1 || {
+    $STARKLI_SIGN 2>&1 || {
       warn "Failed to whitelist $name — you can do it manually later"
       return 0
     }
@@ -247,9 +204,21 @@ whitelist_token() {
 }
 
 echo ""
+log "Waiting 2 minutes for contract to propagate on-chain..."
+for i in $(seq 120 -1 1); do
+  printf "\r  %3d seconds remaining..." "$i"
+  sleep 1
+done
+printf "\r                              \n"
+
 log "Whitelisting tokens..."
 whitelist_token "STRK" "$STRK_SEPOLIA"
+info "Waiting 30s for nonce to update..."
+sleep 30
 whitelist_token "ETH"  "$ETH_SEPOLIA"
+info "Waiting 30s for nonce to update..."
+sleep 30
+whitelist_token "USDC" "$USDC_SEPOLIA"
 
 # ============================================================
 # Done
@@ -265,11 +234,12 @@ echo -e "  Contract:         ${CYAN}$CONTRACT_ADDRESS${NC}"
 echo -e "  Class hash:       ${CYAN}$CLASS_HASH${NC}"
 echo -e "  Deployer/Oracle:  ${CYAN}$DEPLOYER_ADDRESS${NC}"
 echo ""
-echo "  Add to your .env:"
+echo "  Update credentials with:"
 echo ""
-echo "    ESCROW_CONTRACT_ADDRESS=$CONTRACT_ADDRESS"
-echo "    STARKNET_NETWORK=sepolia"
-echo "    STARKNET_RPC_URL=$RPC_URL"
+echo "    bin/rails credentials:edit --environment development"
+echo ""
+echo "  Set:"
+echo "    starknet.escrow_contract_address: \"$CONTRACT_ADDRESS\""
 echo ""
 echo "  View on explorer:"
 echo -e "    ${CYAN}https://sepolia.starkscan.co/contract/$CONTRACT_ADDRESS${NC}"

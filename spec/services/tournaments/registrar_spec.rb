@@ -41,7 +41,7 @@ RSpec.describe Tournaments::Registrar do
       it "enqueues LockTournamentJob" do
         # Create a 4-player tournament with 3 existing participants so the next registration fills it
         full_tournament = create(:tournament, :registration, max_participants: 4, total_rounds: 2)
-        3.times { create(:tournament_participant, tournament: full_tournament) }
+        create_list(:tournament_participant, 3, tournament: full_tournament)
 
         expect {
           described_class.new(
@@ -78,7 +78,7 @@ RSpec.describe Tournaments::Registrar do
     context "when tournament is full" do
       it "raises BaseValidator::ValidationError" do
         full_tournament = create(:tournament, :registration, max_participants: 4, total_rounds: 2)
-        4.times { create(:tournament_participant, tournament: full_tournament) }
+        create_list(:tournament_participant, 4, tournament: full_tournament)
 
         expect {
           call_service(tournament: full_tournament)

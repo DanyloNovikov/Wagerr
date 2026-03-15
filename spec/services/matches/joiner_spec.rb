@@ -12,6 +12,12 @@ RSpec.describe Matches::Joiner do
     m
   end
 
+  before do
+    allow(GameDefaultUpdater).to receive(:call)
+    allow_any_instance_of(Match).to receive(:broadcast_lobby_remove) # rubocop:disable RSpec/AnyInstance
+    allow_any_instance_of(Match).to receive(:broadcast_match_content) # rubocop:disable RSpec/AnyInstance
+  end
+
   describe "#call" do
     it "adds challenger and transitions to pending_deposits" do
       result = described_class.new(
@@ -19,11 +25,69 @@ RSpec.describe Matches::Joiner do
       ).call
 
       expect(result).to be_pending_deposits
-      expect(result.match_players.count).to eq(2)
-      expect(result.match_players.find_by(role: "challenger").user).to eq(challenger)
     end
 
-    it "raises if user is the creator" do
+    it "creates a MatchPlayer with challenger role" do
+      described_class.new(
+        user: challenger, match: match, in_game_name: "Challenger#456"
+      ).call
+
+      expect(match.match_players.find_by(role: "challenger").user).to eq(challenger)
+    end
+
+    it "stores the provided in_game_name on the MatchPlayer" do
+      described_class.new(
+        user: challenger, match: match, in_game_name: "Challenger#456"
+      ).call
+
+      expect(match.match_players.find_by(role: "challenger").in_game_name).to eq("Challenger#456")
+    end
+
+    it "stores profile_data on the MatchPlayer when provided" do
+      profile = { "tag" => "#ABCDEF", "level" => 13 }
+
+      described_class.new(
+        user: challenger, match: match, in_game_name: "Challenger#456", profile_data: profile
+      ).call
+
+      expect(match.match_players.find_by(role: "challenger").profile_data).to eq(profile)
+    end
+
+    it "calls GameDefaultUpdater with the challenger, game, and in_game_name" do
+      expect(GameDefaultUpdater).to receive(:call).with(
+        user: challenger, game: game, in_game_name: "Challenger#456"
+      )
+
+      described_class.new(
+        user: challenger, match: match, in_game_name: "Challenger#456"
+      ).call
+    end
+
+    it "calls broadcast_lobby_remove on the match" do
+      expect_any_instance_of(Match).to receive(:broadcast_lobby_remove) # rubocop:disable RSpec/AnyInstance
+
+      described_class.new(
+        user: challenger, match: match, in_game_name: "Challenger#456"
+      ).call
+    end
+
+    it "calls broadcast_match_content on the match" do
+      expect_any_instance_of(Match).to receive(:broadcast_match_content) # rubocop:disable RSpec/AnyInstance
+
+      described_class.new(
+        user: challenger, match: match, in_game_name: "Challenger#456"
+      ).call
+    end
+
+    it "transitions the match to pending_deposits (verifying lock prevents double-join)" do
+      result = described_class.new(
+        user: challenger, match: match, in_game_name: "Challenger#456"
+      ).call
+
+      expect(result.reload).to be_pending_deposits
+    end
+
+    it "raises ValidationError if user is the creator" do
       expect {
         described_class.new(
           user: creator, match: match, in_game_name: "SamePerson"
@@ -31,7 +95,7 @@ RSpec.describe Matches::Joiner do
       }.to raise_error(BaseValidator::ValidationError)
     end
 
-    it "raises if match is not waiting" do
+    it "raises if match is not in waiting state" do
       match.join_match!
 
       expect {

@@ -7,46 +7,46 @@
 #  id               :bigint           not null, primary key
 #  active           :boolean          default(TRUE), not null
 #  code             :string           not null
+#  coingecko_id     :string
 #  contract_address :string           not null
 #  decimals         :integer          default(18), not null
 #  logo_url         :string
 #  name             :string           not null
-#  network          :string           default("all"), not null
 #  position         :integer          default(0), not null
 #  symbol           :string           not null
 #  created_at       :datetime         not null
 #  updated_at       :datetime         not null
+#  chain_id         :bigint           not null
+#
+# Indexes
+#
+#  index_tokens_on_chain_id_and_active            (chain_id, active)
+#  index_tokens_on_chain_id_and_code              (chain_id, code) UNIQUE
+#  index_tokens_on_chain_id_and_contract_address  (chain_id, contract_address) UNIQUE
+#
+# Foreign Keys
+#
+#  fk_rails_...  (chain_id => chains.id) ON DELETE => cascade
 #
 class Token < ApplicationRecord
+  belongs_to :chain
   has_many :matches, dependent: :restrict_with_error
 
-  validates :code, presence: true, uniqueness: true
+  validates :code, presence: true, uniqueness: { scope: :chain_id }
   validates :name, presence: true
   validates :symbol, presence: true
   validates :decimals, presence: true, numericality: { only_integer: true, greater_than_or_equal_to: 0 }
-  validates :contract_address, presence: true, uniqueness: true,
+  validates :contract_address, presence: true, uniqueness: { scope: :chain_id },
     format: { with: Starknet::Constants::STARKNET_ADDRESS_RE, message: "must be a valid Starknet address" }
-  validates :network, presence: true, inclusion: { in: %w[all mainnet sepolia] }
   validates :logo_url, format: { with: /\Ahttps?:\/\//i, message: "must be an http/https URL" }, allow_blank: true
 
   scope :active, -> { where(active: true) }
-  scope :for_network, ->(network) {
-    where(network: [ "all", network ])
-  }
   scope :ordered, -> { order(position: :asc, code: :asc) }
 
   before_validation :downcase_contract_address
 
   def self.available
-    active.for_network(current_network).ordered
-  end
-
-  def self.current_network
-    Chain.current_network
-  end
-
-  def mainnet_only?
-    network == "mainnet"
+    where(chain: Chain.current, active: true).ordered
   end
 
   def to_currency_hash

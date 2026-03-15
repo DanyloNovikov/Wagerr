@@ -32,9 +32,21 @@ Active development. Helper module extraction refactoring completed (reviewed 202
 waiting -> pending_deposits -> matched -> pending_verification -> verified -> settled
 Branches: forfeit (matched/pending_verification -> verified), dispute (pending_verification -> disputed -> verified), cancel (waiting/pending_deposits/disputed -> cancelled)
 
-## Known Architectural Issues
-- `surrender` action in MatchesController has business logic (Verification.create!, trust score, job enqueue) directly in controller — should be a Matches::Surrenderer service
+## Known Architectural Issues (updated 2026-03-13 comprehensive review)
+- `surrender` action in MatchesController has business logic (Verification.create!, trust score, job enqueue) directly in controller — should be a Matches::Surrenderer service [BLOCKER]
+- `Auth::SignatureVerifier` raises NotImplementedError in production — no real Starknet sig verification wired up [BLOCKER]
+- `Open3.capture3` starkli invocations in TransactionSender/ContractReader/TokenTransfer are host-filesystem-dependent (paths hardcoded to ~/.starkli/); single-server only [HIGH]
+- All 4 Solid Queue DB connections share same DATABASE_URL — no isolation, fine at current scale [HIGH]
+- `Chain.current` queries DB on every call with no caching — fires on every match page load, every job init [HIGH; fix: Rails.cache.fetch("chain:current", 5.min)]
+- `AutoVerifyMatchJob` has dead `retry_on Faraday::Error` declarations — verifiers catch errors internally, exception never surfaces to retry mechanism [MEDIUM]
+- `OracleRefundJob` does not cancel! a disputed match after refund — match stays in :disputed state forever [MEDIUM]
+- `ConfirmDepositJob` uses broad `retry_on StandardError` — bad tx hashes or programming errors retry 10 times over hours [MEDIUM]
+- `Match#metadata.dig("tournament_match_id")` magic field — should be nullable FK `tournament_match_id` on matches table [MEDIUM]
+- `BaseSerializer.self.many` does not forward kwargs — `MatchSerializer.many(matches)` silently drops viewer: [MEDIUM]
+- CSP is report-only in production — not enforced [MEDIUM]
 - `broadcast_match_content` in MatchesController#broadcast_match_update is fine; it delegates to match.broadcast_match_content (not a violation)
+- Trust score update paths are not unified — surrender/auto-verify/tournament-complete each call ScoreCalculator separately with different coverage
+- `OracleSettlementJob` failure exhaustion leaves match in :verified with no funds-settled — no admin alert, no recovery path documented
 
 ## Lib Helper Modules (verified 2026-03-05)
 - `lib/starknet/constants.rb` — regex + path constants; referenced by models, services
@@ -49,6 +61,19 @@ Branches: forfeit (matched/pending_verification -> verified), dispute (pending_v
 - `lib/supercell_tag.rb` — module_function; normalize + url_encode
 - autoload: config.autoload_lib(ignore: %w[assets tasks]) covers all of lib/ — no manual require needed
 - FIXED: StarknetAddressable was duplicating STARKNET_ADDRESS_RE locally; now uses Starknet::Constants::STARKNET_ADDRESS_RE
+
+## Scalability Notes
+- Job queue separation needed at 10x: oracle on `critical`, game_api on `default`, broadcasts on `low` (queue.yml not yet configured)
+- `AutoVerifyMatchJob` attempt counter lives in method arg — resets on process restart; consider persisting in match.metadata
+- `TournamentBroadcastable#broadcast_bracket_update` does full Tournament.includes reload on every match result — will be expensive at 32-player tournaments
+- `UsersController#upsert_game_defaults` has inline AR operations in controller — migrate to Users::GameSettingsUpdater service when logic grows
+
+## Pre-Launch Blocklist
+1. Implement real Starknet signature verification
+2. Extract Matches::Surrenderer service
+3. Bake starkli into Docker image, make paths env-configurable
+4. Set CSP report_only = false
+5. Fix config.action_mailer.default_url_options host (still "example.com")
 
 ## Detailed Notes
 - See `patterns.md` for service/validator/serializer patterns

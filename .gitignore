@@ -36,3 +36,10 @@
 
 /app/assets/builds/*
 !/app/assets/builds/.keep
+
+# RSpec persistence file
+/spec/examples.txt
+
+# Ignore key files for decrypting credentials and more.
+/config/credentials/*.key
+

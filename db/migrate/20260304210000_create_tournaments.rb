@@ -20,7 +20,7 @@ class CreateTournaments < ActiveRecord::Migration[8.1]
       t.references :token,   null: false, foreign_key: true
       t.references :creator, null: false, foreign_key: { to_table: :users }
       t.references :winner,              foreign_key: { to_table: :users }
-      t.jsonb    :metadata
+      t.jsonb :metadata
       t.timestamps null: false
     end
 

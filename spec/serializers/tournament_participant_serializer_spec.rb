@@ -3,13 +3,15 @@
 require "rails_helper"
 
 RSpec.describe TournamentParticipantSerializer do
+  subject(:serializer) { described_class.new(participant) }
+
   let(:user) { create(:user, nickname: "SeedOne") }
   let(:tournament) { create(:tournament, :registration) }
   let(:participant) do
     create(:tournament_participant, tournament: tournament, user: user,
            in_game_name: "SeedOne#CR", seed: 1, eliminated_at_round: nil)
   end
-  subject(:serializer) { described_class.new(participant) }
+
 
   describe "#as_json" do
     subject(:result) { serializer.as_json }
@@ -52,7 +54,7 @@ RSpec.describe TournamentParticipantSerializer do
     end
 
     it "returns an array of serialized hashes" do
-      result = described_class.many([participant, participant2])
+      result = described_class.many([ participant, participant2 ])
       seeds = result.map { |h| h[:seed] }
       expect(seeds).to contain_exactly(1, 2)
     end

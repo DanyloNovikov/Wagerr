@@ -73,4 +73,45 @@ RSpec.describe Chain, type: :model do
       expect(described_class.current_network).to eq("sepolia")
     end
   end
+
+  describe ".current_rpc_url" do
+    it "returns the rpc_url of the active chain" do
+      chain = create(:chain, :active, rpc_url: "https://rpc.example.com")
+      expect(described_class.current_rpc_url).to eq(chain.rpc_url)
+    end
+
+    it "falls back to STARKNET_RPC_URL env var when no active chain exists" do
+      stub_const("ENV", ENV.to_h.merge("STARKNET_RPC_URL" => "https://env-rpc.example.com"))
+
+      expect(described_class.current_rpc_url).to eq("https://env-rpc.example.com")
+    end
+
+    it "returns nil when no active chain and env var is not set" do
+      stub_const("ENV", ENV.to_h.except("STARKNET_RPC_URL"))
+
+      expect(described_class.current_rpc_url).to be_nil
+    end
+  end
+
+  describe ".current_oracle_wallet_address" do
+    it "returns the oracle_wallet_address of the active chain" do
+      oracle_address = "0x0329640ec430a9940ce780b217193708aab515c534ed1bc1442b5a2e9eaa300d"
+      chain = create(:chain, :active, oracle_wallet_address: oracle_address)
+
+      expect(described_class.current_oracle_wallet_address).to eq(chain.oracle_wallet_address)
+    end
+
+    it "falls back to ORACLE_WALLET_ADDRESS env var when no active chain exists" do
+      env_address = "0x0000000000000000000000000000000000000000000000000000000000000abc"
+      stub_const("ENV", ENV.to_h.merge("ORACLE_WALLET_ADDRESS" => env_address))
+
+      expect(described_class.current_oracle_wallet_address).to eq(env_address)
+    end
+
+    it "returns nil when no active chain and env var is not set" do
+      stub_const("ENV", ENV.to_h.except("ORACLE_WALLET_ADDRESS"))
+
+      expect(described_class.current_oracle_wallet_address).to be_nil
+    end
+  end
 end

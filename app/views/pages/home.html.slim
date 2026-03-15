@@ -1,6 +1,13 @@
+- content_for :title, "Competitive Gaming Wagers on Starknet"
+- content_for :description, "Stake crypto on 1v1 matches in Chess.com, Clash Royale and Brawl Stars. Winners verified by game API, funds settled on-chain via Starknet escrow."
+
+- content_for :head do
+  = json_ld({ "@context": "https://schema.org", "@type": "WebSite", name: "StarkZeal", url: request.base_url, description: "Competitive 1v1 gaming wagers on Starknet. Stake crypto, play Chess.com, Clash Royale or Brawl Stars, and settle on-chain.", potentialAction: { "@type": "SearchAction", target: "#{request.base_url}/lobby?game={search_term_string}", "query-input": "required name=search_term_string" } })
+
 = render "pages/hero"
 = render "pages/how_it_works"
 = render "pages/games", games: @games
 = render "pages/recent_matches", matches: @recent_matches
+= render "pages/recent_tournaments", tournaments: @recent_tournaments
 = render "pages/stats"
 = render "pages/cta"

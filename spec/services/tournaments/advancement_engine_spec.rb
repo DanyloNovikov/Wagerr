@@ -45,7 +45,7 @@ RSpec.describe Tournaments::AdvancementEngine do
       data = build_tournament_with_bracket
       call_engine(tournament_match: data[:semi1], winner_participant: data[:p1])
       final = data[:final].reload
-      expect([final.player1_participant_id, final.player2_participant_id]).to include(data[:p1].id)
+      expect([ final.player1_participant_id, final.player2_participant_id ]).to include(data[:p1].id)
     end
 
     it "marks the loser as eliminated at the current round" do

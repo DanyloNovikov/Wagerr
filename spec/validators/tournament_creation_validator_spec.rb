@@ -112,7 +112,7 @@ RSpec.describe TournamentCreationValidator do
 
     context "max_participants" do
       it "passes for each allowed size" do
-        [4, 8, 16, 32].each do |size|
+        [ 4, 8, 16, 32 ].each do |size|
           expect(validator.validate!(valid_params(max_participants: size))).to be true
         end
       end

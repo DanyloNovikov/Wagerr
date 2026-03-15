@@ -1,4 +1,6 @@
 - content_for :title, @tournament.title
+- content_for :description, "#{@tournament.game.name} tournament — #{@tournament.max_participants} players, #{@tournament.entry_fee_display} entry fee. #{@tournament.status.humanize}."
+- content_for :og_type, "article"
 
 = turbo_stream_from "tournament_#{@tournament.id}"
 
@@ -13,8 +15,7 @@
     / Top badges row
     .flex.items-center.gap-3.mb-4.flex-wrap
       span class="text-sm font-semibold" style="color:var(--purple-light)" = @tournament.game.name
-      span class="text-xs font-medium px-2.5 py-1 rounded-[var(--radius-full)] #{tournament_status_class(@tournament.status)}"
-        = @tournament.status.humanize
+      = render "shared/status_badge", status: @tournament.status, css_class: tournament_status_class(@tournament.status), size: :md
       - if @tournament.private?
         span.badge-private
           span aria-hidden="true" &#x1F512;
@@ -36,8 +37,8 @@
         div class="text-lg font-bold" style="color:var(--text-normal)"
           = "#{@tournament.participants_count}/#{@tournament.max_participants}"
         / Progress bar
-        .w-full.mt-1.rounded-full style="background:rgba(139,92,246,0.12);height:3px"
-          div style="height:3px;border-radius:9999px;background:var(--gradient-purple);width:#{[(@tournament.participants_count.to_f / @tournament.max_participants * 100).round, 100].min}%"
+        .mt-1
+          = render "shared/progress_bar", percentage: [(@tournament.participants_count.to_f / @tournament.max_participants * 100).round, 100].min, height: 3
 
       / Format / Round
       div.stat-tile
@@ -56,15 +57,7 @@
 
   / Invite Link (private tournaments)
   - if @tournament.private? && @tournament.invite_code.present?
-    .surface-highlight.p-4.mb-4
-      .flex.items-center.gap-2.mb-3
-        span aria-hidden="true" style="font-size:16px" &#x1F517;
-        span class="text-xs font-bold uppercase tracking-wider" style="color:var(--purple-light)" Invite Link
-      p class="text-xs mb-3" style="color:var(--text-faint)" Share this link with players to invite them to the tournament:
-      div.clipboard-row data-controller="clipboard" data-clipboard-text-value=tournament_invite_url(code: @tournament.invite_code) data-action="click->clipboard#copy"
-        span class="text-sm font-mono flex-1" style="color:var(--purple-light);word-break:break-all" = tournament_invite_url(code: @tournament.invite_code)
-        svg.w-4.h-4.flex-shrink-0 data-clipboard-target="icon" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" style="color:var(--text-faint)"
-          path stroke-linecap="round" stroke-linejoin="round" d="M15.666 3.888A2.25 2.25 0 0 0 13.5 2.25h-3c-1.03 0-1.9.693-2.166 1.638m7.332 0c.055.194.084.4.084.612v0a.75.75 0 0 1-.75.75H9.75a.75.75 0 0 1-.75-.75v0c0-.212.03-.418.084-.612m7.332 0c.646.049 1.288.11 1.927.184 1.1.128 1.907 1.077 1.907 2.185V19.5a2.25 2.25 0 0 1-2.25 2.25H6.75A2.25 2.25 0 0 1 4.5 19.5V6.257c0-1.108.806-2.057 1.907-2.185a48.208 48.208 0 0 1 1.927-.184"
+    = render "shared/invite_link", url: tournament_invite_url(code: @tournament.invite_code), description: "Share this link with players to invite them to the tournament:"
 
   / Registration Panel
   - if @tournament.registration?
@@ -114,10 +107,7 @@
   / Participants
   .surface.p-5.mb-4
     .flex.items-center.justify-between.mb-4
-      .flex.items-center.gap-2
-        span aria-hidden="true" style="font-size:16px" &#x1F465;
-        span class="text-sm font-bold uppercase tracking-wider" style="color:var(--purple-light)"
-          | Players (#{@tournament.participants_count}/#{@tournament.max_participants})
+      = render "shared/section_label", icon: "&#x1F465;", text: "Players (#{@tournament.participants_count}/#{@tournament.max_participants})"
     - if @tournament.tournament_participants.any?
       .grid.grid-cols-1.sm:grid-cols-2.gap-2
         - @tournament.tournament_participants.order(:created_at).each do |tp|
@@ -135,8 +125,6 @@
 
   / Bracket Section
   .surface.p-5.mb-4
-    .flex.items-center.gap-2.mb-4
-      span aria-hidden="true" style="font-size:16px" &#x1F3C6;
-      span class="text-sm font-bold uppercase tracking-wider" style="color:var(--purple-light)" Bracket
+    = render "shared/section_label", icon: "&#x1F3C6;", text: "Bracket"
     #bracket_content
       = render "tournaments/bracket", tournament: @tournament

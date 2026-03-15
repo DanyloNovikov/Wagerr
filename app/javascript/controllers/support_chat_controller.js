@@ -78,7 +78,7 @@ export default class extends Controller {
         this._showChat(data)
         this._subscribeToChannel(data.id)
       } else {
-        const msg = data.errors?.base || data.errors?.subject || "Failed to open ticket"
+        const msg = data.errors?.base || data.errors?.subject || data.errors?.initial_body || data.error || "Failed to open ticket"
         this._showError(Array.isArray(msg) ? msg[0] : msg)
       }
     } catch {

@@ -59,7 +59,7 @@ RSpec.describe Starknet::TokenTransfer do
       let(:status)  { instance_double(Process::Status, success?: true) }
 
       before do
-        allow(Open3).to receive(:capture3).and_return([stdout, "", status])
+        allow(Open3).to receive(:capture3).and_return([ stdout, "", status ])
       end
 
       it "returns the transaction hash" do
@@ -75,7 +75,7 @@ RSpec.describe Starknet::TokenTransfer do
       it "calls starkli invoke with the token address" do
         expect(Open3).to receive(:capture3) do |_env, *args|
           expect(args).to include(token_address)
-          [stdout, "", status]
+          [ stdout, "", status ]
         end
 
         transferer.transfer(token_address: token_address, recipient: recipient, amount_wei: amount_wei)
@@ -84,7 +84,7 @@ RSpec.describe Starknet::TokenTransfer do
       it "calls starkli invoke with the recipient address" do
         expect(Open3).to receive(:capture3) do |_env, *args|
           expect(args).to include(recipient)
-          [stdout, "", status]
+          [ stdout, "", status ]
         end
 
         transferer.transfer(token_address: token_address, recipient: recipient, amount_wei: amount_wei)
@@ -96,7 +96,7 @@ RSpec.describe Starknet::TokenTransfer do
         expect(Open3).to receive(:capture3) do |_env, *args|
           expect(args).to include(u256[:low])
           expect(args).to include(u256[:high])
-          [stdout, "", status]
+          [ stdout, "", status ]
         end
 
         transferer.transfer(token_address: token_address, recipient: recipient, amount_wei: amount_wei)
@@ -105,7 +105,7 @@ RSpec.describe Starknet::TokenTransfer do
       it "passes the account file path to starkli" do
         expect(Open3).to receive(:capture3) do |_env, *args|
           expect(args).to include(Starknet::Constants::ACCOUNT_PATH)
-          [stdout, "", status]
+          [ stdout, "", status ]
         end
 
         transferer.transfer(token_address: token_address, recipient: recipient, amount_wei: amount_wei)
@@ -114,7 +114,7 @@ RSpec.describe Starknet::TokenTransfer do
       it "passes the RPC URL to starkli" do
         expect(Open3).to receive(:capture3) do |_env, *args|
           expect(args).to include(rpc_url)
-          [stdout, "", status]
+          [ stdout, "", status ]
         end
 
         transferer.transfer(token_address: token_address, recipient: recipient, amount_wei: amount_wei)
@@ -125,7 +125,7 @@ RSpec.describe Starknet::TokenTransfer do
       let(:stdout) { "Done.\n" }
       let(:status) { instance_double(Process::Status, success?: true) }
 
-      before { allow(Open3).to receive(:capture3).and_return([stdout, "", status]) }
+      before { allow(Open3).to receive(:capture3).and_return([ stdout, "", status ]) }
 
       it "returns nil" do
         result = transferer.transfer(
@@ -160,7 +160,7 @@ RSpec.describe Starknet::TokenTransfer do
       let(:status) { instance_double(Process::Status, success?: false) }
 
       before do
-        allow(Open3).to receive(:capture3).and_return(["", "Error: insufficient funds", status])
+        allow(Open3).to receive(:capture3).and_return([ "", "Error: insufficient funds", status ])
       end
 
       it "raises TransferError with the stderr content" do

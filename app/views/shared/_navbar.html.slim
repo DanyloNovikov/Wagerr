@@ -1,4 +1,4 @@
-nav class="fixed top-0 w-full z-50" style="background:rgba(26,23,38,0.75);backdrop-filter:blur(20px);-webkit-backdrop-filter:blur(20px);border-bottom:1px solid rgba(139,92,246,0.12);box-shadow:0 1px 12px rgba(139,92,246,0.05)"
+nav class="fixed top-0 w-full z-50" style="background:rgba(26,23,38,0.75);backdrop-filter:blur(20px);-webkit-backdrop-filter:blur(20px);border-bottom:1px solid rgba(139,92,246,0.12);box-shadow:0 1px 12px rgba(139,92,246,0.05)" data-controller="mobile-menu"
   .max-w-6xl.mx-auto.px-4
     .flex.items-center.justify-between.h-14
       .flex.items-center.gap-6
@@ -9,28 +9,53 @@ nav class="fixed top-0 w-full z-50" style="background:rgba(26,23,38,0.75);backdr
 
         .hidden.md:flex.items-center.gap-0.5
           = link_to "Lobby", lobby_path, class: "nav-link px-3 py-1.5 rounded-[var(--radius-md)]"
-          = link_to "Tournaments", tournaments_path, class: "nav-link px-3 py-1.5 rounded-[var(--radius-md)]"
           = link_to "Create Match", create_match_path, class: "nav-link px-3 py-1.5 rounded-[var(--radius-md)]"
           = link_to "My Matches", my_matches_path, class: "nav-link px-3 py-1.5 rounded-[var(--radius-md)]"
+          = link_to "Tournaments", tournaments_path, class: "nav-link px-3 py-1.5 rounded-[var(--radius-md)]"
           = link_to "Support", support_path, class: "nav-link px-3 py-1.5 rounded-[var(--radius-md)]"
 
-      div class="flex items-center gap-2" data-controller="wallet"
-        / Disconnected state
-        div data-wallet-target="disconnected"
-          button class="btn-primary text-sm px-4 py-2" data-action="wallet#connectWallet"
-            | Connect Wallet
+      .flex.items-center.gap-2
+        / Hamburger button — mobile only
+        button class="md:hidden flex items-center justify-center w-9 h-9 rounded-[var(--radius-md)] transition-colors duration-200 hover:bg-[var(--bg-hover)]" style="color:var(--text-normal)" data-mobile-menu-target="hamburger" data-action="click->mobile-menu#toggle" aria-label="Toggle navigation menu" aria-expanded="false" aria-controls="mobile-nav-drawer"
+          / Open (hamburger) icon
+          svg class="w-5 h-5" data-mobile-menu-target="openIcon" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" aria-hidden="true"
+            path stroke-linecap="round" stroke-linejoin="round" d="M3.75 6.75h16.5M3.75 12h16.5M3.75 17.25h16.5"
+          / Close (X) icon
+          svg class="w-5 h-5 hidden" data-mobile-menu-target="closeIcon" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" aria-hidden="true"
+            path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"
 
-        / Connected state
-        div class="hidden items-center gap-2" data-wallet-target="connected"
-          / Profile link
-          = link_to profile_path, class: "no-underline flex items-center gap-2 px-3 py-1.5 rounded-[var(--radius-md)] transition-all duration-200 hover:bg-[var(--bg-hover)]"
-            / User avatar circle
-            div class="w-6 h-6 rounded-full flex items-center justify-center text-xs font-bold" style="background:var(--purple);color:white"
-              span data-wallet-target="avatarLetter" S
-            / Address
-            span class="text-xs font-mono" style="color:var(--purple-light)" data-wallet-target="address"
+        / Wallet — always visible
+        div class="flex items-center gap-2" data-controller="wallet"
+          / Disconnected state
+          div data-wallet-target="disconnected"
+            button class="btn-primary text-sm px-4 py-2" data-action="wallet#connectWallet"
+              | Connect Wallet
 
-          / Disconnect button
-          button class="p-1.5 rounded-[var(--radius-md)] transition-all duration-200 hover:bg-[var(--bg-hover)]" data-action="wallet#disconnectWallet" title="Disconnect wallet"
-            svg.w-4.h-4 xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" style="color:var(--text-faint)"
-              path stroke-linecap="round" stroke-linejoin="round" d="M15.75 9V5.25A2.25 2.25 0 0013.5 3h-6a2.25 2.25 0 00-2.25 2.25v13.5A2.25 2.25 0 007.5 21h6a2.25 2.25 0 002.25-2.25V15m3 0l3-3m0 0l-3-3m3 3H9"
+          / Connected state
+          div class="hidden items-center gap-2" data-wallet-target="connected"
+            / Profile link
+            = link_to profile_path, class: "no-underline flex items-center gap-2 px-3 py-1.5 rounded-[var(--radius-md)] transition-all duration-200 hover:bg-[var(--bg-hover)]"
+              / User avatar circle
+              div class="w-6 h-6 rounded-full flex items-center justify-center text-xs font-bold" style="background:var(--purple);color:white"
+                span data-wallet-target="avatarLetter" S
+              / Address
+              span class="text-xs font-mono" style="color:var(--purple-light)" data-wallet-target="address"
+
+            / Disconnect button
+            button class="p-1.5 rounded-[var(--radius-md)] transition-all duration-200 hover:bg-[var(--bg-hover)]" data-action="wallet#disconnectWallet" title="Disconnect wallet"
+              svg.w-4.h-4 xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" style="color:var(--text-faint)"
+                path stroke-linecap="round" stroke-linejoin="round" d="M15.75 9V5.25A2.25 2.25 0 0013.5 3h-6a2.25 2.25 0 00-2.25 2.25v13.5A2.25 2.25 0 007.5 21h6a2.25 2.25 0 002.25-2.25V15m3 0l3-3m0 0l-3-3m3 3H9"
+
+  / Mobile nav drawer — full-width, slides down below navbar, overlays content
+  nav#mobile-nav-drawer.md:hidden.mobile-menu--hidden class="absolute top-full left-0 w-full" style="background:rgba(26,23,38,0.97);backdrop-filter:blur(24px);-webkit-backdrop-filter:blur(24px);border-bottom:1px solid rgba(139,92,246,0.15);box-shadow:0 8px 32px rgba(0,0,0,0.4)" data-mobile-menu-target="drawer" aria-hidden="true" aria-label="Mobile navigation"
+    .px-4.py-3.flex.flex-col.gap-1
+      = link_to lobby_path, class: "mobile-nav-link", data: { action: "click->mobile-menu#closeOnNavigate" }
+        | Lobby
+      = link_to create_match_path, class: "mobile-nav-link", data: { action: "click->mobile-menu#closeOnNavigate" }
+        | Create Match
+      = link_to my_matches_path, class: "mobile-nav-link", data: { action: "click->mobile-menu#closeOnNavigate" }
+        | My Matches
+      = link_to tournaments_path, class: "mobile-nav-link", data: { action: "click->mobile-menu#closeOnNavigate" }
+        | Tournaments
+      = link_to support_path, class: "mobile-nav-link", data: { action: "click->mobile-menu#closeOnNavigate" }
+        | Support

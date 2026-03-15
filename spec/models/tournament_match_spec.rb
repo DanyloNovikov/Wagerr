@@ -78,7 +78,7 @@ RSpec.describe TournamentMatch, type: :model do
     it "persists the change to the database" do
       tm = create(:tournament_match, tournament: tournament)
       tm.fill_player_slot!(p1)
-      expect(TournamentMatch.find(tm.id).player1_participant_id).to eq(p1.id)
+      expect(described_class.find(tm.id).player1_participant_id).to eq(p1.id)
     end
 
     it "raises when both slots are already filled" do

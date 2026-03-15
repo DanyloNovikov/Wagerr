@@ -4,10 +4,11 @@ require "rails_helper"
 
 RSpec.describe "Matches", type: :request do
   let(:user) { create(:user) }
-  let(:game) { create(:game) }
+  # Build a game without a provider so verify_player_exists! and fetch_player_profile
+  # are no-ops — no HTTP calls, no Faraday stubs needed.
+  let(:game) { create(:game, provider: nil) }
   let!(:strk_token) { create(:token) }
-  let(:jwt_token) { Auth::TokenIssuer.new(user: user).call }
-  let(:auth_headers) { { "Authorization" => "Bearer #{jwt_token}" } }
+  let(:auth_headers) { auth_headers_for(user) }
 
   describe "GET /lobby" do
     it "renders the lobby page" do
@@ -59,6 +60,11 @@ RSpec.describe "Matches", type: :request do
       m = create(:match, game: game)
       create(:match_player, match: m, user: creator, role: "creator", deposited: true)
       m
+    end
+
+    before do
+      allow_any_instance_of(Match).to receive(:broadcast_lobby_remove) # rubocop:disable RSpec/AnyInstance
+      allow_any_instance_of(Match).to receive(:broadcast_match_content) # rubocop:disable RSpec/AnyInstance
     end
 
     it "joins match as challenger" do
@@ -197,6 +203,281 @@ RSpec.describe "Matches", type: :request do
         expect(open_ids).not_to include(private_match.id)
         expect(open_ids).to include(public_match.id)
       end
+    end
+  end
+
+  describe "POST /matches/:id/cancel" do
+    let(:match) do
+      m = create(:match, game: game, status: "waiting")
+      create(:match_player, match: m, user: user, role: "creator", deposited: false)
+      m
+    end
+
+    before do
+      allow_any_instance_of(Match).to receive(:broadcast_lobby_remove) # rubocop:disable RSpec/AnyInstance
+      allow_any_instance_of(Match).to receive(:broadcast_match_content) # rubocop:disable RSpec/AnyInstance
+    end
+
+    it "cancels the match and returns JSON with cancelled status" do
+      post cancel_match_path(match), headers: auth_headers, as: :json
+
+      expect(response).to have_http_status(:ok)
+      json = response.parsed_body
+      expect(json["match"]["status"]).to eq("cancelled")
+    end
+
+    it "transitions the match record to cancelled in the database" do
+      post cancel_match_path(match), headers: auth_headers, as: :json
+
+      expect(match.reload).to be_cancelled
+    end
+
+    it "returns 401 without auth" do
+      post cancel_match_path(match), as: :json
+
+      expect(response).to have_http_status(:unauthorized)
+    end
+
+    context "when the requester is not the creator" do
+      let(:other_user) { create(:user) }
+
+      it "returns 422 with an error" do
+        post cancel_match_path(match), headers: auth_headers_for(other_user), as: :json
+
+        expect(response).to have_http_status(:unprocessable_entity)
+      end
+    end
+  end
+
+  describe "POST /matches/:id/surrender" do
+    let(:creator) { create(:user) }
+    let(:challenger) { create(:user) }
+    let(:match) do
+      m = create(:match, game: game, status: "matched", started_at: Time.current)
+      create(:match_player, match: m, user: creator, role: "creator", deposited: true, in_game_name: "Creator#111")
+      create(:match_player, match: m, user: challenger, role: "challenger", deposited: true, in_game_name: "Challenger#222")
+      m
+    end
+
+    before do
+      allow(OracleSettlementJob).to receive(:perform_later)
+      allow_any_instance_of(Trust::ScoreCalculator).to receive(:call) # rubocop:disable RSpec/AnyInstance
+      allow_any_instance_of(Match).to receive(:broadcast_match_content) # rubocop:disable RSpec/AnyInstance
+    end
+
+    it "returns surrendered status and the winner's display name" do
+      post surrender_match_path(match), headers: auth_headers_for(creator), as: :json
+
+      expect(response).to have_http_status(:ok)
+      json = response.parsed_body
+      expect(json["status"]).to eq("surrendered")
+      expect(json["winner"]).to be_present
+    end
+
+    it "transitions the match to verified state" do
+      post surrender_match_path(match), headers: auth_headers_for(creator), as: :json
+
+      expect(match.reload).to be_verified
+    end
+
+    it "creates a confirmed Verification with surrender source" do
+      post surrender_match_path(match), headers: auth_headers_for(creator), as: :json
+
+      verification = match.verifications.last
+      expect(verification.status).to eq("confirmed")
+      expect(verification.source).to eq("surrender")
+    end
+
+    it "enqueues OracleSettlementJob" do
+      expect(OracleSettlementJob).to receive(:perform_later).with(match.id)
+
+      post surrender_match_path(match), headers: auth_headers_for(creator), as: :json
+    end
+
+    it "returns 401 without auth" do
+      post surrender_match_path(match), as: :json
+
+      expect(response).to have_http_status(:unauthorized)
+    end
+
+    it "returns 403 when the user is not a player in the match" do
+      outsider = create(:user)
+
+      post surrender_match_path(match), headers: auth_headers_for(outsider), as: :json
+
+      expect(response).to have_http_status(:forbidden)
+    end
+
+    context "when the match is not in a surrenderable state" do
+      let(:waiting_match) do
+        m = create(:match, game: game, status: "waiting")
+        create(:match_player, match: m, user: creator, role: "creator", deposited: true, in_game_name: "Creator#111")
+        create(:match_player, match: m, user: challenger, role: "challenger", deposited: true, in_game_name: "Challenger#222")
+        m
+      end
+
+      it "returns 422" do
+        post surrender_match_path(waiting_match), headers: auth_headers_for(creator), as: :json
+
+        expect(response).to have_http_status(:unprocessable_entity)
+      end
+    end
+  end
+
+  describe "GET /me/matches" do
+    it "returns the authenticated user's matches as JSON" do
+      m = create(:match, game: game)
+      create(:match_player, match: m, user: user, role: "creator")
+
+      get me_matches_path, headers: auth_headers, as: :json
+
+      expect(response).to have_http_status(:ok)
+      json = response.parsed_body
+      expect(json["matches"]).to be_an(Array)
+      expect(json["matches"].map { |x| x["id"] }).to include(m.id)
+    end
+
+    it "returns an empty array when user has no matches" do
+      get me_matches_path, headers: auth_headers, as: :json
+
+      expect(response).to have_http_status(:ok)
+      expect(response.parsed_body["matches"]).to eq([])
+    end
+
+    it "returns 401 without auth" do
+      get me_matches_path, as: :json
+
+      expect(response).to have_http_status(:unauthorized)
+    end
+
+    it "does not include matches belonging to other users" do
+      other_user = create(:user)
+      other_match = create(:match, game: game)
+      create(:match_player, match: other_match, user: other_user, role: "creator")
+
+      get me_matches_path, headers: auth_headers, as: :json
+
+      ids = response.parsed_body["matches"].map { |x| x["id"] }
+      expect(ids).not_to include(other_match.id)
+    end
+  end
+
+  describe "POST /matches/validate" do
+    it "returns reserved_match_id and token for valid params" do
+      post validate_matches_path,
+        params: {
+          game_slug: game.slug,
+          wager_amount_wei: "100000000000000000",
+          in_game_name: "Player#123",
+          currency: "STRK"
+        },
+        headers: auth_headers,
+        as: :json
+
+      expect(response).to have_http_status(:ok)
+      json = response.parsed_body
+      expect(json["reserved_match_id"]).to be_present
+      expect(json["token"]).to be_present
+    end
+
+    it "returns 422 when game_slug is missing" do
+      post validate_matches_path,
+        params: {
+          wager_amount_wei: "100000000000000000",
+          in_game_name: "Player#123",
+          currency: "STRK"
+        },
+        headers: auth_headers,
+        as: :json
+
+      expect(response).to have_http_status(:unprocessable_entity)
+    end
+
+    it "returns 422 when wager_amount_wei is zero" do
+      post validate_matches_path,
+        params: {
+          game_slug: game.slug,
+          wager_amount_wei: "0",
+          in_game_name: "Player#123",
+          currency: "STRK"
+        },
+        headers: auth_headers,
+        as: :json
+
+      expect(response).to have_http_status(:unprocessable_entity)
+    end
+
+    it "returns 401 without auth" do
+      post validate_matches_path,
+        params: { game_slug: game.slug },
+        as: :json
+
+      expect(response).to have_http_status(:unauthorized)
+    end
+  end
+
+  describe "POST /matches/:id/confirm_deposit" do
+    let(:match) do
+      m = create(:match, game: game, status: "waiting")
+      create(:match_player, match: m, user: user, role: "creator", deposited: false)
+      m
+    end
+    let(:tx_hash) { "0xdeadbeef" }
+
+    before do
+      allow(ConfirmDepositJob).to receive(:perform_later)
+    end
+
+    it "returns confirming status and enqueues ConfirmDepositJob" do
+      post confirm_deposit_match_path(match),
+        params: { tx_hash: tx_hash },
+        headers: auth_headers,
+        as: :json
+
+      expect(response).to have_http_status(:ok)
+      json = response.parsed_body
+      expect(json["status"]).to eq("confirming")
+      expect(json["tx_hash"]).to eq(tx_hash)
+    end
+
+    it "enqueues ConfirmDepositJob with correct arguments" do
+      expect(ConfirmDepositJob).to receive(:perform_later).with(match.id, user.id, tx_hash)
+
+      post confirm_deposit_match_path(match),
+        params: { tx_hash: tx_hash },
+        headers: auth_headers,
+        as: :json
+    end
+
+    it "returns already_confirmed when player has already deposited" do
+      match.match_players.find_by(user: user).update!(deposited: true)
+
+      post confirm_deposit_match_path(match),
+        params: { tx_hash: tx_hash },
+        headers: auth_headers,
+        as: :json
+
+      expect(response).to have_http_status(:ok)
+      expect(response.parsed_body["status"]).to eq("already_confirmed")
+    end
+
+    it "returns 401 without auth" do
+      post confirm_deposit_match_path(match),
+        params: { tx_hash: tx_hash },
+        as: :json
+
+      expect(response).to have_http_status(:unauthorized)
+    end
+
+    it "returns 404 when user is not a player in the match" do
+      other_match = create(:match, game: game, status: "waiting")
+
+      post confirm_deposit_match_path(other_match),
+        params: { tx_hash: tx_hash },
+        headers: auth_headers,
+        as: :json
+
+      expect(response).to have_http_status(:not_found)
     end
   end
 end

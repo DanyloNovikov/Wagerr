@@ -90,3 +90,40 @@ Uses up/down (not change). FK rebuild pattern: remove_foreign_key → change_col
 - generate_invite_code! has a TOCTOU race: application-level exists? check before update!; the DB index will raise RecordNotUnique on collision but the service does not rescue it — code review issue
 - Corrective migration 20260304200000 adds: CHECK invite_code format (length=8, [A-Z0-9]), CHECK private=false OR invite_code IS NOT NULL, partial index on created_at DESC WHERE (status='waiting' AND private=false)
 - LobbyBroadcastable already guards broadcast_lobby_prepend with return if self.private? — correct
+
+## Support Tickets Feature (2026-03-05, schema version 2026_03_05_210002)
+
+### Tables
+- support_tickets (bigint PK, bigint user_id NOT NULL, bigint match_id nullable, string status NOT NULL default 'open', string subject NOT NULL)
+- support_messages (bigint PK, bigint support_ticket_id NOT NULL, bigint sender_id NOT NULL, string sender_type NOT NULL, text body NOT NULL, created_at only — no updated_at)
+
+### Indexes in place
+- support_tickets: status (plain), user_id (plain), match_id (plain)
+- Partial unique on user_id WHERE status IN ('open','in_progress') — correct, enforces one active ticket per user
+- support_messages: (support_ticket_id, created_at) composite — correct for message history queries
+- (sender_type, sender_id) — correct for polymorphic sender
+
+### Issues found (2026-03-13 audit)
+1. support_messages has no updated_at column — migration intentionally uses `t.datetime :created_at, null: false` only; immutable by design (before_update raises ReadOnlyRecord). Acceptable.
+2. support_tickets.match_id FK has no on_delete: option (defaults to RESTRICT in PG) — but match deletion is prevented by match.rb `has_many :support_tickets` with dependent: :destroy on user, not on match. FK to matches should be on_delete: :nullify (match can be deleted without destroying the ticket).
+3. support_tickets.user_id FK has no on_delete: option — should be :cascade (deleting a user should delete their tickets). User model has `has_many :support_tickets, dependent: :destroy` — Rails handles it but DB FK does not enforce.
+4. support_messages FK to support_tickets has no on_delete: option — should be :cascade.
+5. No CHECK constraint on support_messages.sender_type — actually IS there (chk_support_messages_sender_type). OK.
+6. No CHECK constraint on support_tickets.status — actually IS there (chk_support_tickets_status). OK.
+7. No index on support_tickets.updated_at — used in for_admin scope `.order(updated_at: :desc)`. Admin panel will do seq scan sorted by updated_at as tickets grow.
+8. 20260305210001_add_resolution_notes_to_matches.rb is missing `# frozen_string_literal: true` (project convention violation).
+9. matches.commission_rate is nullable (no null: false in schema line 133) — tournaments.commission_rate is NOT NULL (line 293). Inconsistency.
+10. users counter columns (matches_won, matches_lost, matches_drawn, total_wagered_wei, total_won_wei) all lack NOT NULL constraints.
+
+### Admin panel N+1 in bracket show view
+tournaments.rb bracket panel: includes(:match, :player1_participant, :player2_participant, :winner_participant) but then calls .user on each participant — users are NOT included. This triggers N+1 (up to 3 queries per match row × total bracket matches).
+Fix: include participant users via { player1_participant: :user, player2_participant: :user, winner_participant: :user }
+
+### Admin user show page
+support_tickets_count query is a plain COUNT — hits the partial unique index fine. Acceptable.
+match_players.joins(:match).where(matches: {status: 'disputed'}).count — no index on match_players to filter by match status; hits match_players index on match_id then joins matches. Acceptable for admin-only.
+
+## Migration Convention Violations (updated 2026-03-13)
+- 20260305210001_add_resolution_notes_to_matches.rb missing `# frozen_string_literal: true`
+- Same migration also missing `# db/migrate/...` path comment
+- All pre-20260304 migrations were missing frozen_string_literal (pre-existing issue)

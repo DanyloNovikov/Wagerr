@@ -22,8 +22,7 @@ RSpec.describe GameApi::PlayerLookup do
       allow(client).to receive(:player_exists?).and_raise(raise_error)
       allow(client).to receive(:fetch_profile).and_raise(raise_error)
     else
-      allow(client).to receive(:player_exists?).and_return(player_exists)
-      allow(client).to receive(:fetch_profile).and_return(profile)
+      allow(client).to receive_messages(player_exists?: player_exists, fetch_profile: profile)
     end
 
     allow(ApiClients::ChessCom).to receive(:new).and_return(client)
@@ -37,8 +36,7 @@ RSpec.describe GameApi::PlayerLookup do
       allow(client).to receive(:player_exists?).and_raise(raise_error)
       allow(client).to receive(:fetch_profile).and_raise(raise_error)
     else
-      allow(client).to receive(:player_exists?).and_return(player_exists)
-      allow(client).to receive(:fetch_profile).and_return(profile)
+      allow(client).to receive_messages(player_exists?: player_exists, fetch_profile: profile)
     end
 
     allow(ApiClients::Supercell).to receive(:new).and_return(client)
@@ -147,9 +145,11 @@ RSpec.describe GameApi::PlayerLookup do
     # Inactive provider → skip API call
     # -------------------------------------------------------------------------
     context "when the provider is inactive" do
+      subject(:lookup) { described_class.new(game_with_inactive_provider) }
+
       let(:inactive_provider) { create(:provider, :chess_com, active: false) }
       let(:game_with_inactive_provider) { create(:game, provider: inactive_provider, api_type: "chess_com") }
-      subject(:lookup) { described_class.new(game_with_inactive_provider) }
+
 
       it "returns true without calling the API" do
         expect(ApiClients::ChessCom).not_to receive(:new)
@@ -161,8 +161,10 @@ RSpec.describe GameApi::PlayerLookup do
     # No provider at all
     # -------------------------------------------------------------------------
     context "when the game has no provider" do
-      let(:game_without_provider) { create(:game, provider: nil, api_type: "chess_com") }
       subject(:lookup) { described_class.new(game_without_provider) }
+
+      let(:game_without_provider) { create(:game, provider: nil, api_type: "chess_com") }
+
 
       it "returns true without calling any API" do
         expect(ApiClients::ChessCom).not_to receive(:new)
@@ -174,12 +176,14 @@ RSpec.describe GameApi::PlayerLookup do
     # Unknown provider_type → returns true (safe default)
     # -------------------------------------------------------------------------
     context "when provider_type is unknown" do
+      subject(:lookup) { described_class.new(unknown_game) }
+
       let(:unknown_provider) do
         create(:provider, provider_type: "future_game_api", base_url: "https://example.com",
           active: true, api_key: nil)
       end
       let(:unknown_game) { create(:game, provider: unknown_provider, api_type: "other") }
-      subject(:lookup) { described_class.new(unknown_game) }
+
 
       it "returns true (no client for this type)" do
         expect(lookup.exists?("anyname")).to be(true)
@@ -286,9 +290,11 @@ RSpec.describe GameApi::PlayerLookup do
     # Inactive provider
     # -------------------------------------------------------------------------
     context "when the provider is inactive" do
+      subject(:lookup) { described_class.new(game_with_inactive_provider) }
+
       let(:inactive_provider) { create(:provider, :chess_com, active: false) }
       let(:game_with_inactive_provider) { create(:game, provider: inactive_provider, api_type: "chess_com") }
-      subject(:lookup) { described_class.new(game_with_inactive_provider) }
+
 
       it "returns nil without calling any API" do
         expect(ApiClients::ChessCom).not_to receive(:new)
@@ -300,8 +306,10 @@ RSpec.describe GameApi::PlayerLookup do
     # No provider
     # -------------------------------------------------------------------------
     context "when the game has no provider" do
-      let(:game_without_provider) { create(:game, provider: nil) }
       subject(:lookup) { described_class.new(game_without_provider) }
+
+      let(:game_without_provider) { create(:game, provider: nil) }
+
 
       it "returns nil without any API call" do
         expect(lookup.fetch_profile("anyname")).to be_nil

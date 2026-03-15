@@ -28,7 +28,7 @@ RSpec.describe Prices::Fetcher do
     context "cache miss — first call fetches from CoinGecko" do
       before do
         conn = build_faraday_stub do |stubs|
-          stubs.get("/api/v3/simple/price") { [200, { "Content-Type" => "application/json" }, gecko_success_body] }
+          stubs.get("/api/v3/simple/price") { [ 200, { "Content-Type" => "application/json" }, gecko_success_body ] }
         end
         allow_any_instance_of(ApiClients::Coingecko).to receive(:connection).and_return(conn)
       end
@@ -78,7 +78,7 @@ RSpec.describe Prices::Fetcher do
       # contract that Prices::Fetcher must uphold).
       before do
         conn = build_faraday_stub do |stubs|
-          stubs.get("/api/v3/simple/price") { [200, {}, gecko_success_body] }
+          stubs.get("/api/v3/simple/price") { [ 200, {}, gecko_success_body ] }
         end
         allow_any_instance_of(ApiClients::Coingecko).to receive(:connection).and_return(conn)
       end
@@ -97,7 +97,7 @@ RSpec.describe Prices::Fetcher do
     context "when CoinGecko returns a successful response" do
       before do
         conn = build_faraday_stub do |stubs|
-          stubs.get("/api/v3/simple/price") { [200, {}, gecko_success_body] }
+          stubs.get("/api/v3/simple/price") { [ 200, {}, gecko_success_body ] }
         end
         allow_any_instance_of(ApiClients::Coingecko).to receive(:connection).and_return(conn)
       end
@@ -111,7 +111,7 @@ RSpec.describe Prices::Fetcher do
       it "omits tokens whose gecko_id is missing from the response" do
         partial_body = { "starknet" => { "usd" => 0.45 } }
         conn = build_faraday_stub do |stubs|
-          stubs.get("/api/v3/simple/price") { [200, {}, partial_body] }
+          stubs.get("/api/v3/simple/price") { [ 200, {}, partial_body ] }
         end
         allow_any_instance_of(ApiClients::Coingecko).to receive(:connection).and_return(conn)
 
@@ -128,7 +128,7 @@ RSpec.describe Prices::Fetcher do
     context "when CoinGecko returns a non-success status" do
       before do
         conn = build_faraday_stub do |stubs|
-          stubs.get("/api/v3/simple/price") { [429, {}, {}] }
+          stubs.get("/api/v3/simple/price") { [ 429, {}, {} ] }
         end
         allow_any_instance_of(ApiClients::Coingecko).to receive(:connection).and_return(conn)
       end

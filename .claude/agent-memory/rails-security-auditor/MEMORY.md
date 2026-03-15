@@ -123,4 +123,35 @@ See topic files for detail. Lines after 200 are truncated — keep this concise.
 - Pattern: confirmation view templates without a corresponding action handler provide ZERO server-side protection. Always verify that safety gates are enforced in the action, not just rendered in the view.
 - `session[:pending_withdrawal]` stores token_id, recipient, amount_wei, expires_at (10 min). Phase 2 validates all four fields match AND that the session entry was not tampered.
 
+## Comprehensive Audit (2026-03-13 — BLOCKED, multiple CRITICAL/HIGH unresolved)
+- `permit_params :status, :private` in tournaments.rb bypasses AASM (CRITICAL — same class of bug fixed for matches.rb)
+- `access_denied` redirects to `admin_dashboard_path` — latent redirect loop + info disclosure (CRITICAL)
+- `starknet_address` in `MatchPlayerSerializer` leaks all participant wallet addresses unauthenticated (HIGH)
+- `MatchJoinValidator` nil-user guard uses `&.` — banned check silently passes for nil user (HIGH)
+- `JwtSecret.key` returns raw `secret_key_base` — JWT and session cookies share same root secret (HIGH — UNRESOLVED from 2026-03-05)
+- `contract_match_id.to_i` with no positive-int guard before on-chain settlement (HIGH — UNRESOLVED from 2026-03-05)
+- CSP still `report_only: true` — not enforced in production (HIGH — UNRESOLVED since 2026-03-04)
+- `logo_url` regex missing `\z` anchor — Brakeman High confidence, validated by this audit (HIGH)
+- Support ticket admin `resolve_ticket/close_ticket/reopen_ticket` missing `authorize!` calls (HIGH)
+- Missing security headers: X-Content-Type-Options, Referrer-Policy, Permissions-Policy (MEDIUM)
+- `URL_RE` regex ReDoS potential — replace with `URI.parse` check (MEDIUM — UNRESOLVED)
+- Error messages from `validate_address!`/`validate_url!` echo input into exceptions and DB (MEDIUM — UNRESOLVED)
+- `TokenAmountFormatter` Float precision for amounts > 2^53 wei (MEDIUM — UNRESOLVED)
+- `InviteCodeGenerator` unbounded retry loop (LOW — UNRESOLVED)
+- `FELT_DECIMAL_RE` admits values above Starknet field prime (LOW — UNRESOLVED)
+- Turbo Stream `match_#{id}` unauthenticated subscription (LOW — TRACKED)
+- No audit log (PaperTrail) on Chain/Token/AdminUser models (LOW)
+- No rate limiting on GET /me/matches endpoint family (INFO)
+- `STARKLI_PATH` uses HOME env var — risky in containers (INFO — UNRESOLVED)
+
+## Serializer Security Pattern (confirmed 2026-03-13)
+- `MatchPlayerSerializer` must NOT include `starknet_address` — this field is now confirmed as exposing wallet addresses to unauthenticated callers via `GET /matches/:id`
+- `UserSerializer` legitimately includes `starknet_address` only for the authenticated user's own `/me` endpoint
+- When auditing new serializers: always check if `starknet_address`, `nonce`, or `trust_score` appear in serializers used by unauthenticated endpoints
+
+## Brakeman Command Injection Warnings (Open3 — confirmed false positives)
+- All three Open3 warnings in contract_reader.rb, token_transfer.rb, transaction_sender.rb are array-form calls, not shell-string interpolation
+- Suppress each with `# brakeman:ignore:command-injection` comment once contract_match_id guard is in place
+- Real risk is argument injection via unvalidated calldata values, not shell injection
+
 See: security-findings.md for full audit trail.

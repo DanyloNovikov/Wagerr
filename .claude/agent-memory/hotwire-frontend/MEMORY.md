@@ -49,9 +49,33 @@
 ## Accessibility
 - Emoji rendered as text via HTML entities (e.g., `&#x1F512;`) should have `aria-hidden="true"` on their wrapping span so screen readers don't announce them redundantly
 
+## Mobile Menu
+- `mobile_menu_controller.js` — hamburger toggle on navbar, targets: `drawer`, `hamburger`, `openIcon`, `closeIcon`
+- Drawer uses `mobile-menu--hidden` / `mobile-menu--visible` CSS classes (defined in `application.css`) for slide-down animation
+- Outside-click listener is on `document` with `capture: true` — allows intercepting clicks before Turbo processes them
+- Body scroll is locked (`overflow: hidden`) while drawer is open, restored on close
+- `closeOnNavigate` action on each link closes the menu before Turbo Drive navigates away
+- `document.addEventListener("click", ..., true)` (capture phase) used for outside-click — must pass same `true` flag to `removeEventListener`
+
+## Admin Sprockets JS Pattern
+- Admin JS lives in `app/assets/javascripts/` and is registered via `config.register_javascript "filename.js"` in `config/initializers/active_admin.rb`
+- Admin pages cannot use ESM imports — no `import` statements, no importmap. Use `var`/IIFE style.
+- To subscribe to ActionCable from admin JS, speak the wire protocol directly over a plain `WebSocket` — no `@rails/actioncable` dependency needed. Steps: `onopen` → send `{ command: "subscribe", identifier: JSON.stringify({ channel: "ChannelName" }) }`; `onmessage` → parse JSON, check `msg.message`.
+- Resolve cable URL from `<meta name="action-cable-url">` (inserted by `action_cable_meta_tag`), fall back to `"/cable"`.
+- `SupportAdminChannel` broadcasts to `"support_admin"` — already used for support ticket events. Disputed match events also broadcast to this same channel with `type: "disputed_match"`.
+- The `escape(str)` XSS helper (div + textContent + innerHTML) must be defined at IIFE scope (outside `DOMContentLoaded`) when used in admin JS — functions inside `DOMContentLoaded` can't reference it otherwise.
+
+## Match Notification Stimulus Controller
+- `match_notification_controller.js` — listens for Turbo Stream status changes on the match detail page
+- Mounted on `#match_content` alongside `match-privacy` (both in `data-controller` on the root element)
+- Uses a `statusBadge` target (a wrapping `<span>` around `_status_badge` partial) + MutationObserver to detect text changes
+- Values: `status` (initial status), `matchId` (for notification tag), `game` (for notification body)
+- Two MutationObservers: one on the badge subtree for text changes, one on the root element to re-attach badge observer after Turbo Stream replaces children
+- `_clearTitleFlash` stored as instance property and called in `disconnect()` to stop title flashing
+
 ## Key File Paths
 - `app/views/matches/show.html.slim` — match detail page, no wrapper div around partial
-- `app/views/matches/_match_content.html.slim` — partial owns `#match_content` id, also mounts `match-privacy` controller
+- `app/views/matches/_match_content.html.slim` — partial owns `#match_content` id, mounts `match-privacy` AND `match-notification` controllers
 - `app/views/matches/_match_card.html.slim` — lobby card, uses `match_status_class` helper
 - `app/helpers/matches_helper.rb` — `match_status_class(status)` helper
 - `app/javascript/controllers/match_privacy_controller.js` — privacy enforcement on match detail

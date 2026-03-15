@@ -1,13 +1,18 @@
-- if matches.any?
-  section class="py-20 relative"
-    div class="absolute inset-0 pointer-events-none" style="background:linear-gradient(180deg, rgba(139,92,246,0.03), transparent)"
-    .max-w-6xl.mx-auto.px-4.relative
-      .flex.items-center.justify-between.mb-8
-        div
-          span.section-label Live
-          h2.section-title Open matches
-        = link_to lobby_path, class: "btn-ghost px-3 py-1.5 text-sm" do
-          | View all &rarr;
+section class="py-20 relative"
+  div class="absolute inset-0 pointer-events-none" style="background:linear-gradient(180deg, rgba(139,92,246,0.03), transparent)"
+  .max-w-6xl.mx-auto.px-4.relative
+    .flex.items-center.justify-between.mb-8
+      div
+        span.section-label Live
+        h2.section-title Open matches
+      = link_to lobby_path, class: "btn-ghost px-3 py-1.5 text-sm" do
+        | View all &rarr;
+    - if matches.any?
       .grid.grid-cols-1.sm:grid-cols-2.lg:grid-cols-3.gap-3
         - matches.each do |match|
           = render "matches/match_card", match: match
+    - else
+      .flex.flex-col.items-center.justify-center.py-16.text-center
+        p class="text-base mb-6" style="color:var(--text-faint)" No open matches right now. Create the first one!
+        = link_to create_match_path, class: "btn-primary px-6 py-2.5 text-sm" do
+          | Create a match

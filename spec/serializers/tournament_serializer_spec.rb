@@ -139,6 +139,8 @@ RSpec.describe TournamentSerializer do
   end
 
   describe "#as_json_with_bracket" do
+    subject(:result) { described_class.new(tournament).as_json_with_bracket }
+
     let(:participant1) do
       create(:tournament_participant, tournament: tournament, seed: 1)
     end
@@ -151,14 +153,13 @@ RSpec.describe TournamentSerializer do
 
     before { participant1; participant2 }
 
-    subject(:result) { described_class.new(tournament).as_json_with_bracket }
 
     it "includes all base keys plus participants and bracket" do
       expect(result).to include(:id, :title, :participants, :bracket)
     end
 
     it "serializes participants ordered by seed" do
-      expect(result[:participants].map { |p| p[:seed] }).to eq([1, 2])
+      expect(result[:participants].map { |p| p[:seed] }).to eq([ 1, 2 ])
     end
 
     it "serializes bracket as an array of tournament match hashes" do
@@ -174,7 +175,7 @@ RSpec.describe TournamentSerializer do
     end
 
     it "returns an array of serialized hashes" do
-      result = described_class.many([tournament, tournament2])
+      result = described_class.many([ tournament, tournament2 ])
       titles = result.map { |h| h[:title] }
       expect(titles).to contain_exactly("Grand Prix", "Mini Cup")
     end

@@ -54,7 +54,7 @@ RSpec.describe Starknet::ContractReader do
       let(:status)    { instance_double(Process::Status, success?: true) }
 
       before do
-        allow(Open3).to receive(:capture3).and_return([stdout, "", status])
+        allow(Open3).to receive(:capture3).and_return([ stdout, "", status ])
       end
 
       it "returns the parsed u256 integer" do
@@ -69,7 +69,7 @@ RSpec.describe Starknet::ContractReader do
       let(:status) { instance_double(Process::Status, success?: true) }
 
       before do
-        allow(Open3).to receive(:capture3).and_return([stdout, "", status])
+        allow(Open3).to receive(:capture3).and_return([ stdout, "", status ])
       end
 
       it "parses the single felt as the balance" do
@@ -101,7 +101,7 @@ RSpec.describe Starknet::ContractReader do
       let(:status) { instance_double(Process::Status, success?: false) }
 
       before do
-        allow(Open3).to receive(:capture3).and_return(["", "ContractNotFound", status])
+        allow(Open3).to receive(:capture3).and_return([ "", "ContractNotFound", status ])
       end
 
       it "raises ReadError with the starkli stderr output" do
@@ -121,7 +121,7 @@ RSpec.describe Starknet::ContractReader do
 
       before do
         allow(Chain).to receive(:current_escrow_contract_address).and_return(escrow_address)
-        allow(Open3).to receive(:capture3).and_return([stdout, "", status])
+        allow(Open3).to receive(:capture3).and_return([ stdout, "", status ])
       end
 
       it "returns the escrow balance as an integer" do
@@ -133,7 +133,7 @@ RSpec.describe Starknet::ContractReader do
       it "calls starkli with the escrow contract address as the wallet argument" do
         expect(Open3).to receive(:capture3) do |*args|
           expect(args).to include(escrow_address)
-          [stdout, "", status]
+          [ stdout, "", status ]
         end
 
         reader.escrow_balance(token_address)
@@ -160,7 +160,7 @@ RSpec.describe Starknet::ContractReader do
 
       before do
         allow(Chain).to receive(:current_oracle_wallet_address).and_return(oracle_address)
-        allow(Open3).to receive(:capture3).and_return([stdout, "", status])
+        allow(Open3).to receive(:capture3).and_return([ stdout, "", status ])
       end
 
       it "returns the oracle wallet balance as an integer" do

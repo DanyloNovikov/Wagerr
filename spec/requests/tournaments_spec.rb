@@ -58,7 +58,7 @@ RSpec.describe "Tournaments", type: :request do
 
         json = response.parsed_body
         ids = json["tournaments"].map { |t| t["id"] }
-        expect(ids).to eq([matching.id])
+        expect(ids).to eq([ matching.id ])
       end
     end
 
@@ -332,7 +332,7 @@ RSpec.describe "Tournaments", type: :request do
     context "when registration fills the tournament" do
       it "enqueues LockTournamentJob" do
         tournament = create(:tournament, :registration, game: game, max_participants: 4, total_rounds: 2)
-        3.times { create(:tournament_participant, tournament: tournament) }
+        create_list(:tournament_participant, 3, tournament: tournament)
 
         expect {
           post register_tournament_path(tournament),

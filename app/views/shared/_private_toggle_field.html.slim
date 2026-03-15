@@ -1,0 +1,18 @@
+/ Shared partial: private toggle switch
+/ Parameters:
+/   controller_name — e.g. "create-match" or "create-tournament"
+/   label_text      — e.g. "Private Match" or "Private Tournament"
+/   hint_text       — e.g. "Only players with the invite link can join"
+- ctrl       = local_assigns.fetch(:controller_name)
+- label_text = local_assigns.fetch(:label_text)
+- hint_text  = local_assigns.fetch(:hint_text)
+
+div data-field="private"
+  label.toggle-row
+    .flex.flex-col
+      span class="text-xs font-bold uppercase tracking-wider" style="color:var(--purple-light)" = label_text
+      span class="text-xs mt-0.5" style="color:var(--text-faint)" = hint_text
+    .relative
+      input.sr-only.peer type="checkbox" name="private" data={"#{ctrl}-target" => "privateToggle"}
+      div class="w-10 h-5 rounded-full transition-colors duration-200 bg-[rgba(139,92,246,0.2)] peer-checked:bg-[var(--purple)]"
+      div class="absolute top-0.5 left-0.5 w-4 h-4 rounded-full transition-transform duration-200 peer-checked:translate-x-5 bg-[var(--text-normal)]"

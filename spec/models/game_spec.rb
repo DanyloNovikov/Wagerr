@@ -45,4 +45,55 @@ RSpec.describe Game, type: :model do
       expect(described_class.active).to eq([ active ])
     end
   end
+
+  describe "min_not_greater_than_max custom validation" do
+    it "is valid when min_players equals max_players" do
+      game = build(:game, min_players: 2, max_players: 2)
+
+      expect(game).to be_valid
+    end
+
+    it "is valid when min_players is less than max_players" do
+      game = build(:game, min_players: 1, max_players: 2)
+
+      expect(game).to be_valid
+    end
+
+    it "is invalid when min_players is greater than max_players" do
+      game = build(:game, min_players: 3, max_players: 2)
+
+      expect(game).not_to be_valid
+      expect(game.errors[:min_players]).to include("cannot be greater than max_players")
+    end
+  end
+
+  describe "#to_param" do
+    it "returns the slug" do
+      game = build(:game, slug: "chess-com")
+
+      expect(game.to_param).to eq("chess-com")
+    end
+  end
+
+  describe "slug auto-generation" do
+    it "generates slug from name on create when slug is blank" do
+      game = create(:game, name: "Clash Royale", slug: nil)
+
+      expect(game.slug).to eq("clash-royale")
+    end
+
+    it "does not overwrite an explicitly set slug" do
+      game = create(:game, name: "Chess", slug: "my-chess-slug")
+
+      expect(game.slug).to eq("my-chess-slug")
+    end
+
+    it "does not regenerate slug on update" do
+      game = create(:game, name: "Brawl Stars")
+      original_slug = game.slug
+      game.update!(name: "Brawl Stars Updated")
+
+      expect(game.slug).to eq(original_slug)
+    end
+  end
 end

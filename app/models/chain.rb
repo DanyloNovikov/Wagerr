@@ -17,6 +17,8 @@
 #  updated_at               :datetime         not null
 #
 class Chain < ApplicationRecord
+  has_many :tokens, dependent: :destroy
+
   validates :name, presence: true
   validates :network, presence: true, uniqueness: true,
     inclusion: { in: %w[mainnet sepolia] }
@@ -37,13 +39,13 @@ class Chain < ApplicationRecord
   def self.current
     return nil unless table_exists?
 
-    active.first || find_by(network: ENV.fetch("STARKNET_NETWORK", "sepolia"))
+    active.first || find_by(network: starknet_cred(:network) || "sepolia")
   rescue ActiveRecord::StatementInvalid
     nil
   end
 
   def self.current_network
-    current&.network || ENV.fetch("STARKNET_NETWORK", "sepolia")
+    current&.network || starknet_cred(:network) || "sepolia"
   end
 
   def self.current_chain_id
@@ -51,15 +53,19 @@ class Chain < ApplicationRecord
   end
 
   def self.current_rpc_url
-    current&.rpc_url || ENV.fetch("STARKNET_RPC_URL", nil)
+    current&.rpc_url || starknet_cred(:"rpc_url_#{current_network}") || starknet_cred(:rpc_url)
   end
 
   def self.current_escrow_contract_address
-    current&.escrow_contract_address || ENV.fetch("ESCROW_CONTRACT_ADDRESS", nil)
+    current&.escrow_contract_address || starknet_cred(:escrow_contract_address)
   end
 
   def self.current_oracle_wallet_address
-    current&.oracle_wallet_address || ENV.fetch("ORACLE_WALLET_ADDRESS", nil)
+    current&.oracle_wallet_address || starknet_cred(:oracle_wallet_address)
+  end
+
+  def self.starknet_cred(key)
+    Rails.application.credentials.dig(:starknet, key)
   end
 
   private

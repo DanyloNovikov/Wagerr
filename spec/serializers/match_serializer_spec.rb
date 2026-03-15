@@ -95,17 +95,10 @@ RSpec.describe MatchSerializer do
       end
     end
 
-    context "when token is nil" do
-      let(:the_match) do
-        # Bypass AR validation to simulate a match without a token for serializer testing
-        m = create(:match, game: game, token: token)
-        create(:match_player, match: m, user: creator_user, role: "creator",
-               in_game_name: "CreatorIGN")
-        m
-      end
-
-      it "serializes currency as the token code when token present" do
-        expect(result[:currency]).to eq("STRK")
+    describe "wager_display" do
+      it "formats wager_amount_wei as a human-readable string with the token symbol" do
+        # 1_000_000_000_000_000_000 wei = 1 STRK (18 decimals, trailing zero stripped)
+        expect(result[:wager_display]).to eq("1 STRK")
       end
     end
   end
@@ -114,7 +107,7 @@ RSpec.describe MatchSerializer do
     let(:match2) { create(:match, game: game, token: token) }
 
     it "returns an array of serialized match hashes" do
-      result = described_class.many([the_match, match2])
+      result = described_class.many([ the_match, match2 ])
       expect(result).to be_an(Array)
       expect(result.size).to eq(2)
       expect(result.first).to include(:id, :status, :game)

@@ -203,14 +203,7 @@ namespace :starknet do
   end
 
   def rpc_url
-    Chain.current_rpc_url || ENV.fetch("STARKNET_RPC_URL") {
-      case network
-      when "mainnet"
-        "https://starknet-mainnet.g.alchemy.com/starknet/version/rpc/v0_8/demo"
-      else
-        "https://starknet-sepolia.g.alchemy.com/starknet/version/rpc/v0_8/demo"
-      end
-    }
+    Chain.current_rpc_url || ENV.fetch("STARKNET_RPC_URL")
   end
 
   def account_file

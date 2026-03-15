@@ -9,7 +9,7 @@ RSpec.describe LockTournamentJob, type: :job do
   # Build a full 4-participant registration tournament
   def full_registration_tournament
     tournament = create(:tournament, :registration, game: game, max_participants: 4, total_rounds: 2)
-    4.times { create(:tournament_participant, tournament: tournament) }
+    create_list(:tournament_participant, 4, tournament: tournament)
     tournament
   end
 

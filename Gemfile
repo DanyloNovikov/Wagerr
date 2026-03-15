@@ -46,6 +46,7 @@ gem "thruster", require: false
 gem "tzinfo-data", platforms: %i[windows jruby]
 
 group :development, :test do
+  gem "dotenv-rails"
   gem "debug", platforms: %i[mri windows], require: "debug/prelude"
 
   # Security & Linting

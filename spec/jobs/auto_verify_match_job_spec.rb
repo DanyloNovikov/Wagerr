@@ -249,7 +249,7 @@ RSpec.describe AutoVerifyMatchJob, type: :job do
     end
 
     context "when attempt == MAX_NOT_FOUND_ATTEMPTS (10)" do
-      before { allow(OracleRefundJob).to receive(:perform_later) }
+      before { allow(ActionCable.server).to receive(:broadcast) }
 
       it "does not re-enqueue itself" do
         expect {
@@ -268,9 +268,17 @@ RSpec.describe AutoVerifyMatchJob, type: :job do
           .to change { record.reload.status }.to("disputed")
       end
 
-      it "enqueues OracleRefundJob" do
+      it "does not enqueue OracleRefundJob" do
+        expect(OracleRefundJob).not_to receive(:perform_later)
         described_class.new.perform(record.id, attempt: 10)
-        expect(OracleRefundJob).to have_received(:perform_later).with(record.id)
+      end
+
+      it "broadcasts a disputed_match notification to the support_admin channel" do
+        described_class.new.perform(record.id, attempt: 10)
+        expect(ActionCable.server).to have_received(:broadcast).with(
+          "support_admin",
+          hash_including(type: "disputed_match", match_id: record.id, reason: "game_not_found")
+        )
       end
     end
   end
@@ -309,7 +317,7 @@ RSpec.describe AutoVerifyMatchJob, type: :job do
     end
 
     context "when attempt == MAX_ERROR_ATTEMPTS (5)" do
-      before { allow(OracleRefundJob).to receive(:perform_later) }
+      before { allow(ActionCable.server).to receive(:broadcast) }
 
       it "does not re-enqueue itself" do
         expect {
@@ -338,9 +346,17 @@ RSpec.describe AutoVerifyMatchJob, type: :job do
         expect(record.reload.dispute_reason).to include("API rate limit exceeded")
       end
 
-      it "enqueues OracleRefundJob" do
+      it "does not enqueue OracleRefundJob" do
+        expect(OracleRefundJob).not_to receive(:perform_later)
         described_class.new.perform(record.id, attempt: 5)
-        expect(OracleRefundJob).to have_received(:perform_later).with(record.id)
+      end
+
+      it "broadcasts a disputed_match notification to the support_admin channel" do
+        described_class.new.perform(record.id, attempt: 5)
+        expect(ActionCable.server).to have_received(:broadcast).with(
+          "support_admin",
+          hash_including(type: "disputed_match", match_id: record.id, reason: "api_error")
+        )
       end
     end
 
@@ -354,7 +370,7 @@ RSpec.describe AutoVerifyMatchJob, type: :job do
         }
       end
 
-      before { allow(OracleRefundJob).to receive(:perform_later) }
+      before { allow(ActionCable.server).to receive(:broadcast) }
 
       it "falls back to 'Unknown API error' as the error message" do
         described_class.new.perform(record.id, attempt: 5)

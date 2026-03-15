@@ -19,8 +19,10 @@ RSpec.describe GameStatSerializer do
 
   describe "#as_json" do
     context "with a normal stat record" do
-      let(:stat) { build_stat(wins: 8, losses: 3, draws: 1, total: 12) }
       subject(:result) { described_class.new(stat).as_json }
+
+      let(:stat) { build_stat(wins: 8, losses: 3, draws: 1, total: 12) }
+
 
       it "includes all expected keys" do
         expect(result.keys).to contain_exactly(
@@ -91,7 +93,7 @@ RSpec.describe GameStatSerializer do
     let(:stat2) { build_stat(wins: 3, losses: 5, draws: 1, total: 9, game_name: "Royale") }
 
     it "returns an array of serialized stat hashes" do
-      result = described_class.many([stat1, stat2])
+      result = described_class.many([ stat1, stat2 ])
       expect(result.map { |h| h[:game_name] }).to contain_exactly("Chess", "Royale")
     end
 

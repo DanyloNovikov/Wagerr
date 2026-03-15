@@ -85,7 +85,7 @@ ActiveAdmin.register_page "Treasury" do
   content title: "Treasury" do
     escrow_address = Chain.current_escrow_contract_address
     oracle_address = Chain.current_oracle_wallet_address
-    tokens = Token.active.ordered
+    tokens = Token.where(chain: Chain.current).active.ordered
 
     balances = {}
     read_error = nil
@@ -280,8 +280,8 @@ ActiveAdmin.register_page "Treasury" do
           div(class: "tz-token-total") { text_node total_val.to_s }
           div(class: "tz-token-lbl") { text_node "Total Balance" }
           div(class: "tz-bar", "aria-hidden": "true") do
-            div(class: "tz-bar-fill", style: "width: #{escrow_pct}%; background: #{tc[:border]}; opacity: 0.7;") {}
-            div(class: "tz-bar-fill", style: "width: #{oracle_pct}%; background: #{tc[:text]}; opacity: 0.4;") {}
+            div(class: "tz-bar-fill", style: "width: #{escrow_pct}%; background: #{tc[:border]}; opacity: 0.7;") { }
+            div(class: "tz-bar-fill", style: "width: #{oracle_pct}%; background: #{tc[:text]}; opacity: 0.4;") { }
           end
           div class: "tz-token-rows" do
             [ [ "Escrow", escrow_val ], [ "Oracle", oracle_val ] ].each do |lbl, val|
@@ -322,7 +322,7 @@ ActiveAdmin.register_page "Treasury" do
             end
           end
 
-          div(class: "tz-divider") {}
+          div(class: "tz-divider") { }
 
           # Right: Commission
           div do
@@ -364,7 +364,7 @@ ActiveAdmin.register_page "Treasury" do
                 when "failed" then "#ef4444"
                 else "#d97706"
                 end
-                span(class: "tz-dot", style: "background: #{color};") {}
+                span(class: "tz-dot", style: "background: #{color};") { }
                 span(class: "tz-txrow-text") { text_node "Match ##{tx.match_id} — #{tx.action}" }
               end
               span(class: "tz-txrow-time") { text_node time_ago_in_words(tx.created_at) + " ago" }

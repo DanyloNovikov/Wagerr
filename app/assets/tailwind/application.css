@@ -106,6 +106,7 @@ input[type="number"] {
     background: var(--gradient-purple);
     border-radius: var(--radius-md);
     box-shadow: 0 2px 12px rgba(139, 92, 246, 0.25);
+    min-height: 44px;
   }
 
   .btn-primary:hover {
@@ -120,6 +121,7 @@ input[type="number"] {
     background: var(--bg-active);
     border: 1px solid rgba(139, 92, 246, 0.2);
     border-radius: var(--radius-md);
+    min-height: 44px;
   }
 
   .btn-secondary:hover {
@@ -133,6 +135,7 @@ input[type="number"] {
            transition-colors duration-200;
     background: var(--red);
     border-radius: var(--radius-md);
+    min-height: 44px;
   }
 
   .btn-danger:hover {
@@ -146,6 +149,7 @@ input[type="number"] {
     color: var(--purple-light);
     background: transparent;
     border-radius: var(--radius-md);
+    min-height: 44px;
   }
 
   .btn-ghost:hover {
@@ -193,6 +197,17 @@ input[type="number"] {
     border-radius: var(--radius-md);
   }
 
+  /* ============ FOOTER ============ */
+
+  .footer-link {
+    @apply text-xs no-underline transition-colors duration-200;
+    color: var(--text-faint);
+  }
+
+  .footer-link:hover {
+    color: var(--purple-light);
+  }
+
   /* ============ NAVBAR ============ */
 
   .nav-link {
@@ -202,6 +217,45 @@ input[type="number"] {
 
   .nav-link:hover {
     color: white;
+  }
+
+  /* Mobile nav drawer links */
+  .mobile-nav-link {
+    @apply block px-3 py-3 text-base font-medium no-underline rounded-[var(--radius-md)] transition-colors duration-150;
+    color: var(--text-normal);
+    border-bottom: 1px solid rgba(139, 92, 246, 0.06);
+  }
+
+  .mobile-nav-link:last-child {
+    border-bottom: none;
+  }
+
+  .mobile-nav-link:hover {
+    color: white;
+    background: rgba(139, 92, 246, 0.08);
+  }
+
+  /* Mobile drawer open/close animation */
+  .mobile-menu--hidden {
+    display: none;
+    opacity: 0;
+    transform: translateY(-8px);
+  }
+
+  .mobile-menu--visible {
+    display: block;
+    animation: mobileMenuOpen 0.18s ease-out forwards;
+  }
+
+  @keyframes mobileMenuOpen {
+    from {
+      opacity: 0;
+      transform: translateY(-8px);
+    }
+    to {
+      opacity: 1;
+      transform: translateY(0);
+    }
   }
 
   /* ============ FORM CONTROLS ============ */
@@ -574,6 +628,128 @@ input[type="number"] {
     75% { transform: translate(20px, -15px); opacity: 0.5; }
   }
 
+  /* ============ HERO STATS STRIP ============ */
+
+  .hero-stats-strip {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-wrap: wrap;
+    gap: 0.5rem 0.75rem;
+  }
+
+  .hero-stats-item {
+    display: inline-flex;
+    align-items: baseline;
+    gap: 0.35rem;
+    font-size: 0.75rem;
+    color: var(--text-faint);
+  }
+
+  .hero-stats-number {
+    font-size: 0.8125rem;
+    font-weight: 600;
+    color: var(--purple-light);
+  }
+
+  .hero-stats-label {
+    font-size: 0.75rem;
+    color: var(--text-faint);
+  }
+
+  .hero-stats-divider {
+    font-size: 0.75rem;
+    color: var(--text-faint);
+    opacity: 0.4;
+    user-select: none;
+  }
+
+  /* ============ HOW IT WORKS — STEP GRID ============ */
+
+  .step-grid {
+    display: grid;
+    grid-template-columns: 1fr;
+    gap: 1rem;
+  }
+
+  @media (min-width: 640px) {
+    .step-grid {
+      grid-template-columns: repeat(2, 1fr);
+    }
+  }
+
+  @media (min-width: 1024px) {
+    .step-grid {
+      grid-template-columns: repeat(4, 1fr);
+    }
+  }
+
+  /* Step connector arrow — appears after each card except the last on desktop */
+  .step-card {
+    position: relative;
+  }
+
+  /* Desktop: right-pointing arrow connector */
+  @media (min-width: 1024px) {
+    .step-card:not(:last-child)::after {
+      content: "";
+      position: absolute;
+      top: 50%;
+      right: -0.625rem;
+      transform: translateY(-50%);
+      width: 1.25rem;
+      height: 2px;
+      background: linear-gradient(90deg, rgba(139, 92, 246, 0.35), rgba(139, 92, 246, 0.1));
+      z-index: 1;
+    }
+
+    .step-card:not(:last-child)::before {
+      content: "";
+      position: absolute;
+      top: 50%;
+      right: -0.875rem;
+      transform: translateY(-50%) rotate(45deg);
+      width: 6px;
+      height: 6px;
+      border-top: 2px solid rgba(139, 92, 246, 0.35);
+      border-right: 2px solid rgba(139, 92, 246, 0.35);
+      z-index: 1;
+    }
+  }
+
+  /* Mobile / 2-col: vertical down-arrow between cards in the same column */
+  @media (max-width: 1023px) {
+    .step-card:not(:last-child)::after {
+      content: "";
+      position: absolute;
+      bottom: -0.625rem;
+      left: 50%;
+      transform: translateX(-50%);
+      width: 2px;
+      height: 1.25rem;
+      background: linear-gradient(180deg, rgba(139, 92, 246, 0.35), rgba(139, 92, 246, 0.1));
+      z-index: 1;
+    }
+  }
+
+  /* Step number circle */
+  .step-number-circle {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 1.75rem;
+    height: 1.75rem;
+    border-radius: 50%;
+    flex-shrink: 0;
+    font-size: 0.75rem;
+    font-weight: 700;
+    line-height: 1;
+    color: var(--purple-light);
+    background: var(--purple-muted);
+    border: 1.5px solid rgba(139, 92, 246, 0.35);
+    box-shadow: 0 0 8px rgba(139, 92, 246, 0.15);
+  }
+
   /* ============ ANIMATIONS ============ */
 
   @keyframes shake {
@@ -870,23 +1046,41 @@ input[type="number"] {
   .tournament-round {
     display: flex;
     flex-direction: column;
-    min-width: 200px;
+    min-width: 160px;
+  }
+
+  @media (min-width: 640px) {
+    .tournament-round {
+      min-width: 200px;
+    }
   }
 
   /* Connector line between bracket rounds */
   .bracket-connector {
-    width: 32px;
+    width: 24px;
     height: 2px;
     background: rgba(139, 92, 246, 0.2);
     flex-shrink: 0;
     align-self: center;
   }
 
+  @media (min-width: 640px) {
+    .bracket-connector {
+      width: 32px;
+    }
+  }
+
   /* Match slot card inside the bracket */
   .tournament-slot {
-    min-width: 192px;
+    min-width: 152px;
     flex-shrink: 0;
     transition: border-color 0.2s ease;
+  }
+
+  @media (min-width: 640px) {
+    .tournament-slot {
+      min-width: 192px;
+    }
   }
 
   .tournament-slot:hover {
@@ -902,12 +1096,19 @@ input[type="number"] {
     inset: 0;
     z-index: 9999;
     display: flex;
-    align-items: center;
+    align-items: flex-end;
     justify-content: center;
+    padding: 1rem;
     background: rgba(0, 0, 0, 0.6);
     backdrop-filter: blur(4px);
     -webkit-backdrop-filter: blur(4px);
     animation: confirmFadeIn 0.15s ease-out;
+  }
+
+  @media (min-width: 480px) {
+    .confirm-overlay {
+      align-items: center;
+    }
   }
 
   .confirm-overlay--closing {
@@ -918,8 +1119,8 @@ input[type="number"] {
     background: var(--bg-secondary);
     border: 1px solid rgba(139, 92, 246, 0.15);
     border-radius: var(--radius-lg);
-    padding: 1.5rem;
-    min-width: 320px;
+    padding: 1.25rem;
+    width: 100%;
     max-width: 420px;
     box-shadow: 0 16px 48px rgba(0, 0, 0, 0.4), 0 0 40px rgba(139, 92, 246, 0.08);
     animation: confirmSlideIn 0.15s ease-out;
@@ -938,18 +1139,27 @@ input[type="number"] {
 
   .confirm-modal-actions {
     display: flex;
-    justify-content: flex-end;
     gap: 0.625rem;
   }
 
   .confirm-modal-btn {
-    padding: 0.5rem 1.125rem;
+    flex: 1;
+    padding: 0.625rem 1.125rem;
     border-radius: var(--radius-md);
-    font-size: 0.8125rem;
+    font-size: 0.875rem;
     font-weight: 600;
     cursor: pointer;
     transition: all 0.15s ease;
     border: none;
+  }
+
+  @media (min-width: 480px) {
+    .confirm-modal-actions {
+      justify-content: flex-end;
+    }
+    .confirm-modal-btn {
+      flex: none;
+    }
   }
 
   .confirm-modal-btn:focus-visible {
@@ -1116,11 +1326,18 @@ input[type="number"] {
     flex-direction: column;
     gap: 0.5rem;
     padding: 1rem 1.25rem;
-    min-height: 200px;
-    max-height: 420px;
+    min-height: 160px;
+    max-height: 50vh;
     overflow-y: auto;
     scrollbar-width: thin;
     scrollbar-color: rgba(139, 92, 246, 0.2) transparent;
+  }
+
+  @media (min-width: 640px) {
+    .support-messages {
+      min-height: 200px;
+      max-height: 420px;
+    }
   }
 
   .support-messages::-webkit-scrollbar { width: 6px; }
@@ -1131,13 +1348,19 @@ input[type="number"] {
   }
 
   .support-msg {
-    max-width: 75%;
+    max-width: 85%;
     padding: 0.625rem 0.875rem;
     border-radius: 16px;
     font-size: 0.875rem;
     line-height: 1.45;
     position: relative;
     animation: supportMsgIn 0.2s ease-out;
+  }
+
+  @media (min-width: 640px) {
+    .support-msg {
+      max-width: 75%;
+    }
   }
 
   @keyframes supportMsgIn {
@@ -1230,6 +1453,7 @@ input[type="number"] {
 
   .support-send-btn {
     padding: 0.625rem 1.25rem;
+    min-height: 44px;
     border-radius: var(--radius-lg);
     background: var(--gradient-purple);
     color: #fff;
@@ -1296,5 +1520,43 @@ input[type="number"] {
 
   .admin-reply-submit:hover {
     background: #4527a0;
+  }
+
+  /* ============ BRACKET SCROLL HINT ============ */
+
+  /* Fade-out right edge on the overflow-x-auto bracket container */
+  .bracket-scroll-hint {
+    position: relative;
+  }
+
+  .bracket-scroll-hint::after {
+    content: "";
+    position: absolute;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    width: 40px;
+    background: linear-gradient(to right, transparent, rgba(15, 13, 21, 0.7));
+    pointer-events: none;
+    border-radius: 0 var(--radius-lg) var(--radius-lg) 0;
+  }
+
+  @media (min-width: 640px) {
+    .bracket-scroll-hint::after {
+      display: none;
+    }
+  }
+
+  /* ============ REDUCED MOTION ============ */
+
+  @media (prefers-reduced-motion: reduce) {
+    .hero-orb,
+    .hero-particle,
+    .hero-activity-col-1,
+    .hero-activity-col-2,
+    .hero-activity-col-3,
+    .lobby-streak {
+      animation: none !important;
+    }
   }
 }

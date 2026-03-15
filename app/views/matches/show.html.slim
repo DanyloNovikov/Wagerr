@@ -1,3 +1,7 @@
+- content_for :title, "#{@match.game.name} Match — #{@match.wager_display}"
+- content_for :description, "#{@match.game.name} 1v1 wager match for #{@match.wager_display}. Status: #{@match.status.humanize}."
+- content_for :og_type, "article"
+
 = turbo_stream_from "match_#{@match.id}"
 
 .max-w-3xl.mx-auto.px-4.py-8

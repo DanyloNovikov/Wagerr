@@ -162,6 +162,32 @@ Key findings fixed:
 - **DB: partial unique index on `invite_code`** — `WHERE invite_code IS NOT NULL` is correct and efficient; NULL rows don't compete.
 - **Serializer: `invite_code` exposed to all callers** — `MatchSerializer` returns `invite_code` unconditionally. For opponents who haven't joined yet this is fine (they need it to join); post-match the code is inert. Acceptable risk, monitor if feature expands.
 
+## Full Codebase Audit (2026-03-13)
+
+### RuboCop
+- After `rubocop -A`: 200 offenses auto-corrected, 50 remaining — ALL in spec files only. Zero app/lib offenses.
+- Remaining spec offenses: `RSpec/ContextWording` (context blocks don't start with when/with/without), `RSpec/IndexedLet` (let(:p1), let(:p2) etc.), `RSpec/LeadingSubject`, `RSpec/EmptyLineAfterFinalLet`, `RSpec/VerifiedDoubles`, `RSpec/IdenticalEqualityAssertion`.
+- Plugin migration warnings persist: `require:` should be `plugins:` for rubocop-performance, rubocop-rspec, rubocop-factory_bot.
+
+### New Code Smells Found (not previously audited)
+- **MEDIUM: `OracleRefundJob` lacks idempotency guard** — `OracleSettlementJob` checks `OracleTransaction.where(action: "settle_winner", status: %w[pending confirmed]).exists?` before creating. `OracleRefundJob` has no equivalent guard — duplicate enqueue (e.g., from `StandardError` retry + manual re-enqueue) creates duplicate OracleTransaction refund records.
+- **MEDIUM: `MatchesController#surrender` — no `with_lock`** — concurrent double-submit of surrender both pass the `matched?` guard before `forfeit!`, causing one to raise `AASM::InvalidTransition`. Should wrap the transaction block with `@match.with_lock`.
+- **LOW: `User#admin?` queries credentials on every call** — `Rails.application.credentials.dig(:admin, :addresses)` is called in a hot path (every admin check). Should memoize or use a constant.
+- **LOW: `total_wagered_wei` and `total_won_wei` columns on `User` are never written** — only displayed in admin. No service or job updates them when matches settle. Dead columns or unimplemented feature.
+- **LOW: `|| false` still present in `MatchesController#create` (line 84) and `TournamentsController#create` (line 86)** — `ActiveModel::Type::Boolean.new.cast(params[:private])` returns nil/false; `|| false` is noise. Still unfixed from previous audits.
+- **LOW: `Token#logo_url` regex validation uses `\Ahttps?:\/\//i` without `\z` anchor** — Brakeman flags this. URL like `https://evil.com/pwn\nhttp://real.com` passes. Fix: add `\z` or use URI.parse validation.
+- **LOW: `InviteCodeGenerator#generate_unique` is not cross-table** — `Match.generate_unique_invite_code` and `Tournament.generate_unique_invite_code` both call `InviteCodeGenerator.generate_unique(self)` which checks uniqueness within that model's table only. Same code can be assigned to both a Match and a Tournament. Low risk (invite_code routes are model-specific) but worth noting.
+- **LOW: `Tournaments::Creator` hard-codes `commission_rate: 3.5`** — magic number, not derived from configuration. Should be a constant or admin-configurable setting.
+- **LOW: `TournamentSerializer#participants_count` fires a COUNT query per serialized tournament** — `@record.participants_count` calls `tournament_participants.count` even when the association is loaded. Should guard with `association(:tournament_participants).loaded?`.
+- **LOW: `AdvancementEngine#advance_winner!` updates `current_round` to the completed round number** — `@tournament.update!(current_round: current_round)` sets it to the round just finished, not the round being started. This means `current_round` always lags by 1 from what a player would expect ("currently in round X"). Intentional naming ambiguity.
+- **INFO: `UserSerializer#full` — `user_game_settings.includes(:game)` fires a new query even when called inside an already-loaded context** — safe but not optimal if called in a batch context.
+- **INFO: `BracketGenerator` seeds participants inside the transaction** — already noted and confirmed correct (seed assignment is inside the transaction). The earlier concern was stale.
+
+### Brakeman (2026-03-13)
+- 3 HIGH Command Injection: contract_reader.rb:55, token_transfer.rb:40, transaction_sender.rb:50. Unchanged.
+- 1 MEDIUM Format Validation: token.rb:30 (logo_url regex missing `\z` anchor). Unchanged.
+- No new warnings from any feature audited in this session.
+
 ## Treasury / SCSS Audit (2026-03-05)
 
 ### Fixes Applied to `app/admin/treasury.rb`

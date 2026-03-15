@@ -8,9 +8,11 @@ class Starknet::TransactionSender
   def initialize
     @rpc_url = Chain.current_rpc_url
     @escrow_address = Chain.current_escrow_contract_address
+    @private_key = Rails.application.credentials.dig(:starknet, :oracle_private_key)
 
     raise TransactionError, "No RPC URL configured" unless @rpc_url
     raise TransactionError, "No escrow contract address configured" unless @escrow_address
+    raise TransactionError, "No oracle private key configured" unless @private_key
     raise TransactionError, "starkli not found at #{Starknet::Constants::STARKLI_PATH}" unless File.exist?(Starknet::Constants::STARKLI_PATH)
     raise TransactionError, "Account file not found at #{Starknet::Constants::ACCOUNT_PATH}" unless File.exist?(Starknet::Constants::ACCOUNT_PATH)
 
@@ -24,38 +26,44 @@ class Starknet::TransactionSender
     invoke("settle", [ match_id.to_s, winner_address ])
   end
 
-  def refund_match(match_id:)
-    invoke("refund", [ match_id.to_s ])
+  def refund_match(match_id:, player_addresses:)
+    player_addresses.each { |addr| Starknet::Validations.validate_address!(addr, "player_address", error_class: TransactionError) }
+
+    # Cairo Span<ContractAddress> serialization: length followed by elements
+    calldata = [ match_id.to_s, player_addresses.length.to_s, *player_addresses ]
+    invoke("refund", calldata)
   end
 
   private
 
   def invoke(function, calldata)
-    keystore_password = Rails.application.credentials.dig(:oracle, :keystore_password) || ""
-
     cmd = [
       Starknet::Constants::STARKLI_PATH, "invoke",
       @escrow_address,
       function,
       *calldata,
       "--account", Starknet::Constants::ACCOUNT_PATH,
+      "--private-key", @private_key,
       "--rpc", @rpc_url,
       "--watch"
     ]
 
     Rails.logger.info("[Starknet] Invoking: #{function} with calldata #{calldata}")
 
-    stdout, stderr, status = Open3.capture3(
-      { "STARKNET_KEYSTORE_PASSWORD" => keystore_password },
-      *cmd
-    )
+    stdout, stderr, status = Open3.capture3(*cmd)
+
+    Rails.logger.info("[Starknet] stdout: #{stdout.strip}") if stdout.present?
+    Rails.logger.info("[Starknet] stderr: #{stderr.strip}") if stderr.present?
 
     unless status.success?
       Rails.logger.error("[Starknet] starkli invoke failed: #{stderr}")
       raise TransactionError, "starkli invoke failed: #{stderr.truncate(500)}"
     end
 
-    tx_hash = stdout.strip.match(/0x[0-9a-f]+/i)&.to_s
+    # starkli may output tx hash in stdout or stderr
+    combined = "#{stdout}\n#{stderr}"
+    tx_hash = combined.match(/(?:Invoke transaction|Transaction hash|0x[0-9a-f]{50,})/i)
+    tx_hash = combined.scan(/0x[0-9a-f]{50,}/i).last
     Rails.logger.info("[Starknet] Transaction submitted: #{tx_hash}")
 
     tx_hash

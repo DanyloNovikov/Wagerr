@@ -10,5 +10,9 @@ FactoryBot.define do
     trait :challenger do
       role { "challenger" }
     end
+
+    trait :deposited do
+      deposited { true }
+    end
   end
 end

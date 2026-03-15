@@ -1,0 +1,18 @@
+section class="py-20 relative"
+  div class="absolute inset-0 pointer-events-none" style="background:linear-gradient(180deg, rgba(139,92,246,0.03), transparent)"
+  .max-w-6xl.mx-auto.px-4.relative
+    .flex.items-center.justify-between.mb-8
+      div
+        span.section-label Compete
+        h2.section-title Open Tournaments
+      = link_to tournaments_path, class: "btn-ghost px-3 py-1.5 text-sm" do
+        | View all &rarr;
+    - if tournaments.any?
+      .grid.grid-cols-1.sm:grid-cols-2.lg:grid-cols-3.gap-3
+        - tournaments.each do |tournament|
+          = render "tournaments/tournament_card", tournament: tournament
+    - else
+      .text-center.py-12
+        p class="text-sm mb-4" style="color:var(--text-faint)" No tournaments open yet.
+        = link_to create_tournament_path, class: "btn-ghost px-5 py-2 text-sm" do
+          | Create one &rarr;

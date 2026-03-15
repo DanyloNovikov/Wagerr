@@ -1,0 +1,12 @@
+/ Parameters: icon (HTML entity string), text (String),
+/             text_size (String, default "text-sm"),
+/             mb (String, default "mb-4")
+- _icon      = local_assigns.fetch(:icon)
+- _text      = local_assigns.fetch(:text)
+- _text_size = local_assigns.fetch(:text_size, "text-sm")
+- _mb        = local_assigns.fetch(:mb, "mb-4")
+
+div class="flex items-center gap-2 #{_mb}"
+  span aria-hidden="true" style="font-size:16px"
+    == _icon
+  span class="#{_text_size} font-bold uppercase tracking-wider" style="color:var(--purple-light)" = _text

@@ -1,0 +1,28 @@
+/ Shared partial: auth gate pattern for create-* pages
+/ Parameters:
+/   page_title       — e.g. "Create Match"
+/   page_description — e.g. "Set up a new wagered match and wait for an opponent"
+/   connect_hint     — e.g. "You need to connect a Starknet wallet to create a match"
+/   form_partial     — e.g. "pages/create_match_form"
+- page_title       = local_assigns.fetch(:page_title)
+- page_description = local_assigns.fetch(:page_description)
+- connect_hint     = local_assigns.fetch(:connect_hint)
+- form_partial     = local_assigns.fetch(:form_partial)
+
+.max-w-xl.mx-auto.px-4.py-8 data-controller="auth-gate"
+  .mb-6
+    h1 class="text-xl font-bold" style="color:var(--text-normal)" = page_title
+    p class="text-sm mt-1" style="color:var(--text-muted)" = page_description
+
+  / Not authenticated — connect wallet prompt
+  div data-auth-gate-target="unauthenticated"
+    .surface.p-10.text-center
+      div.text-4xl.mb-4 aria-hidden="true" &#128274;
+      h3 class="text-base font-semibold mb-2" style="color:var(--text-secondary)" Connect your wallet
+      p class="text-sm mb-6" style="color:var(--text-muted)" = connect_hint
+      button class="btn-primary px-6 py-2.5 text-sm" data-action="auth-gate#connectWallet"
+        | Connect Wallet
+
+  / Authenticated — show form
+  div.hidden data-auth-gate-target="authenticated"
+    = render form_partial

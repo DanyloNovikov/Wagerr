@@ -1,11 +1,14 @@
 doctype html
-html.h-full
+html.h-full lang="en"
   head
-    title = content_for(:title) || "StarkZeal"
+    meta charset="utf-8"
+    title = page_title
     meta name="viewport" content="width=device-width,initial-scale=1"
+    = meta_tags
     meta name="apple-mobile-web-app-capable" content="yes"
     meta name="application-name" content="StarkZeal"
     meta name="mobile-web-app-capable" content="yes"
+    meta name="theme-color" content="#0a0a1a"
     meta name="starknet-chain-id" content=(Chain.current_chain_id)
     meta name="escrow-contract-address" content=(Chain.current_escrow_contract_address || "")
     = csrf_meta_tags

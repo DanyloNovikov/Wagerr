@@ -57,9 +57,11 @@ RSpec.describe TokenAmountFormatter do
       end
 
       it "does not strip trailing zeros when strip_trailing_zeros: false" do
-        # Ruby's Float#to_s already normalizes, so 1.5 stays 1.5
-        result = described_class.display(1_500_000_000_000_000_000, symbol: "ETH", strip_trailing_zeros: false)
-        expect(result).to eq("1.5 ETH")
+        # 1_000_000_000_000_000_000 wei = 1.0 ETH.
+        # BigDecimal("1.0").to_s("F") => "1.0", so the decimal point and zero are preserved.
+        # With strip_trailing_zeros: true the output is "1 ETH" (zero and dot removed).
+        result = described_class.display(1_000_000_000_000_000_000, symbol: "ETH", strip_trailing_zeros: false)
+        expect(result).to eq("1.0 ETH")
       end
 
       it "does not append a trailing decimal point after stripping" do
