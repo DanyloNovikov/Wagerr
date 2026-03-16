@@ -38,6 +38,10 @@ gem "solid_queue"
 gem "solid_cable"
 gem "rack-attack"
 
+# ── Monitoring ──
+gem "sentry-ruby"
+gem "sentry-rails"
+
 # ── Deployment ──
 gem "kamal", require: false
 gem "thruster", require: false
