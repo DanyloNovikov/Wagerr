@@ -27,7 +27,7 @@ namespace :starknet do
       "starkli", "declare",
       sierra.to_s,
       "--casm-file", casm.to_s,
-      "--rpc", rpc_url,
+      "--rpc", starknet_rpc_url,
       "--account", account_file,
       "--keystore", keystore_file
     ]
@@ -68,7 +68,7 @@ namespace :starknet do
       "starkli", "deploy",
       class_hash,
       owner, oracle, treasury, commission,
-      "--rpc", rpc_url,
+      "--rpc", starknet_rpc_url,
       "--account", account_file,
       "--keystore", keystore_file
     ]
@@ -101,7 +101,7 @@ namespace :starknet do
     cmd = [
       "starkli", "invoke",
       contract, "add_allowed_token", token,
-      "--rpc", rpc_url,
+      "--rpc", starknet_rpc_url,
       "--account", account_file,
       "--keystore", keystore_file
     ]
@@ -129,7 +129,7 @@ namespace :starknet do
     declare_output = run_cmd([
       "starkli", "declare", sierra.to_s,
       "--casm-file", casm.to_s,
-      "--rpc", rpc_url,
+      "--rpc", starknet_rpc_url,
       "--account", account_file,
       "--keystore", keystore_file
     ])
@@ -147,7 +147,7 @@ namespace :starknet do
     deploy_output = run_cmd([
       "starkli", "deploy", class_hash,
       owner, oracle, treasury, commission,
-      "--rpc", rpc_url,
+      "--rpc", starknet_rpc_url,
       "--account", account_file,
       "--keystore", keystore_file
     ])
@@ -161,7 +161,7 @@ namespace :starknet do
       run_cmd([
         "starkli", "invoke",
         contract_address, "add_allowed_token", token.contract_address,
-        "--rpc", rpc_url,
+        "--rpc", starknet_rpc_url,
         "--account", account_file,
         "--keystore", keystore_file
       ])
@@ -184,12 +184,12 @@ namespace :starknet do
     puts "Checking escrow contract #{contract}..."
 
     %w[get_oracle get_commission_bps get_treasury].each do |fn|
-      output = `starkli call #{contract} #{fn} --rpc #{rpc_url} 2>&1`.strip
+      output = `starkli call #{contract} #{fn} --rpc #{starknet_rpc_url} 2>&1`.strip
       puts "  #{fn}: #{output}"
     end
 
     Token.available.each do |token|
-      output = `starkli call #{contract} is_token_allowed #{token.contract_address} --rpc #{rpc_url} 2>&1`.strip
+      output = `starkli call #{contract} is_token_allowed #{token.contract_address} --rpc #{starknet_rpc_url} 2>&1`.strip
       puts "  #{token.code} allowed: #{output}"
     end
   end
@@ -200,8 +200,8 @@ namespace :starknet do
     Chain.current_network
   end
 
-  def rpc_url
-    Chain.current_rpc_url || abort("No RPC URL configured. Set it in Chain (admin) or credentials[:starknet][:rpc_url].")
+  def starknet_rpc_url
+    Chain.current_rpc_url || raise("No RPC URL configured. Set it in Chain (admin) or credentials[:starknet][:rpc_url].")
   end
 
   def account_file

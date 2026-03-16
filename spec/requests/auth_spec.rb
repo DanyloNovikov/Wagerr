@@ -34,7 +34,7 @@ RSpec.describe "Auth", type: :request do
 
     it "returns 422 when address is blank" do
       post auth_nonce_path, params: { starknet_address: "" }, as: :json
-      expect(response).to have_http_status(:unprocessable_entity)
+      expect(response).to have_http_status(:unprocessable_content)
     end
   end
 

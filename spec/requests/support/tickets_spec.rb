@@ -165,7 +165,7 @@ RSpec.describe "Support::Tickets", type: :request do
 
       it "returns 422 unprocessable entity" do
         post support_ticket_path, params: valid_params, headers: auth_headers, as: :json
-        expect(response).to have_http_status(:unprocessable_entity)
+        expect(response).to have_http_status(:unprocessable_content)
       end
 
       it "returns an errors hash in the response body" do
@@ -180,7 +180,7 @@ RSpec.describe "Support::Tickets", type: :request do
         post support_ticket_path,
           params: { subject: "", body: "Some body." },
           headers: auth_headers, as: :json
-        expect(response).to have_http_status(:unprocessable_entity)
+        expect(response).to have_http_status(:unprocessable_content)
       end
 
       it "returns a subject error" do
@@ -197,7 +197,7 @@ RSpec.describe "Support::Tickets", type: :request do
         post support_ticket_path,
           params: { subject: "Hi", body: "Some body." },
           headers: auth_headers, as: :json
-        expect(response).to have_http_status(:unprocessable_entity)
+        expect(response).to have_http_status(:unprocessable_content)
       end
     end
 
@@ -206,7 +206,7 @@ RSpec.describe "Support::Tickets", type: :request do
         post support_ticket_path,
           params: { subject: "Help please", body: "Something wrong.", match_id: 999_999 },
           headers: auth_headers, as: :json
-        expect(response).to have_http_status(:unprocessable_entity)
+        expect(response).to have_http_status(:unprocessable_content)
       end
     end
 
@@ -215,7 +215,7 @@ RSpec.describe "Support::Tickets", type: :request do
         post support_ticket_path,
           params: { subject: "No body ticket", body: "" },
           headers: auth_headers, as: :json
-        expect(response).to have_http_status(:unprocessable_entity)
+        expect(response).to have_http_status(:unprocessable_content)
       end
     end
   end
@@ -284,7 +284,7 @@ RSpec.describe "Support::Tickets", type: :request do
 
       it "returns 422 unprocessable entity" do
         post close_support_ticket_path, params: { id: ticket.id }, headers: auth_headers, as: :json
-        expect(response).to have_http_status(:unprocessable_entity)
+        expect(response).to have_http_status(:unprocessable_content)
       end
     end
 
@@ -353,7 +353,7 @@ RSpec.describe "Support::Tickets", type: :request do
 
       it "returns 422 unprocessable entity" do
         post reopen_support_ticket_path, params: { id: ticket.id }, headers: auth_headers, as: :json
-        expect(response).to have_http_status(:unprocessable_entity)
+        expect(response).to have_http_status(:unprocessable_content)
       end
     end
 

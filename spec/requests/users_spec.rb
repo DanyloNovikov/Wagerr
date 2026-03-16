@@ -109,7 +109,7 @@ RSpec.describe "Users", type: :request do
           headers: auth_headers_for(user),
           as: :json
 
-        expect(response).to have_http_status(:unprocessable_entity)
+        expect(response).to have_http_status(:unprocessable_content)
       end
 
       it "returns 422 for a nickname that is too long" do
@@ -118,7 +118,7 @@ RSpec.describe "Users", type: :request do
           headers: auth_headers_for(user),
           as: :json
 
-        expect(response).to have_http_status(:unprocessable_entity)
+        expect(response).to have_http_status(:unprocessable_content)
       end
 
       it "allows clearing the nickname with a blank string" do
