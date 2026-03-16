@@ -25,6 +25,9 @@ class Ability
     # Read-only access to operational resources
     can :read, [ Match, User, Tournament, Verification, OracleTransaction ]
 
-    # No access to: Treasury (page), Game, Token, Provider, Chain, AdminUser
+    # Feature flags — read-only for support (super_admin already gets :manage, :all)
+    can :read, FeatureFlag
+
+    # No access to: Treasury (page), Game, Token, Provider, Chain, AdminUser, FeatureFlag management
   end
 end

@@ -103,6 +103,10 @@ RSpec.describe Ability, type: :model do
     it "can resolve_dispute on Match" do
       expect(ability.can?(:resolve_dispute, Match)).to be true
     end
+
+    it "can manage FeatureFlag" do
+      expect(ability.can?(:manage, FeatureFlag)).to be true
+    end
   end
 
 
@@ -140,6 +144,24 @@ RSpec.describe Ability, type: :model do
 
       it "can read OracleTransaction" do
         expect(ability.can?(:read, OracleTransaction)).to be true
+      end
+
+      it "can read FeatureFlag" do
+        expect(ability.can?(:read, FeatureFlag)).to be true
+      end
+    end
+
+    describe "FeatureFlag restrictions" do
+      it "cannot update FeatureFlag" do
+        expect(ability.can?(:update, FeatureFlag)).to be false
+      end
+
+      it "cannot destroy FeatureFlag" do
+        expect(ability.can?(:destroy, FeatureFlag)).to be false
+      end
+
+      it "cannot manage FeatureFlag" do
+        expect(ability.can?(:manage, FeatureFlag)).to be false
       end
     end
 

@@ -1,5 +1,24 @@
 # frozen_string_literal: true
 
+puts "Seeding feature flags..."
+
+feature_flags = [
+  { key: FeatureFlag::MATCH, description: "Allow users to create new 1v1 wager matches", enabled: true },
+  { key: FeatureFlag::TOURNAMENT, description: "Allow users to create new tournaments", enabled: true }
+]
+
+feature_flags.each do |attrs|
+  flag = FeatureFlag.find_or_initialize_by(key: attrs[:key])
+  flag.assign_attributes(description: attrs[:description])
+  # Only set enabled on initial creation — don't overwrite admin toggles on re-seed
+  flag.enabled = attrs[:enabled] if flag.new_record?
+  flag.save!
+  puts "  #{flag.previously_new_record? ? 'Created' : 'Found'}: #{flag.key} (enabled=#{flag.enabled})"
+end
+
+puts "Done! #{FeatureFlag.count} feature flags seeded."
+puts ""
+
 puts "Seeding tokens..."
 
 token_definitions = [
