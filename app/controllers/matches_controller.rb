@@ -9,6 +9,13 @@ class MatchesController < ApplicationController
   skip_forgery_protection only: JSON_ACTIONS
   before_action :authenticate_user_from_token!, only: AUTH_ACTIONS
   before_action :set_match, only: [ :show, :join, :cancel, :confirm_deposit, :surrender ]
+  before_action :check_feature_flag, only: [ :index, :new, :create, :validate ]
+
+  def new
+    @games = Game.active.order(:position, :name)
+    @tokens = Token.available
+    render "pages/create_match"
+  end
 
   def index
     @games = Game.active.order(:position, :name)
@@ -186,4 +193,10 @@ class MatchesController < ApplicationController
     GameApi::PlayerLookup.new(game).fetch_profile(in_game_name)
   end
 
+  def check_feature_flag
+    unless FeatureFlag.enabled?(FeatureFlag::MATCH)
+      @disabled_feature = "Match"
+      return render "pages/feature_disabled", status: :service_unavailable
+    end
+  end
 end

@@ -41,15 +41,33 @@ RSpec.describe "Pages", type: :request do
 
   describe "GET /create-match" do
     it "renders the create match page" do
-      get create_match_path
+      get new_match_path
       expect(response).to have_http_status(:ok)
+    end
+
+    context "when the match feature flag is disabled" do
+      before { create(:feature_flag, :match, :disabled) }
+
+      it "returns 503" do
+        get new_match_path
+        expect(response).to have_http_status(:service_unavailable)
+      end
     end
   end
 
   describe "GET /create-tournament" do
     it "renders the create tournament page" do
-      get create_tournament_path
+      get new_tournament_path
       expect(response).to have_http_status(:ok)
+    end
+
+    context "when the tournament feature flag is disabled" do
+      before { create(:feature_flag, :tournament, :disabled) }
+
+      it "returns 503" do
+        get new_tournament_path
+        expect(response).to have_http_status(:service_unavailable)
+      end
     end
   end
 

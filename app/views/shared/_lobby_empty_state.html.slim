@@ -1,13 +1,15 @@
 / Parameters: emoji (HTML entity string), title (String), description (String),
 /             create_path (String), create_text (String),
+/             show_create (Boolean, optional — defaults to true),
 /             extra_class (String, optional — appended to wrapper classes),
 /             wrapper_data (Hash, optional — data attributes on wrapper div)
-- _emoji       = local_assigns.fetch(:emoji)
-- _title       = local_assigns.fetch(:title)
-- _description = local_assigns.fetch(:description)
-- _create_path = local_assigns.fetch(:create_path)
-- _create_text = local_assigns.fetch(:create_text)
-- _extra_class = local_assigns.fetch(:extra_class, nil)
+- _emoji        = local_assigns.fetch(:emoji)
+- _title        = local_assigns.fetch(:title)
+- _description  = local_assigns.fetch(:description)
+- _create_path  = local_assigns.fetch(:create_path)
+- _create_text  = local_assigns.fetch(:create_text)
+- _show_create  = local_assigns.fetch(:show_create, true)
+- _extra_class  = local_assigns.fetch(:extra_class, nil)
 - _wrapper_data = local_assigns.fetch(:wrapper_data, {})
 - _classes      = "lobby-glass-panel text-center py-20 #{_extra_class}".strip
 
@@ -16,4 +18,8 @@ div class=_classes data=_wrapper_data
     == _emoji
   h3 class="text-base font-semibold mb-2" style="color:var(--text-secondary)" = _title
   p class="text-sm mb-6" style="color:var(--text-muted)" = _description
-  = link_to _create_text, _create_path, class: "btn-primary px-6 py-2.5 text-sm"
+  - if _show_create
+    = link_to _create_text, _create_path, class: "btn-primary px-6 py-2.5 text-sm"
+  - else
+    p class="text-xs mt-2" style="color:var(--text-faint)"
+      | This feature is temporarily disabled by administrators.

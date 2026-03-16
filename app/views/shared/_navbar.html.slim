@@ -9,7 +9,8 @@ nav class="fixed top-0 w-full z-50" style="background:rgba(26,23,38,0.75);backdr
 
         .hidden.md:flex.items-center.gap-0.5
           = link_to "Lobby", lobby_path, class: "nav-link px-3 py-1.5 rounded-[var(--radius-md)]"
-          = link_to "Create Match", create_match_path, class: "nav-link px-3 py-1.5 rounded-[var(--radius-md)]"
+          - if match_enabled?
+            = link_to "Create Match", new_match_path, class: "nav-link px-3 py-1.5 rounded-[var(--radius-md)]"
           = link_to "My Matches", my_matches_path, class: "nav-link px-3 py-1.5 rounded-[var(--radius-md)]"
           = link_to "Tournaments", tournaments_path, class: "nav-link px-3 py-1.5 rounded-[var(--radius-md)]"
           = link_to "Support", support_path, class: "nav-link px-3 py-1.5 rounded-[var(--radius-md)]"
@@ -51,8 +52,9 @@ nav class="fixed top-0 w-full z-50" style="background:rgba(26,23,38,0.75);backdr
     .px-4.py-3.flex.flex-col.gap-1
       = link_to lobby_path, class: "mobile-nav-link", data: { action: "click->mobile-menu#closeOnNavigate" }
         | Lobby
-      = link_to create_match_path, class: "mobile-nav-link", data: { action: "click->mobile-menu#closeOnNavigate" }
-        | Create Match
+      - if match_enabled?
+        = link_to new_match_path, class: "mobile-nav-link", data: { action: "click->mobile-menu#closeOnNavigate" }
+          | Create Match
       = link_to my_matches_path, class: "mobile-nav-link", data: { action: "click->mobile-menu#closeOnNavigate" }
         | My Matches
       = link_to tournaments_path, class: "mobile-nav-link", data: { action: "click->mobile-menu#closeOnNavigate" }

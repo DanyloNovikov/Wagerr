@@ -13,13 +13,13 @@ footer style="background:transparent;border-top:1px solid rgba(139,92,246,0.08)"
         p class="text-xs font-semibold uppercase tracking-wider mb-2.5" style="color:var(--text-muted)" Play
         ul.space-y-1.5
           li = link_to "Lobby", lobby_path, class: "footer-link"
-          li = link_to "Create Match", create_match_path, class: "footer-link"
+          li = link_to "Create Match", new_match_path, class: "footer-link"
           li = link_to "My Matches", my_matches_path, class: "footer-link"
       div
         p class="text-xs font-semibold uppercase tracking-wider mb-2.5" style="color:var(--text-muted)" Compete
         ul.space-y-1.5
           li = link_to "Tournaments", tournaments_path, class: "footer-link"
-          li = link_to "Create", create_tournament_path, class: "footer-link"
+          li = link_to "Create", new_tournament_path, class: "footer-link"
       div
         p class="text-xs font-semibold uppercase tracking-wider mb-2.5" style="color:var(--text-muted)" Help
         ul.space-y-1.5

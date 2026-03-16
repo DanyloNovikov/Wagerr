@@ -8,6 +8,10 @@ class TournamentCreationValidator < BaseValidator
 
   def rules
     [
+      Rules::Custom.new { |_p, e|
+        e[:general] = "Tournament creation is temporarily disabled" if FeatureFlag.disabled?(FeatureFlag::TOURNAMENT)
+      },
+
       Rules::Custom.new { |p, e|
         if p[:user].nil?
           e[:general] = "Authentication required"

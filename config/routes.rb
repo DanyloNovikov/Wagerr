@@ -21,7 +21,7 @@ Rails.application.routes.draw do
   get   "me/game-stats", to: "users#game_stats"
 
   # Matches
-  resources :matches, only: [ :index, :show, :create ] do
+  resources :matches, only: [ :index, :show, :new, :create ] do
     collection do
       post :validate
     end
@@ -37,7 +37,7 @@ Rails.application.routes.draw do
   get "invite/:code", to: "matches#show_by_invite", as: :match_invite
 
   # Tournaments
-  resources :tournaments, only: [ :index, :show, :create ] do
+  resources :tournaments, only: [ :index, :show, :new, :create ] do
     collection do
       post :validate
     end
@@ -68,8 +68,6 @@ Rails.application.routes.draw do
   get "home",         to: "pages#home"
   get "profile",      to: "pages#profile"
   get "my-matches",   to: "pages#my_matches"
-  get "create-match",      to: "pages#create_match"
-  get "create-tournament", to: "pages#create_tournament", as: :create_tournament
 
   # Health check
   get "up" => "rails/health#show", as: :rails_health_check

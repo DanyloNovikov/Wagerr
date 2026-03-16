@@ -22,6 +22,26 @@ RSpec.describe TournamentCreationValidator do
   end
 
   describe "#validate!" do
+    context "when tournament creation is disabled via feature flag" do
+      let!(:flag) { create(:feature_flag, :tournament, :disabled) }
+
+      it "raises ValidationError with a disabled message" do
+        expect { validator.validate!(valid_params) }
+          .to raise_error(BaseValidator::ValidationError) do |err|
+            expect(err.field_errors[:general]).to eq("Tournament creation is temporarily disabled")
+          end
+      end
+
+    end
+
+    context "when tournament creation is enabled via feature flag" do
+      let!(:flag) { create(:feature_flag, :tournament) }
+
+      it "passes normally with valid params" do
+        expect(validator.validate!(valid_params)).to be true
+      end
+    end
+
     context "with fully valid params" do
       it "returns true" do
         expect(validator.validate!(valid_params)).to be true

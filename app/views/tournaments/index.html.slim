@@ -9,8 +9,9 @@
     div
       h1 class="text-xl font-bold" style="color:var(--text-normal)" Tournament Lobby
       p class="text-sm mt-1" style="color:var(--text-muted)" Join a tournament and compete for the prize pool
-    = link_to create_tournament_path, class: "mt-3 sm:mt-0 btn-primary px-5 py-2.5 text-sm" do
-      | + Create Tournament
+    - if tournament_enabled?
+      = link_to new_tournament_path, class: "mt-3 sm:mt-0 btn-primary px-5 py-2.5 text-sm" do
+        | + Create Tournament
 
   / Game Filter
   .flex.items-center.gap-2.mb-6.overflow-x-auto.pb-1
@@ -36,7 +37,8 @@
     emoji: "&#127942;",
     title: "No open tournaments yet",
     description: "Be the first to create one!",
-    create_path: create_tournament_path,
+    create_path: new_tournament_path,
     create_text: "Create Tournament",
+    show_create: tournament_enabled?,
     extra_class: (@tournaments.any? ? "hidden" : nil),
     wrapper_data: { "tournament-lobby-grid-target": "empty" }

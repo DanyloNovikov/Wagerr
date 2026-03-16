@@ -5,6 +5,10 @@ class MatchCreationValidator < BaseValidator
 
   def rules
     [
+      Rules::Custom.new { |_p, e|
+        e[:general] = "Match creation is temporarily disabled" if FeatureFlag.disabled?(FeatureFlag::MATCH)
+      },
+
       Rules::Custom.new { |p, e|
         e[:general] = "Your account is restricted from creating matches" unless p[:user]&.can_create_match?
       },

@@ -172,7 +172,7 @@ RSpec.describe "Tournaments", type: :request do
            params: valid_params.merge(max_participants: 3),
            headers: auth_headers, as: :json
 
-      expect(response).to have_http_status(:unprocessable_entity)
+      expect(response).to have_http_status(:unprocessable_content)
       json = response.parsed_body
       expect(json["errors"]).to be_present
     end
@@ -181,7 +181,7 @@ RSpec.describe "Tournaments", type: :request do
       game.update!(active: false)
       post validate_tournaments_path, params: valid_params, headers: auth_headers, as: :json
 
-      expect(response).to have_http_status(:unprocessable_entity)
+      expect(response).to have_http_status(:unprocessable_content)
     end
   end
 
@@ -261,7 +261,7 @@ RSpec.describe "Tournaments", type: :request do
       user.update!(banned: true)
       post tournaments_path, params: valid_params, headers: auth_headers, as: :json
 
-      expect(response).to have_http_status(:unprocessable_entity)
+      expect(response).to have_http_status(:unprocessable_content)
       json = response.parsed_body
       expect(json["errors"]).to be_present
     end
@@ -270,7 +270,89 @@ RSpec.describe "Tournaments", type: :request do
       game.update!(active: false)
       post tournaments_path, params: valid_params, headers: auth_headers, as: :json
 
-      expect(response).to have_http_status(:unprocessable_entity)
+      expect(response).to have_http_status(:unprocessable_content)
+    end
+  end
+
+  describe "feature flag: tournament creation" do
+    context "when the tournament feature flag is disabled" do
+      before { create(:feature_flag, :tournament, :disabled) }
+
+      it "returns 503 for GET /tournaments/new" do
+        get new_tournament_path
+
+        expect(response).to have_http_status(:service_unavailable)
+      end
+
+      it "renders the feature_disabled template for GET /tournaments/new" do
+        get new_tournament_path
+
+        expect(response.body).to include("Tournament")
+      end
+
+      it "returns 503 for POST /tournaments with auth and valid params" do
+        post tournaments_path,
+             params: {
+               game_slug: game.slug,
+               title: "Blocked Cup",
+               max_participants: 4,
+               entry_fee_wei: "100000000000000000",
+               prize_pool_model: "per_match",
+               currency: "STRK"
+             },
+             headers: auth_headers,
+             as: :json
+
+        expect(response).to have_http_status(:service_unavailable)
+      end
+
+      it "returns 503 for POST /tournaments/validate with auth and valid params" do
+        post validate_tournaments_path,
+             params: {
+               game_slug: game.slug,
+               title: "Blocked Cup",
+               max_participants: 4,
+               entry_fee_wei: "100000000000000000",
+               prize_pool_model: "per_match",
+               currency: "STRK"
+             },
+             headers: auth_headers,
+             as: :json
+
+        expect(response).to have_http_status(:service_unavailable)
+      end
+
+      it "returns 503 for GET /tournaments (index is gated)" do
+        get tournaments_path
+
+        expect(response).to have_http_status(:service_unavailable)
+      end
+
+      it "still returns 200 for GET /tournaments/:id (show is not gated)" do
+        tournament = create(:tournament, game: game)
+
+        get tournament_path(tournament)
+
+        expect(response).to have_http_status(:ok)
+      end
+    end
+
+    context "when the tournament feature flag is enabled" do
+      before { create(:feature_flag, :tournament) }
+
+      it "returns 200 for GET /tournaments/new" do
+        get new_tournament_path
+
+        expect(response).to have_http_status(:ok)
+      end
+    end
+
+    context "when no tournament feature flag record exists (default allow)" do
+      it "returns 200 for GET /tournaments/new" do
+        get new_tournament_path
+
+        expect(response).to have_http_status(:ok)
+      end
     end
   end
 
@@ -309,7 +391,7 @@ RSpec.describe "Tournaments", type: :request do
            params: { in_game_name: "Player#999" },
            headers: auth_headers, as: :json
 
-      expect(response).to have_http_status(:unprocessable_entity)
+      expect(response).to have_http_status(:unprocessable_content)
     end
 
     it "returns 422 when user is already registered" do
@@ -319,7 +401,7 @@ RSpec.describe "Tournaments", type: :request do
            params: { in_game_name: "Player#999" },
            headers: auth_headers, as: :json
 
-      expect(response).to have_http_status(:unprocessable_entity)
+      expect(response).to have_http_status(:unprocessable_content)
       json = response.parsed_body
       expect(json["errors"]).to be_present
     end
@@ -329,7 +411,7 @@ RSpec.describe "Tournaments", type: :request do
            params: { in_game_name: "" },
            headers: auth_headers, as: :json
 
-      expect(response).to have_http_status(:unprocessable_entity)
+      expect(response).to have_http_status(:unprocessable_content)
     end
 
     it "returns 422 when user is banned" do
@@ -338,7 +420,7 @@ RSpec.describe "Tournaments", type: :request do
            params: { in_game_name: "Player#999" },
            headers: auth_headers, as: :json
 
-      expect(response).to have_http_status(:unprocessable_entity)
+      expect(response).to have_http_status(:unprocessable_content)
     end
 
     context "when registration fills the tournament" do
@@ -382,7 +464,7 @@ RSpec.describe "Tournaments", type: :request do
       post cancel_tournament_path(tournament),
            headers: auth_headers_for(other_user), as: :json
 
-      expect(response).to have_http_status(:unprocessable_entity)
+      expect(response).to have_http_status(:unprocessable_content)
       json = response.parsed_body
       expect(json["errors"]).to be_present
     end
@@ -391,7 +473,7 @@ RSpec.describe "Tournaments", type: :request do
       in_progress = create(:tournament, :in_progress, game: game, creator: user)
       post cancel_tournament_path(in_progress), headers: auth_headers, as: :json
 
-      expect(response).to have_http_status(:unprocessable_entity)
+      expect(response).to have_http_status(:unprocessable_content)
     end
 
     it "returns 404 for a nonexistent tournament (JSON request)" do

@@ -288,7 +288,7 @@ RSpec.describe "Matches", type: :request do
       it "returns 422 with an error" do
         post cancel_match_path(match), headers: auth_headers_for(other_user), as: :json
 
-        expect(response).to have_http_status(:unprocessable_entity)
+        expect(response).to have_http_status(:unprocessable_content)
       end
     end
 
@@ -303,7 +303,7 @@ RSpec.describe "Matches", type: :request do
       it "returns 422" do
         post cancel_match_path(matched_match), headers: auth_headers, as: :json
 
-        expect(response).to have_http_status(:unprocessable_entity)
+        expect(response).to have_http_status(:unprocessable_content)
       end
     end
   end
@@ -396,7 +396,7 @@ RSpec.describe "Matches", type: :request do
       it "returns 422" do
         post surrender_match_path(waiting_match), headers: auth_headers_for(creator), as: :json
 
-        expect(response).to have_http_status(:unprocessable_entity)
+        expect(response).to have_http_status(:unprocessable_content)
       end
     end
   end
@@ -467,7 +467,7 @@ RSpec.describe "Matches", type: :request do
         headers: auth_headers,
         as: :json
 
-      expect(response).to have_http_status(:unprocessable_entity)
+      expect(response).to have_http_status(:unprocessable_content)
     end
 
     it "returns 422 when wager_amount_wei is zero" do
@@ -481,7 +481,7 @@ RSpec.describe "Matches", type: :request do
         headers: auth_headers,
         as: :json
 
-      expect(response).to have_http_status(:unprocessable_entity)
+      expect(response).to have_http_status(:unprocessable_content)
     end
 
     it "returns 401 without auth" do
@@ -490,6 +490,85 @@ RSpec.describe "Matches", type: :request do
         as: :json
 
       expect(response).to have_http_status(:unauthorized)
+    end
+  end
+
+  describe "feature flag: match creation" do
+    context "when the match feature flag is disabled" do
+      before { create(:feature_flag, :match, :disabled) }
+
+      it "returns 503 for GET /matches/new" do
+        get new_match_path
+
+        expect(response).to have_http_status(:service_unavailable)
+      end
+
+      it "renders the feature_disabled template for GET /matches/new" do
+        get new_match_path
+
+        expect(response.body).to include("Match")
+      end
+
+      it "returns 503 for POST /matches with auth and valid params" do
+        post matches_path,
+          params: {
+            game_slug: game.slug,
+            wager_amount_wei: "100000000000000000",
+            in_game_name: "Player#123",
+            currency: "STRK"
+          },
+          headers: auth_headers,
+          as: :json
+
+        expect(response).to have_http_status(:service_unavailable)
+      end
+
+      it "returns 503 for POST /matches/validate with auth and valid params" do
+        post validate_matches_path,
+          params: {
+            game_slug: game.slug,
+            wager_amount_wei: "100000000000000000",
+            in_game_name: "Player#123",
+            currency: "STRK"
+          },
+          headers: auth_headers,
+          as: :json
+
+        expect(response).to have_http_status(:service_unavailable)
+      end
+
+      it "returns 503 for GET /lobby (index is gated)" do
+        get lobby_path
+
+        expect(response).to have_http_status(:service_unavailable)
+      end
+
+      it "still returns 200 for GET /matches/:id (show is not gated)" do
+        the_match = create(:match, game: game)
+        create(:match_player, match: the_match, user: user, role: "creator")
+
+        get match_path(the_match)
+
+        expect(response).to have_http_status(:ok)
+      end
+    end
+
+    context "when the match feature flag is enabled" do
+      before { create(:feature_flag, :match) }
+
+      it "returns 200 for GET /matches/new" do
+        get new_match_path
+
+        expect(response).to have_http_status(:ok)
+      end
+    end
+
+    context "when no match feature flag record exists (default allow)" do
+      it "returns 200 for GET /matches/new" do
+        get new_match_path
+
+        expect(response).to have_http_status(:ok)
+      end
     end
   end
 

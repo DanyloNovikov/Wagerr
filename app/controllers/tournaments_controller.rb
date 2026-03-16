@@ -9,6 +9,13 @@ class TournamentsController < ApplicationController
   skip_forgery_protection only: JSON_ACTIONS
   before_action :authenticate_user_from_token!, only: AUTH_ACTIONS
   before_action :set_tournament, only: [ :register, :cancel ]
+  before_action :check_feature_flag, only: [ :index, :new, :create, :validate ]
+
+  def new
+    @games = Game.active.order(:position, :name)
+    @tokens = Token.available
+    render "pages/create_tournament"
+  end
 
   def index
     @games = Game.active.order(:position, :name)
@@ -110,5 +117,12 @@ class TournamentsController < ApplicationController
   def set_tournament
     scope = Tournament.includes(:game, :token, :creator, :winner, tournament_participants: :user)
     @tournament = scope.find_by!(slug: params[:id])
+  end
+
+  def check_feature_flag
+    unless FeatureFlag.enabled?(FeatureFlag::TOURNAMENT)
+      @disabled_feature = "Tournament creation"
+      return render "pages/feature_disabled", status: :service_unavailable
+    end
   end
 end

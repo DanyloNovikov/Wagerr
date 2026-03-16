@@ -1,0 +1,11 @@
+- content_for :title, "#{@disabled_feature} — Temporarily Unavailable"
+
+.max-w-2xl.mx-auto.px-4.py-20.text-center
+  .text-6xl.mb-6 aria-hidden="true" &#x1F6A7;
+  h1 class="text-xl font-bold mb-3" style="color:var(--text-normal)"
+    | #{@disabled_feature} is temporarily unavailable
+  p class="text-sm mb-8" style="color:var(--text-faint)"
+    | This feature is currently disabled by the platform administrators.
+    br
+    | Please check back later.
+  = link_to "Back to Lobby", lobby_path, class: "btn-primary px-6 py-2.5 text-sm"
