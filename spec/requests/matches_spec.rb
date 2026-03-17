@@ -180,6 +180,55 @@ RSpec.describe "Matches", type: :request do
         end
       end
     end
+
+    context "when match has opponent_restrictions and game has an active provider" do
+      let(:game_with_provider) { create(:game) }
+
+      let(:match_with_min_rating) do
+        m = create(:match, game: game_with_provider, opponent_restrictions: { "min_rating" => 800 })
+        create(:match_player, match: m, user: creator, role: "creator", deposited: true)
+        m
+      end
+
+      context "when player profile has a rating below min_rating" do
+        before do
+          stub_chess_com_client(
+            player_exists: true,
+            profile: { "username" => "weakplayer", "ratings" => { "blitz" => 500, "bullet" => 480 } }
+          )
+        end
+
+        it "returns 422 with a rating restriction error" do
+          post validate_join_match_path(match_with_min_rating),
+            params: { in_game_name: "weakplayer" },
+            headers: auth_headers,
+            as: :json
+
+          expect(response).to have_http_status(:unprocessable_content)
+          json = response.parsed_body
+          expect(json["errors"]["general"]).to include("below the minimum required (800)")
+        end
+      end
+
+      context "when player profile meets the min_rating restriction" do
+        before do
+          stub_chess_com_client(
+            player_exists: true,
+            profile: { "username" => "strongplayer", "ratings" => { "blitz" => 1000, "bullet" => 950 } }
+          )
+        end
+
+        it "returns 200 with valid: true" do
+          post validate_join_match_path(match_with_min_rating),
+            params: { in_game_name: "strongplayer" },
+            headers: auth_headers,
+            as: :json
+
+          expect(response).to have_http_status(:ok)
+          expect(response.parsed_body["valid"]).to be(true)
+        end
+      end
+    end
   end
 
   describe "POST /matches/:id/join" do

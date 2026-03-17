@@ -22,7 +22,8 @@ RSpec.describe MatchSerializer do
     it "includes all expected top-level keys" do
       expect(result.keys).to contain_exactly(
         :id, :slug, :status, :wager_display, :wager_amount_wei, :currency, :token,
-        :commission_rate, :created_at, :game, :players, :private, :invite_code
+        :commission_rate, :created_at, :game, :players, :private, :invite_code,
+        :opponent_restrictions
       )
     end
 

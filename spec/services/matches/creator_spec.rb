@@ -283,5 +283,34 @@ RSpec.describe Matches::Creator do
 
       expect(match.slug).to be_present
     end
+
+    context "when opponent_restrictions is provided" do
+      let(:restrictions) { { "min_rating" => 800, "max_rating" => 1500 } }
+
+      it "persists opponent_restrictions on the match record" do
+        match = described_class.new(
+          user: user, game: game,
+          wager_amount_wei: "100000000000000000",
+          in_game_name: "Player#123",
+          currency: "STRK",
+          opponent_restrictions: restrictions
+        ).call
+
+        expect(match.reload.opponent_restrictions).to eq(restrictions)
+      end
+    end
+
+    context "when opponent_restrictions is not provided" do
+      it "leaves opponent_restrictions nil on the match record" do
+        match = described_class.new(
+          user: user, game: game,
+          wager_amount_wei: "100000000000000000",
+          in_game_name: "Player#123",
+          currency: "STRK"
+        ).call
+
+        expect(match.reload.opponent_restrictions).to be_nil
+      end
+    end
   end
 end
