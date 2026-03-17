@@ -2,6 +2,7 @@
 
 require "bigdecimal"
 require "bigdecimal/util"
+require "open3"
 
 ActiveAdmin.register_page "Treasury" do
   menu priority: 2, label: "Treasury",
@@ -10,19 +11,19 @@ ActiveAdmin.register_page "Treasury" do
   page_action :withdraw, method: :post do
     authorize! :manage, ActiveAdmin::Page, name: "Treasury", namespace_name: "admin"
 
+    oracle_address = Chain.current_oracle_wallet_address
+    unless oracle_address.present?
+      redirect_to admin_treasury_path, alert: "Oracle wallet address not configured"
+      return
+    end
+
     token = Token.find_by(id: params[:token_id])
     unless token
       redirect_to admin_treasury_path, alert: "Invalid token"
       return
     end
 
-    recipient = params[:recipient_address]&.strip
-    amount    = params[:amount]&.strip
-
-    unless recipient.present? && recipient.match?(/\A0x[0-9a-fA-F]{1,64}\z/)
-      redirect_to admin_treasury_path, alert: "Invalid recipient address"
-      return
-    end
+    amount = params[:amount]&.strip
 
     parsed_amount = begin
       parsed = BigDecimal(amount)
@@ -33,22 +34,19 @@ ActiveAdmin.register_page "Treasury" do
       return
     end
 
-    amount_wei   = (parsed_amount * (10**token.decimals)).to_i.to_s
-    confirm_code = recipient[-6..].upcase
+    amount_wei = (parsed_amount * (10**token.decimals)).to_i.to_s
 
-    unless params[:confirm_code].present?
+    unless params[:confirmed] == "1"
       session[:pending_withdrawal] = {
         token_id:   token.id,
-        recipient:  recipient,
         amount_wei: amount_wei,
         expires_at: 10.minutes.from_now.iso8601
       }
 
       @token         = token
       @parsed_amount = parsed_amount
-      @recipient     = recipient
+      @recipient     = oracle_address
       @amount_wei    = amount_wei
-      @confirm_code  = confirm_code
       render "admin/treasury/confirm_withdraw"
       return
     end
@@ -58,21 +56,15 @@ ActiveAdmin.register_page "Treasury" do
     unless pending &&
            Time.parse(pending[:expires_at]) > Time.current &&
            pending[:token_id]   == token.id &&
-           pending[:recipient]  == recipient &&
            pending[:amount_wei] == amount_wei
       redirect_to admin_treasury_path, alert: "Session expired or tampered — please resubmit the withdrawal form"
-      return
-    end
-
-    unless params[:confirm_code].strip.upcase == confirm_code
-      redirect_to admin_treasury_path, alert: "Confirmation code incorrect — transfer cancelled"
       return
     end
 
     transfer = Starknet::TokenTransfer.new
     tx_hash  = transfer.transfer(
       token_address: token.contract_address,
-      recipient:     recipient,
+      recipient:     oracle_address,
       amount_wei:    amount_wei
     )
 
@@ -80,6 +72,52 @@ ActiveAdmin.register_page "Treasury" do
   rescue StandardError => e
     Rails.logger.error("[Treasury#withdraw] #{e.class}: #{e.message}")
     redirect_to admin_treasury_path, alert: "Withdrawal failed — see server logs for details"
+  end
+
+  page_action :set_commission, method: :post do
+    authorize! :manage, ActiveAdmin::Page, name: "Treasury", namespace_name: "admin"
+
+    escrow_address = Chain.current_escrow_contract_address
+    unless escrow_address.present?
+      redirect_to admin_treasury_path, alert: "Escrow contract address not configured"
+      return
+    end
+
+    bps = params[:commission_bps].to_i
+    unless bps >= 0 && bps <= 2000
+      redirect_to admin_treasury_path, alert: "Commission must be between 0 and 2000 bps (0–20%)"
+      return
+    end
+
+    rpc_url = Chain.current_rpc_url
+    keystore_password = Rails.application.credentials.dig(:oracle, :keystore_password) || ""
+
+    cmd = [
+      Starknet::Constants::STARKLI_PATH, "invoke",
+      escrow_address,
+      "set_commission_bps",
+      bps.to_s,
+      "--account", Starknet::Constants::ACCOUNT_PATH,
+      "--rpc", rpc_url,
+      "--watch"
+    ]
+
+    stdout, stderr, status = Open3.capture3(
+      { "STARKNET_KEYSTORE_PASSWORD" => keystore_password },
+      *cmd
+    )
+
+    unless status.success?
+      Rails.logger.error("[Treasury#set_commission] Failed: #{stderr}")
+      redirect_to admin_treasury_path, alert: "Failed to update commission — #{stderr.truncate(200)}"
+      return
+    end
+
+    tx_hash = stdout.strip.match(/0x[0-9a-f]+/i)&.to_s
+    redirect_to admin_treasury_path, notice: "Commission updated to #{bps} bps (#{(bps / 100.0).round(2)}%). TX: #{tx_hash}"
+  rescue StandardError => e
+    Rails.logger.error("[Treasury#set_commission] #{e.class}: #{e.message}")
+    redirect_to admin_treasury_path, alert: "Failed to update commission — see server logs"
   end
 
   content title: "Treasury" do
@@ -113,8 +151,15 @@ ActiveAdmin.register_page "Treasury" do
           oracle_human: oracle_bal ? (oracle_bal.to_d / BigDecimal(10)**token.decimals).round(6) : nil
         }
       end
+      current_commission_bps = begin
+        reader.commission_bps
+      rescue StandardError => e
+        Rails.logger.warn("[Treasury] commission_bps: #{e.message}")
+        nil
+      end
     rescue StandardError => e
       read_error = e.message
+      current_commission_bps = nil
     end
 
     active_matches_scope  = Match.where(status: %w[waiting pending_deposits matched pending_verification])
@@ -128,6 +173,28 @@ ActiveAdmin.register_page "Treasury" do
       commission_wei = settled_matches_scope.where(token: t)
                                             .sum("CAST(wager_amount_wei AS numeric) * 2 * 350 / 10000")
       commission_by_token[t.id] = (commission_wei.to_d / BigDecimal(10)**t.decimals).round(6)
+    end
+
+    # Locked funds: match deposits (only actually deposited players)
+    locked_matches_by_token = {}
+    tokens.each do |t|
+      deposited_wei = MatchPlayer.where(match_id: active_match_ids, deposited: true)
+                                 .joins(:match).where(matches: { token_id: t.id })
+                                 .sum("CAST(matches.wager_amount_wei AS numeric)")
+      locked_matches_by_token[t.id] = (deposited_wei.to_d / BigDecimal(10)**t.decimals).round(6)
+    end
+
+    # Locked funds: tournament deposits (only actually deposited participants)
+    active_tournaments_scope = Tournament.where(status: %w[registration locked in_progress])
+    active_tournament_count  = active_tournaments_scope.count
+    active_tournament_ids    = active_tournaments_scope.pluck(:id)
+
+    locked_tournaments_by_token = {}
+    tokens.each do |t|
+      deposited_wei = TournamentParticipant.where(tournament_id: active_tournament_ids, deposited: true)
+                                           .joins(:tournament).where(tournaments: { token_id: t.id })
+                                           .sum("CAST(tournaments.entry_fee_wei AS numeric)")
+      locked_tournaments_by_token[t.id] = (deposited_wei.to_d / BigDecimal(10)**t.decimals).round(6)
     end
 
     active_deposit_by_token = {}
@@ -184,7 +251,7 @@ ActiveAdmin.register_page "Treasury" do
         .tz-card { background: #fff; border: 1px solid rgba(0,0,0,0.1); border-radius: 10px; padding: 20px 24px; }
         .tz-title { font-size: 11px; font-weight: 700; opacity: 0.45; text-transform: uppercase; letter-spacing: 1px; margin-bottom: 16px; }
 
-        .tz-activity { display: grid !important; grid-template-columns: 1fr 1px 1fr !important; gap: 0 !important; }
+        .tz-activity { display: grid !important; grid-template-columns: 1fr 1px 1fr 1px 1fr !important; gap: 0 !important; }
         @media (max-width: 700px) { .tz-activity { grid-template-columns: 1fr !important; } .tz-divider { display: none; } }
         .tz-divider { background: rgba(0,0,0,0.08); margin: 0 20px; }
         .tz-col-lbl { font-size: 11px; font-weight: 700; opacity: 0.4; text-transform: uppercase; letter-spacing: 0.5px; margin-bottom: 6px; }
@@ -210,10 +277,10 @@ ActiveAdmin.register_page "Treasury" do
         .tz-link:hover { color: #6d28d9; text-decoration: underline; }
 
         .tz-withdraw { margin-top: 20px; }
-        .tz-w-note { font-size: 12px; opacity: 0.35; margin-bottom: 20px; }
-        .tz-w-fields { display: grid !important; grid-template-columns: 160px 1fr 220px auto !important; gap: 16px !important; align-items: end !important; margin-bottom: 14px !important; }
-        @media (max-width: 1100px) { .tz-w-fields { grid-template-columns: 1fr 1fr !important; } }
-        @media (max-width: 600px) { .tz-w-fields { grid-template-columns: 1fr !important; } }
+        .tz-w-dest { display: flex !important; align-items: center; margin-bottom: 16px; padding: 8px 12px; background: rgba(0,0,0,0.02); border: 1px solid rgba(0,0,0,0.06); border-radius: 6px; }
+        .tz-w-fields-compact { display: grid !important; grid-template-columns: 200px 1fr auto !important; gap: 16px !important; align-items: end !important; margin-bottom: 14px !important; }
+        @media (max-width: 900px) { .tz-w-fields-compact { grid-template-columns: 1fr 1fr !important; } }
+        @media (max-width: 600px) { .tz-w-fields-compact { grid-template-columns: 1fr !important; } }
         .tz-f-label { display: block !important; font-size: 11px; font-weight: 600; margin-bottom: 6px; opacity: 0.45; text-transform: uppercase; letter-spacing: 0.5px; }
         .tz-f-input { width: 100% !important; padding: 10px 14px !important; border-radius: 8px !important; border: 1px solid rgba(0,0,0,0.15) !important; background: #fff !important; color: inherit !important; font-size: 14px !important; outline: none !important; box-sizing: border-box !important; transition: border-color 0.2s, box-shadow 0.2s; }
         .tz-f-input:focus { border-color: rgba(139,92,246,0.5) !important; box-shadow: 0 0 0 3px rgba(139,92,246,0.1) !important; }
@@ -265,8 +332,13 @@ ActiveAdmin.register_page "Treasury" do
         bal = balances[token.id]
         escrow_val = bal&.dig(:escrow_human)&.to_f || 0.0
         oracle_val = bal&.dig(:oracle_human)&.to_f || 0.0
-        total_val = (escrow_val + oracle_val).round(6)
+        total_val = escrow_val.round(6)
         tc = token_colors[token.code] || default_color
+
+        matches_locked = locked_matches_by_token[token.id]&.to_f || 0.0
+        tournaments_locked = locked_tournaments_by_token[token.id]&.to_f || 0.0
+        total_locked = (matches_locked + tournaments_locked).round(6)
+        available = [ escrow_val - total_locked, 0.0 ].max.round(6)
 
         total_nonzero = escrow_val + oracle_val
         escrow_pct = total_nonzero > 0 ? ((escrow_val / total_nonzero) * 100).round(1) : 50
@@ -284,11 +356,27 @@ ActiveAdmin.register_page "Treasury" do
             div(class: "tz-bar-fill", style: "width: #{oracle_pct}%; background: #{tc[:text]}; opacity: 0.4;") { }
           end
           div class: "tz-token-rows" do
-            [ [ "Escrow", escrow_val ], [ "Oracle", oracle_val ] ].each do |lbl, val|
-              div class: "tz-token-r" do
-                span(class: "tz-token-r-lbl") { text_node lbl }
-                span(class: "tz-token-r-val") { text_node val.to_s }
+            div class: "tz-token-r" do
+              span(class: "tz-token-r-lbl") { text_node "Escrow" }
+              span(class: "tz-token-r-val") { text_node escrow_val.to_s }
+            end
+            div class: "tz-token-r" do
+              span(class: "tz-token-r-lbl", style: "padding-left: 10px;") { text_node "Matches" }
+              span(class: "tz-token-r-val", style: "font-size: 11px; opacity: 0.5;") { text_node matches_locked.to_s }
+            end
+            div class: "tz-token-r" do
+              span(class: "tz-token-r-lbl", style: "padding-left: 10px;") { text_node "Tournaments" }
+              span(class: "tz-token-r-val", style: "font-size: 11px; opacity: 0.5;") { text_node tournaments_locked.to_s }
+            end
+            div class: "tz-token-r" do
+              span(class: "tz-token-r-lbl", style: "padding-left: 10px;") do
+                text_node "Available"
               end
+              span(class: "tz-token-r-val", style: "color: #22c55e; font-size: 11px;") { text_node available.to_s }
+            end
+            div(class: "tz-token-r", style: "border-top: 1px solid rgba(0,0,0,0.06); margin-top: 4px; padding-top: 4px;") do
+              span(class: "tz-token-r-lbl") { text_node "Oracle" }
+              span(class: "tz-token-r-val") { text_node oracle_val.to_s }
             end
           end
         end
@@ -324,9 +412,33 @@ ActiveAdmin.register_page "Treasury" do
 
           div(class: "tz-divider") { }
 
+          # Middle: Active Tournaments
+          div do
+            div(class: "tz-col-lbl") { text_node "Active Tournaments" }
+            div(class: "tz-big-num") { text_node active_tournament_count.to_s }
+            div(class: "tz-sub") { text_node "tournaments running" }
+            if active_tournament_ids.any?
+              div style: "margin-top: 12px;" do
+                tokens.each do |t|
+                  locked = locked_tournaments_by_token[t.id]&.to_f || 0.0
+                  next if locked.zero?
+                  div class: "tz-arow" do
+                    span(class: "tz-arow-code") { text_node t.code }
+                    span(class: "tz-arow-val") { text_node locked.to_s }
+                  end
+                end
+              end
+            else
+              div(class: "tz-empty") { text_node "No active tournaments" }
+            end
+          end
+
+          div(class: "tz-divider") { }
+
           # Right: Commission
           div do
-            div(class: "tz-col-lbl") { text_node "Commission (3.5%)" }
+            commission_label = current_commission_bps ? "Commission (#{(current_commission_bps / 100.0).round(2)}%)" : "Commission"
+            div(class: "tz-col-lbl") { text_node commission_label }
             div(class: "tz-big-num") { text_node settled_match_count.to_s }
             div(class: "tz-sub") { text_node "settled matches" }
             div style: "margin-top: 12px;" do
@@ -380,61 +492,103 @@ ActiveAdmin.register_page "Treasury" do
       end
     end
 
-    # ── Withdrawal Form ──
-    div class: "tz-card tz-withdraw" do
-      div(class: "tz-title") { text_node "Withdraw from Oracle Wallet" }
-      div(class: "tz-w-note") { text_node "Transfer tokens from the oracle wallet to an external address." }
+    # ── Bottom grid: Collect + Commission ──
+    div class: "tz-grid2" do
+      # ── Collect to Oracle ──
+      div class: "tz-card" do
+        div(class: "tz-title") { text_node "Collect to Oracle Wallet" }
+        div class: "tz-w-dest" do
+          span(style: "font-size: 12px; opacity: 0.4;") { text_node "Destination:" }
+          span(class: "tz-mono", style: "font-size: 12px; opacity: 0.65; margin-left: 6px;") do
+            text_node oracle_address.present? ? "#{oracle_address[0..9]}...#{oracle_address[-6..]}" : "Not set"
+          end
+        end
 
-      form action: admin_treasury_withdraw_path, method: :post do
-        input type: "hidden", name: "authenticity_token", value: form_authenticity_token
+        form action: admin_treasury_withdraw_path, method: :post do
+          input type: "hidden", name: "authenticity_token", value: form_authenticity_token
 
-        div class: "tz-w-fields" do
           div do
             label "Token", class: "tz-f-label", for: "withdraw_token"
-            select name: "token_id", id: "withdraw_token", class: "tz-f-input" do
+            select name: "token_id", id: "withdraw_token", class: "tz-f-input", style: "margin-bottom: 12px;" do
               tokens.each do |token|
                 bal = balances[token.id]
-                bal_val = bal&.dig(:oracle_human) || 0
-                bal_str = bal&.dig(:oracle_human) ? " (#{bal[:oracle_human]})" : ""
-                option "#{token.code}#{bal_str}", value: token.id, "data-balance": bal_val
+                escrow_val = bal&.dig(:escrow_human) || 0
+                option "#{token.code} (#{escrow_val})", value: token.id, "data-balance": escrow_val
               end
             end
           end
 
           div do
-            label "Recipient Address", class: "tz-f-label", for: "withdraw_recipient"
-            input name: "recipient_address", id: "withdraw_recipient", type: "text",
-                  placeholder: "0x...", class: "tz-f-input tz-mono"
-          end
-
-          div do
             label "Amount", class: "tz-f-label", for: "withdraw_amount"
-            div class: "tz-f-row" do
+            div class: "tz-f-row", style: "margin-bottom: 14px;" do
               input name: "amount", id: "withdraw_amount", type: "text",
                     placeholder: "0.0", class: "tz-f-input"
               a "MAX", href: "#", class: "tz-btn-max", onclick: "fillMaxBalance(); return false;"
             end
           end
 
-          div do
-            div(class: "tz-f-label", style: "visibility: hidden;", "aria-hidden": "true") { text_node "x" }
-            input type: "submit", value: "Send Transaction", class: "tz-btn-send",
-                  onclick: "return confirm('Are you sure? This action cannot be undone.');"
+          input type: "submit", value: "Collect", class: "tz-btn-send"
+        end
+
+        text_node raw(<<~HTML)
+          <script>
+            function fillMaxBalance() {
+              var sel = document.getElementById('withdraw_token');
+              var opt = sel.options[sel.selectedIndex];
+              document.getElementById('withdraw_amount').value = opt.dataset.balance || '0';
+            }
+          </script>
+        HTML
+      end
+
+      # ── Commission Settings ──
+      div class: "tz-card" do
+        div(class: "tz-title") { text_node "Commission Settings" }
+
+        current_pct = current_commission_bps ? (current_commission_bps / 100.0).round(2) : nil
+
+        div style: "margin-bottom: 16px;" do
+          div(class: "tz-col-lbl") { text_node "Current Rate (on-chain)" }
+          if current_commission_bps
+            div(class: "tz-big-num") { text_node "#{current_pct}%" }
+            div(class: "tz-sub") { text_node "#{current_commission_bps} basis points" }
+          else
+            div(class: "tz-empty") { text_node "Could not read from contract" }
           end
         end
 
-        div(class: "tz-warning") { text_node "! On-chain transfer — double-check recipient and amount." }
-      end
+        form action: admin_treasury_set_commission_path, method: :post do
+          input type: "hidden", name: "authenticity_token", value: form_authenticity_token
 
-      text_node raw(<<~HTML)
-        <script>
-          function fillMaxBalance() {
-            var sel = document.getElementById('withdraw_token');
-            var opt = sel.options[sel.selectedIndex];
-            document.getElementById('withdraw_amount').value = opt.dataset.balance || '0';
-          }
-        </script>
-      HTML
+          div style: "margin-bottom: 12px;" do
+            label "New Commission (%)", class: "tz-f-label", for: "commission_pct"
+            div class: "tz-f-row" do
+              input name: "commission_bps", id: "commission_pct", type: "number",
+                    min: "0", max: "2000", step: "1",
+                    value: current_commission_bps || 350,
+                    class: "tz-f-input", style: "flex: 1;",
+                    oninput: "updateBpsLabel(this.value)"
+              span class: "tz-btn-max", style: "cursor: default; min-width: 60px; justify-content: center;", id: "bps_label" do
+                text_node current_commission_bps ? "#{current_pct}%" : "3.5%"
+              end
+            end
+          end
+
+          div(class: "tz-sub", style: "margin-bottom: 14px;") { text_node "Enter basis points (100 = 1%, max 2000 = 20%). This calls set_commission_bps on the escrow contract." }
+
+          input type: "submit", value: "Update Commission", class: "tz-btn-send",
+                onclick: "return confirm('Update commission rate on-chain? This affects all future settlements.');"
+        end
+
+        text_node raw(<<~HTML)
+          <script>
+            function updateBpsLabel(bps) {
+              var pct = (parseInt(bps) / 100).toFixed(2);
+              document.getElementById('bps_label').textContent = pct + '%';
+            }
+          </script>
+        HTML
+      end
     end
   end
 end

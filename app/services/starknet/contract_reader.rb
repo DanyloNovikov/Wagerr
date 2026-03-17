@@ -40,6 +40,16 @@ class Starknet::ContractReader
     token_balance_of(token_address, oracle)
   end
 
+  # Read commission_bps from the escrow contract (returns integer 0..2000)
+  def commission_bps
+    escrow = Chain.current_escrow_contract_address
+    raise ReadError, "No escrow contract address configured" unless escrow
+
+    Starknet::Validations.validate_address!(escrow, "escrow_contract_address", error_class: ReadError)
+    result = call_function(escrow, "get_commission_bps", [])
+    result.first.to_i(16)
+  end
+
   private
 
   def call_function(contract_address, function, calldata = [])
