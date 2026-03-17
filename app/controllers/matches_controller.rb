@@ -97,7 +97,8 @@ class MatchesController < ApplicationController
       reserved_id: params[:reserved_match_id],
       deposit_tx_hash: params[:deposit_tx_hash],
       profile_data: profile,
-      private_match: ActiveModel::Type::Boolean.new.cast(params[:private]) || false
+      private_match: ActiveModel::Type::Boolean.new.cast(params[:private]) || false,
+      opponent_restrictions: params[:opponent_restrictions]&.to_unsafe_h
     ).call
 
     render json: {
@@ -106,14 +107,15 @@ class MatchesController < ApplicationController
   end
 
   def validate_join
+    verify_player_exists!(@match.game, params[:in_game_name])
+    profile = fetch_player_profile(@match.game, params[:in_game_name])
+
     MatchJoinValidator.new.validate!(
       user: current_jwt_user,
       match: @match,
-      in_game_name: params[:in_game_name]
+      in_game_name: params[:in_game_name],
+      profile_data: profile
     )
-
-    verify_player_exists!(@match.game, params[:in_game_name])
-    profile = fetch_player_profile(@match.game, params[:in_game_name])
 
     render json: { valid: true, player_profile: profile }
   end

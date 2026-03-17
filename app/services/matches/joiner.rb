@@ -13,7 +13,8 @@ class Matches::Joiner
     MatchJoinValidator.new.validate!(
       user: @user,
       match: @match,
-      in_game_name: @in_game_name
+      in_game_name: @in_game_name,
+      profile_data: @profile_data
     )
 
     ActiveRecord::Base.transaction do

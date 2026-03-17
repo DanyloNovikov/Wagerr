@@ -27,7 +27,8 @@ class MatchSerializer < BaseSerializer
       },
       players: MatchPlayerSerializer.many(@record.match_players),
       private: @record.private?,
-      invite_code: viewer_is_participant? ? @record.invite_code : nil
+      invite_code: viewer_is_participant? ? @record.invite_code : nil,
+      opponent_restrictions: @record.opponent_restrictions
     }
   end
 

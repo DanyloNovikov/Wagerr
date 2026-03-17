@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_03_16_145049) do
+ActiveRecord::Schema[8.1].define(version: 2026_03_17_165138) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
 
@@ -147,6 +147,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_03_16_145049) do
     t.bigint "game_id", null: false
     t.string "invite_code"
     t.jsonb "metadata"
+    t.jsonb "opponent_restrictions"
     t.boolean "private", default: false, null: false
     t.text "resolution_notes"
     t.string "slug"
