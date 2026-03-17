@@ -86,6 +86,102 @@ RSpec.describe "Matches", type: :request do
     end
   end
 
+  describe "POST /matches/:id/validate_join" do
+    let(:creator) { create(:user) }
+    let(:match) do
+      m = create(:match, game: game)
+      create(:match_player, match: m, user: creator, role: "creator", deposited: true)
+      m
+    end
+
+    it "returns valid: true when validation passes (game has no provider)" do
+      post validate_join_match_path(match),
+        params: { in_game_name: "Challenger#456" },
+        headers: auth_headers,
+        as: :json
+
+      expect(response).to have_http_status(:ok)
+      json = response.parsed_body
+      expect(json["valid"]).to be(true)
+    end
+
+    it "returns player_profile in the response" do
+      post validate_join_match_path(match),
+        params: { in_game_name: "Challenger#456" },
+        headers: auth_headers,
+        as: :json
+
+      json = response.parsed_body
+      expect(json).to have_key("player_profile")
+    end
+
+    it "returns 401 without auth" do
+      post validate_join_match_path(match),
+        params: { in_game_name: "Challenger#456" },
+        as: :json
+
+      expect(response).to have_http_status(:unauthorized)
+    end
+
+    it "returns 422 when in_game_name is blank" do
+      post validate_join_match_path(match),
+        params: { in_game_name: "" },
+        headers: auth_headers,
+        as: :json
+
+      expect(response).to have_http_status(:unprocessable_content)
+    end
+
+    it "returns 422 when user is the creator of the match" do
+      post validate_join_match_path(match),
+        params: { in_game_name: "OwnMatch#999" },
+        headers: auth_headers_for(creator),
+        as: :json
+
+      expect(response).to have_http_status(:unprocessable_content)
+    end
+
+    context "when game has an active provider" do
+      let(:game_with_provider) { create(:game) }
+      let(:match_with_provider) do
+        m = create(:match, game: game_with_provider)
+        create(:match_player, match: m, user: creator, role: "creator", deposited: true)
+        m
+      end
+
+      context "when player is found in the game API" do
+        before { stub_chess_com_client(player_exists: true, profile: { "username" => "challenger456" }) }
+
+        it "returns valid: true with player_profile populated" do
+          post validate_join_match_path(match_with_provider),
+            params: { in_game_name: "challenger456" },
+            headers: auth_headers,
+            as: :json
+
+          expect(response).to have_http_status(:ok)
+          json = response.parsed_body
+          expect(json["valid"]).to be(true)
+          expect(json["player_profile"]).to be_present
+        end
+      end
+
+      context "when player is not found in the game API" do
+        before { stub_chess_com_client(player_exists: false) }
+
+        it "returns 422 with an in_game_name error" do
+          post validate_join_match_path(match_with_provider),
+            params: { in_game_name: "ghost_player" },
+            headers: auth_headers,
+            as: :json
+
+          expect(response).to have_http_status(:unprocessable_content)
+          json = response.parsed_body
+          expect(json["errors"]).to have_key("in_game_name")
+        end
+      end
+    end
+  end
+
   describe "POST /matches/:id/join" do
     let(:creator) { create(:user) }
     let(:match) do
@@ -108,6 +204,98 @@ RSpec.describe "Matches", type: :request do
       expect(response).to have_http_status(:ok)
       json = response.parsed_body
       expect(json["match"]["status"]).to eq("pending_deposits")
+    end
+
+    it "returns 401 without auth" do
+      post join_match_path(match),
+        params: { in_game_name: "Challenger#456" },
+        as: :json
+
+      expect(response).to have_http_status(:unauthorized)
+    end
+
+    context "when deposit_tx_hash is provided" do
+      before { allow(ConfirmDepositJob).to receive(:perform_later) }
+
+      it "returns ok with pending_deposits status" do
+        post join_match_path(match),
+          params: { in_game_name: "Challenger#456", deposit_tx_hash: "0xabcdef" },
+          headers: auth_headers,
+          as: :json
+
+        expect(response).to have_http_status(:ok)
+        expect(response.parsed_body["match"]["status"]).to eq("pending_deposits")
+      end
+
+      it "enqueues ConfirmDepositJob with match, user, and tx_hash" do
+        expect(ConfirmDepositJob).to receive(:perform_later).with(
+          match.id, user.id, "0xabcdef"
+        )
+
+        post join_match_path(match),
+          params: { in_game_name: "Challenger#456", deposit_tx_hash: "0xabcdef" },
+          headers: auth_headers,
+          as: :json
+      end
+
+      it "persists deposit_tx_hash on the challenger MatchPlayer" do
+        post join_match_path(match),
+          params: { in_game_name: "Challenger#456", deposit_tx_hash: "0xabcdef" },
+          headers: auth_headers,
+          as: :json
+
+        challenger_mp = match.match_players.find_by(role: "challenger")
+        expect(challenger_mp.deposit_tx_hash).to eq("0xabcdef")
+      end
+    end
+
+    context "when deposit_tx_hash is not provided" do
+      it "does not enqueue ConfirmDepositJob" do
+        expect(ConfirmDepositJob).not_to receive(:perform_later)
+
+        post join_match_path(match),
+          params: { in_game_name: "Challenger#456" },
+          headers: auth_headers,
+          as: :json
+      end
+    end
+
+    context "when game has an active provider" do
+      let(:game_with_provider) { create(:game) }
+      let(:match_with_provider) do
+        m = create(:match, game: game_with_provider)
+        create(:match_player, match: m, user: creator, role: "creator", deposited: true)
+        m
+      end
+
+      context "when player is not found in the game API" do
+        before { stub_chess_com_client(player_exists: false) }
+
+        it "returns 422 with an in_game_name error" do
+          post join_match_path(match_with_provider),
+            params: { in_game_name: "ghost_player" },
+            headers: auth_headers,
+            as: :json
+
+          expect(response).to have_http_status(:unprocessable_content)
+          json = response.parsed_body
+          expect(json["errors"]).to have_key("in_game_name")
+        end
+      end
+
+      context "when player is found in the game API" do
+        before { stub_chess_com_client(player_exists: true, profile: { "username" => "challenger456" }) }
+
+        it "joins the match successfully" do
+          post join_match_path(match_with_provider),
+            params: { in_game_name: "challenger456" },
+            headers: auth_headers,
+            as: :json
+
+          expect(response).to have_http_status(:ok)
+          expect(response.parsed_body["match"]["status"]).to eq("pending_deposits")
+        end
+      end
     end
   end
 
@@ -531,6 +719,18 @@ RSpec.describe "Matches", type: :request do
             in_game_name: "Player#123",
             currency: "STRK"
           },
+          headers: auth_headers,
+          as: :json
+
+        expect(response).to have_http_status(:service_unavailable)
+      end
+
+      it "returns 503 for POST /matches/:id/validate_join with auth" do
+        the_match = create(:match, game: game)
+        create(:match_player, match: the_match, user: create(:user), role: "creator", deposited: true)
+
+        post validate_join_match_path(the_match),
+          params: { in_game_name: "Challenger#456" },
           headers: auth_headers,
           as: :json
 

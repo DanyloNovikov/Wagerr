@@ -121,6 +121,86 @@ RSpec.describe Matches::Joiner do
       expect(match.match_players.find_by(role: "challenger").deposited).to be false
     end
 
+    context "when deposit_tx_hash is provided" do
+      let(:tx_hash) { "0xdeadbeef123" }
+
+      before { allow(ConfirmDepositJob).to receive(:perform_later) }
+
+      it "persists deposit_tx_hash on the challenger MatchPlayer" do
+        described_class.new(
+          user: challenger, match: match, in_game_name: "Challenger#456",
+          deposit_tx_hash: tx_hash
+        ).call
+
+        expect(match.match_players.find_by(role: "challenger").deposit_tx_hash).to eq(tx_hash)
+      end
+
+      it "enqueues ConfirmDepositJob with match id, user id, and tx_hash" do
+        expect(ConfirmDepositJob).to receive(:perform_later).with(match.id, challenger.id, tx_hash)
+
+        described_class.new(
+          user: challenger, match: match, in_game_name: "Challenger#456",
+          deposit_tx_hash: tx_hash
+        ).call
+      end
+    end
+
+    context "when deposit_tx_hash is not provided" do
+      it "does not enqueue ConfirmDepositJob" do
+        expect(ConfirmDepositJob).not_to receive(:perform_later)
+
+        described_class.new(
+          user: challenger, match: match, in_game_name: "Challenger#456"
+        ).call
+      end
+
+      it "leaves deposit_tx_hash nil on the challenger MatchPlayer" do
+        described_class.new(
+          user: challenger, match: match, in_game_name: "Challenger#456"
+        ).call
+
+        expect(match.match_players.find_by(role: "challenger").deposit_tx_hash).to be_nil
+      end
+    end
+
+    context "when GameDefaultUpdater raises a StandardError" do
+      before do
+        allow(GameDefaultUpdater).to receive(:call).and_raise(StandardError, "API timeout")
+      end
+
+      it "still returns the match successfully" do
+        result = described_class.new(
+          user: challenger, match: match, in_game_name: "Challenger#456"
+        ).call
+
+        expect(result).to eq(match)
+      end
+
+      it "still calls broadcast_lobby_remove" do
+        expect_any_instance_of(Match).to receive(:broadcast_lobby_remove) # rubocop:disable RSpec/AnyInstance
+
+        described_class.new(
+          user: challenger, match: match, in_game_name: "Challenger#456"
+        ).call
+      end
+
+      it "still calls broadcast_match_content" do
+        expect_any_instance_of(Match).to receive(:broadcast_match_content) # rubocop:disable RSpec/AnyInstance
+
+        described_class.new(
+          user: challenger, match: match, in_game_name: "Challenger#456"
+        ).call
+      end
+
+      it "still transitions the match to pending_deposits" do
+        result = described_class.new(
+          user: challenger, match: match, in_game_name: "Challenger#456"
+        ).call
+
+        expect(result).to be_pending_deposits
+      end
+    end
+
     it "raises ValidationError if user is banned" do
       challenger.update!(banned: true)
 

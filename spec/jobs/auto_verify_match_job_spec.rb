@@ -196,13 +196,13 @@ RSpec.describe AutoVerifyMatchJob, type: :job do
 
     before do
       allow(verifier).to receive(:verify).and_return(draw_result)
-      allow(OracleRefundJob).to receive(:perform_later)
+      allow(OracleDrawSettlementJob).to receive(:perform_later)
     end
 
-    it "creates a rejected Verification" do
+    it "creates a draw Verification" do
       expect { described_class.new.perform(record.id) }
         .to change(Verification, :count).by(1)
-      expect(Verification.last.status).to eq("rejected")
+      expect(Verification.last.status).to eq("draw")
     end
 
     it "sets confidence_score to 0.0" do
@@ -210,9 +210,9 @@ RSpec.describe AutoVerifyMatchJob, type: :job do
       expect(Verification.last.confidence_score).to eq(0.0)
     end
 
-    it "sets the error_message to draw message" do
+    it "sets the error_message to draw commission message" do
       described_class.new.perform(record.id)
-      expect(Verification.last.error_message).to eq("Game ended in a draw")
+      expect(Verification.last.error_message).to include("draw")
     end
 
     it "disputes the match" do
@@ -225,9 +225,9 @@ RSpec.describe AutoVerifyMatchJob, type: :job do
       expect(record.reload.dispute_reason).to include("draw")
     end
 
-    it "enqueues OracleRefundJob via enqueue_refund_if_deposited" do
+    it "enqueues OracleDrawSettlementJob for commission settlement" do
       described_class.new.perform(record.id)
-      expect(OracleRefundJob).to have_received(:perform_later).with(record.id)
+      expect(OracleDrawSettlementJob).to have_received(:perform_later).with(record.id)
     end
   end
 
