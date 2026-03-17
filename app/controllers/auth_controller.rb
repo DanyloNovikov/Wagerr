@@ -3,6 +3,11 @@
 class AuthController < ApplicationController
   skip_forgery_protection
 
+  rescue_from Auth::SignatureVerifier::InvalidSignature do |e|
+    Rails.logger.warn("[AuthController] Signature verification error: #{e.message}")
+    render json: { error: "Invalid signature" }, status: :unauthorized
+  end
+
   def nonce
     result = Auth::NonceGenerator.new(starknet_address: params[:starknet_address]).call
     render json: { nonce_message: result[:nonce_message], address: result[:user].starknet_address }
@@ -14,7 +19,8 @@ class AuthController < ApplicationController
     verifier = Auth::SignatureVerifier.new(
       starknet_address: user.starknet_address,
       signature: params[:signature],
-      expected_message: user.nonce_message
+      expected_message: user.nonce_message,
+      message_hash: params[:message_hash]
     )
 
     unless verifier.call
