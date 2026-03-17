@@ -21,6 +21,6 @@ class Verification < ApplicationRecord
   belongs_to :match
   belongs_to :winner_user, class_name: "User", optional: true
 
-  validates :status, presence: true, inclusion: { in: %w[pending processing confirmed rejected error] }
+  validates :status, presence: true, inclusion: { in: %w[pending processing confirmed rejected error draw] }
   validates :confidence_score, numericality: { greater_than_or_equal_to: 0, less_than_or_equal_to: 100 }, allow_nil: true
 end

@@ -26,6 +26,13 @@ class Starknet::TransactionSender
     invoke("settle", [ match_id.to_s, winner_address ])
   end
 
+  def settle_draw_match(match_id:, player_addresses:)
+    player_addresses.each { |addr| Starknet::Validations.validate_address!(addr, "player_address", error_class: TransactionError) }
+
+    calldata = [ match_id.to_s, player_addresses.length.to_s, *player_addresses ]
+    invoke("settle_draw", calldata)
+  end
+
   def refund_match(match_id:, player_addresses:)
     player_addresses.each { |addr| Starknet::Validations.validate_address!(addr, "player_address", error_class: TransactionError) }
 

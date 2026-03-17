@@ -82,12 +82,12 @@ class AutoVerifyMatchJob < ApplicationJob
   end
 
   def handle_draw(match, result)
-    create_verification(match, "rejected", result, "Game ended in a draw")
-    match.update!(dispute_reason: "Game ended in a draw — refund required")
+    create_verification(match, "draw", result, "Game ended in a draw — commission settlement")
+    match.update!(dispute_reason: "Game ended in a draw")
     match.dispute!
-    match.enqueue_refund_if_deposited
+    OracleDrawSettlementJob.perform_later(match.id)
 
-    Rails.logger.info("[AutoVerify] Match ##{match.id} ended in draw (via #{result[:source]})")
+    Rails.logger.info("[AutoVerify] Match ##{match.id} ended in draw — settling with commission (via #{result[:source]})")
   end
 
   def handle_not_found(match, result, attempt)
