@@ -19,6 +19,37 @@ end
 puts "Done! #{FeatureFlag.count} feature flags seeded."
 puts ""
 
+puts "Seeding chains..."
+
+starknet_creds = Rails.application.credentials.starknet || {}
+
+sepolia = Chain.find_or_initialize_by(network: "sepolia")
+sepolia.update!(
+  name: "Starknet Sepolia",
+  chain_id: "SN_SEPOLIA",
+  rpc_url: starknet_creds[:rpc_url_sepolia],
+  escrow_contract_address: starknet_creds[:escrow_contract_address],
+  oracle_wallet_address: starknet_creds[:oracle_wallet_address],
+  explorer_url: "https://sepolia.voyager.online",
+  active: true
+)
+puts "  Upserted: Starknet Sepolia (active)"
+
+mainnet = Chain.find_or_initialize_by(network: "mainnet")
+mainnet.update!(
+  name: "Starknet Mainnet",
+  chain_id: "SN_MAIN",
+  rpc_url: starknet_creds[:rpc_url],
+  escrow_contract_address: starknet_creds[:escrow_contract_address],
+  oracle_wallet_address: starknet_creds[:oracle_wallet_address],
+  explorer_url: "https://voyager.online",
+  active: false
+)
+puts "  Upserted: Starknet Mainnet (inactive)"
+
+puts "Done! #{Chain.count} chains seeded."
+puts ""
+
 puts "Seeding tokens..."
 
 token_definitions = [
@@ -189,37 +220,6 @@ games.each do |attrs|
 end
 
 puts "Done! #{Game.where(active: true).count} active games seeded."
-puts ""
-
-puts "Seeding chains..."
-
-starknet_creds = Rails.application.credentials.starknet || {}
-
-sepolia = Chain.find_or_initialize_by(network: "sepolia")
-sepolia.update!(
-  name: "Starknet Sepolia",
-  chain_id: "SN_SEPOLIA",
-  rpc_url: starknet_creds[:rpc_url_sepolia],
-  escrow_contract_address: starknet_creds[:escrow_contract_address],
-  oracle_wallet_address: starknet_creds[:oracle_wallet_address],
-  explorer_url: "https://sepolia.voyager.online",
-  active: true
-)
-puts "  Upserted: Starknet Sepolia (active)"
-
-mainnet = Chain.find_or_initialize_by(network: "mainnet")
-mainnet.update!(
-  name: "Starknet Mainnet",
-  chain_id: "SN_MAIN",
-  rpc_url: starknet_creds[:rpc_url],
-  escrow_contract_address: starknet_creds[:escrow_contract_address],
-  oracle_wallet_address: starknet_creds[:oracle_wallet_address],
-  explorer_url: "https://voyager.online",
-  active: false
-)
-puts "  Upserted: Starknet Mainnet (inactive)"
-
-puts "Done! #{Chain.count} chains seeded."
 puts ""
 
 if Rails.env.development?

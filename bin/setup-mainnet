@@ -158,6 +158,7 @@ log "Contract built successfully."
 log "Declaring contract on Mainnet..."
 
 DECLARE_OUTPUT=$(starkli declare "$SIERRA" \
+  --casm-file "$CASM" \
   --rpc "$RPC_URL" \
   --account "$ACCOUNT_FILE" \
   $STARKLI_SIGN 2>&1) || {

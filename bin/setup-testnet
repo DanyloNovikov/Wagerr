@@ -137,12 +137,27 @@ log "Contract built successfully."
 log "Declaring contract on Sepolia..."
 
 DECLARE_OUTPUT=$(starkli declare "$SIERRA" \
+  --casm-file "$CASM" \
   --rpc "$RPC_URL" \
   --account "$ACCOUNT_FILE" \
   $STARKLI_SIGN 2>&1) || {
     if echo "$DECLARE_OUTPUT" | grep -q "already declared"; then
-      warn "Contract class already declared."
+      warn "Contract class already declared on-chain (skipping)."
       CLASS_HASH=$(echo "$DECLARE_OUTPUT" | grep -o '0x[0-9a-f]\{50,\}' | head -1)
+    elif echo "$DECLARE_OUTPUT" | grep -q "Mismatch compiled class hash"; then
+      # Sequencer's CASM compiler differs from scarb's — retry with the hash
+      # the sequencer expects (extracted from the "Expected:" field in the error).
+      EXPECTED_CASM=$(echo "$DECLARE_OUTPUT" | grep -o 'Expected: 0x[0-9a-f]*' | grep -o '0x[0-9a-f]*')
+      warn "CASM hash mismatch — retrying with sequencer's expected hash: $EXPECTED_CASM"
+      DECLARE_OUTPUT=$(starkli declare "$SIERRA" \
+        --casm-hash "$EXPECTED_CASM" \
+        --rpc "$RPC_URL" \
+        --account "$ACCOUNT_FILE" \
+        $STARKLI_SIGN 2>&1) || {
+          echo "$DECLARE_OUTPUT"
+          err "Declare failed on retry."
+          exit 1
+        }
     else
       echo "$DECLARE_OUTPUT"
       err "Declare failed."

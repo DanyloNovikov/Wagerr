@@ -77,4 +77,4 @@ aliases:
   logs: app logs -f
   dbc: app exec --interactive --reuse "bin/rails dbconsole --include-password"
   dump: app exec "bin/rails db:dump"
-  deploy-contract: app exec --interactive --reuse "bin/rails starknet:deploy"
+  deploy-contract: app exec --interactive --reuse "bin/setup-testnet"
