@@ -46,7 +46,7 @@ module ApiClients
     end
 
     def extract_ratings(stats)
-      %w[chess_blitz chess_bullet chess_rapid].each_with_object({}) do |mode, hash|
+      %w[chess_blitz chess_bullet chess_rapid chess_daily].each_with_object({}) do |mode, hash|
         next unless stats[mode]
 
         key = mode.sub("chess_", "")
