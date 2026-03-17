@@ -6,6 +6,9 @@ cairo-version = "2.16.0"
 
 [dependencies]
 starknet = "2.16.0"
+openzeppelin_access = { git = "https://github.com/OpenZeppelin/cairo-contracts.git", tag = "v3.0.0" }
+openzeppelin_security = { git = "https://github.com/OpenZeppelin/cairo-contracts.git", tag = "v3.0.0" }
+openzeppelin_upgrades = { git = "https://github.com/OpenZeppelin/cairo-contracts.git", tag = "v3.0.0" }
 
 [[target.starknet-contract]]
 sierra = true
