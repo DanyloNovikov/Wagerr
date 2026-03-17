@@ -5,6 +5,7 @@ export default class extends Controller {
   static targets = ["status", "button"]
   static values = {
     matchId: Number,
+    matchSlug: String,
     tokenAddress: String,
     wagerWei: String,
     role: String,
@@ -67,7 +68,7 @@ export default class extends Controller {
       const txHash = result.transaction_hash
       this.showStatus("Deposit submitted! Confirming...", "loading")
 
-      await confirmDeposit(this.matchIdValue, txHash, authToken)
+      await confirmDeposit(this.matchSlugValue, txHash, authToken)
 
       this.showStatus("Deposit confirmed!", "success")
     } catch (error) {

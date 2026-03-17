@@ -3,7 +3,7 @@ import { confirmModal } from "helpers/confirm_modal"
 
 export default class extends Controller {
   static targets = ["button", "status"]
-  static values = { matchId: Number }
+  static values = { matchId: String }
 
   async surrender() {
     if (!await confirmModal("Are you sure you want to surrender? Your opponent will win the wager.", { confirm: "Surrender", variant: "danger" })) return

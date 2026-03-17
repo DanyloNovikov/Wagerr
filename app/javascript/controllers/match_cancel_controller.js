@@ -3,7 +3,15 @@ import { confirmModal } from "helpers/confirm_modal"
 
 export default class extends Controller {
   static targets = ["button", "status"]
-  static values = { matchId: Number }
+  static values = { matchId: String }
+
+  connect() {
+    const myAddress = localStorage.getItem("starkzeal_address")
+    const creatorAddress = this.element.dataset.participant
+    if (myAddress && creatorAddress && myAddress.toLowerCase() === creatorAddress.toLowerCase()) {
+      this.element.classList.remove("hidden")
+    }
+  }
 
   async cancel() {
     if (!await confirmModal("Are you sure you want to cancel this match? Deposits will be refunded.", { confirm: "Cancel Match", variant: "danger" })) return
