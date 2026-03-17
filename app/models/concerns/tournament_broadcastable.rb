@@ -24,7 +24,11 @@ module TournamentBroadcastable
   def broadcast_bracket_update
     loaded = Tournament.includes(
       tournament_participants: :user,
-      tournament_matches: [ :player1_participant, :player2_participant, :winner_participant ]
+      tournament_matches: [
+        { player1_participant: :user },
+        { player2_participant: :user },
+        { winner_participant: :user }
+      ]
     ).find(id)
 
     broadcast_replace_to("tournament_#{id}",

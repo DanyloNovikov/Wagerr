@@ -22,20 +22,28 @@ class Tournaments::BracketGenerator
         p.update!(seed: i + 1)
       end
 
-      # Create all tournament match slots for all rounds
-      all_matches = {}
-
-      # Build from final round backward so we can wire next_match_id
+      # Batch-create all tournament match slots for all rounds in one INSERT
+      # Build from final round backward so we can wire next_match_id afterward
+      now = Time.current
+      rows = []
       total_rounds.downto(1) do |round|
         slots_in_round = bracket_size / (2**round)
         slots_in_round.times do |slot_idx|
-          tm = TournamentMatch.create!(
-            tournament: @tournament,
+          rows << {
+            tournament_id: @tournament.id,
             round_number: round,
-            slot_number: slot_idx + 1
-          )
-          all_matches[[ round, slot_idx + 1 ]] = tm
+            slot_number: slot_idx + 1,
+            created_at: now,
+            updated_at: now
+          }
         end
+      end
+      TournamentMatch.insert_all!(rows)
+
+      # Reload created records into the keyed lookup hash
+      all_matches = {}
+      TournamentMatch.where(tournament: @tournament).each do |tm|
+        all_matches[[ tm.round_number, tm.slot_number ]] = tm
       end
 
       # Wire next_match_id: slot N in round R feeds into slot ceil(N/2) in round R+1

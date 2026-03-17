@@ -15,6 +15,10 @@ class FeatureFlag < ApplicationRecord
       flag = find_by(key: key)
       flag.nil? || flag.enabled?
     end
+  rescue StandardError
+    # Fallback to DB query if cache store is unavailable
+    flag = find_by(key: key)
+    flag.nil? || flag.enabled?
   end
 
   def self.disabled?(key)
