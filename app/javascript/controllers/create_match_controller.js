@@ -18,7 +18,9 @@ export default class extends Controller {
                      "wagerInput", "inGameNameInput", "privateToggle",
                      "feeDisplay", "winningsDisplay", "wagerUsd", "feeUsd", "winningsUsd",
                      "status", "presets", "rulesDisplay", "rulesText",
-                     "identifierLabel", "identifierHint"]
+                     "identifierLabel", "identifierHint",
+                     "restrictionsSection", "restrictionsToggle", "restrictionMin", "restrictionMax",
+                     "minLabel", "maxLabel"]
 
   connect() {
     this._onWagerInput = () => this.updateSummary()
@@ -64,6 +66,17 @@ export default class extends Controller {
       this.identifierHintTarget.textContent = `Must match your ${label || "in-game name"} exactly`
     }
 
+    const providerType = selected.dataset.providerType
+    if (this.hasMinLabelTarget && this.hasMaxLabelTarget) {
+      if (providerType === "supercell") {
+        this.minLabelTarget.textContent = "Min Trophies"
+        this.maxLabelTarget.textContent = "Max Trophies"
+      } else {
+        this.minLabelTarget.textContent = "Min Rating"
+        this.maxLabelTarget.textContent = "Max Rating"
+      }
+    }
+
     const slug = selected.value
     try {
       const defaults = JSON.parse(localStorage.getItem("starkzeal_game_defaults") || "{}")
@@ -71,6 +84,14 @@ export default class extends Controller {
         this.inGameNameInputTarget.value = defaults[slug]
       }
     } catch { /* ignore */ }
+  }
+
+  toggleRestrictions() {
+    if (!this.hasRestrictionsSectionTarget) return
+    const hidden = this.restrictionsSectionTarget.classList.toggle("hidden")
+    if (this.hasRestrictionsToggleTarget) {
+      this.restrictionsToggleTarget.textContent = hidden ? "+" : "−"
+    }
   }
 
   currencyChanged() {
@@ -140,6 +161,19 @@ export default class extends Controller {
     const currency = this.selectedCurrency
     const isPrivate = this.hasPrivateToggleTarget && this.privateToggleTarget.checked
 
+    const restrictions = {}
+    const minVal = this.hasRestrictionMinTarget ? parseInt(this.restrictionMinTarget.value) : NaN
+    const maxVal = this.hasRestrictionMaxTarget ? parseInt(this.restrictionMaxTarget.value) : NaN
+    const providerType = selectedGame?.dataset.providerType
+    if (providerType === "supercell") {
+      if (!isNaN(minVal) && minVal > 0) restrictions.min_trophies = minVal
+      if (!isNaN(maxVal) && maxVal > 0) restrictions.max_trophies = maxVal
+    } else {
+      if (!isNaN(minVal) && minVal > 0) restrictions.min_rating = minVal
+      if (!isNaN(maxVal) && maxVal > 0) restrictions.max_rating = maxVal
+    }
+    const opponentRestrictions = Object.keys(restrictions).length > 0 ? restrictions : undefined
+
     showStatus(this.statusTarget, "Validating...", "loading")
 
     try {
@@ -155,6 +189,7 @@ export default class extends Controller {
           in_game_name: inGameName,
           currency: currency,
           private: isPrivate,
+          opponent_restrictions: opponentRestrictions,
         })
       })
 
@@ -197,6 +232,7 @@ export default class extends Controller {
           reserved_match_id: reserved_match_id,
           deposit_tx_hash: txHash,
           private: isPrivate,
+          opponent_restrictions: opponentRestrictions,
         })
       })
 

@@ -1,4 +1,12 @@
 .drop-zone.flex.flex-col.items-center.justify-center
+  - if match.opponent_restrictions.present?
+    .w-full.max-w-xs.mb-3.px-3.py-2.rounded style="background:rgba(139,92,246,0.08);border:1px solid rgba(139,92,246,0.15)"
+      p class="text-xs font-semibold uppercase tracking-wider mb-1.5" style="color:var(--purple-light)" Requirements
+      .flex.flex-wrap.gap-1
+        - match.opponent_restrictions.each do |key, value|
+          span class="text-[10px] px-1.5 py-0.5 rounded" style="background:rgba(139,92,246,0.12);color:var(--text-secondary)"
+            = "#{key.humanize}: #{number_with_delimiter(value)}"
+
   div data-controller="match-join" data-match-join-match-id-value=match.id data-match-join-match-slug-value=match.slug data-match-join-token-address-value=(match.token_contract_address || "") data-match-join-wager-wei-value=match.wager_amount_wei data-match-join-game-slug-value=match.game.slug class="text-center w-full max-w-xs"
     p class="text-sm mb-3" style="color:var(--text-faint)" Waiting for opponent...
 

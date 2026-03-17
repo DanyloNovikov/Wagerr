@@ -6,6 +6,12 @@
   div class="text-xl font-bold mb-3" style="color:var(--text-normal)"
     = match.wager_display
 
+  - if match.opponent_restrictions.present?
+    .flex.flex-wrap.gap-1.mb-2
+      - match.opponent_restrictions.each do |key, value|
+        span class="text-[10px] px-1.5 py-0.5 rounded" style="background:rgba(139,92,246,0.1);color:var(--purple-light)"
+          = "#{key.humanize}: #{number_with_delimiter(value)}"
+
   .space-y-2
     - match.match_players.each do |mp|
       .flex.items-center.justify-between

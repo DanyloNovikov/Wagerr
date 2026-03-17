@@ -14,7 +14,7 @@ fieldset data-field=field_key
   .grid.grid-cols-2.gap-3
     - @games.each do |game|
       label.cursor-pointer
-        input.hidden.peer type="radio" name="game_slug" value=game.slug data-action="#{ctrl}#gameChanged" data-rules-id="#{id_prefix}-#{game.slug}" data-identifier-label=(game.api_identifier_label || "In-Game Name") data-identifier-hint=(game.api_identifier_hint || "e.g. Player#12345") data={"#{ctrl}-target" => "gameRadio"}
+        input.hidden.peer type="radio" name="game_slug" value=game.slug data-action="#{ctrl}#gameChanged" data-rules-id="#{id_prefix}-#{game.slug}" data-identifier-label=(game.api_identifier_label || "In-Game Name") data-identifier-hint=(game.api_identifier_hint || "e.g. Player#12345") data-provider-type=(game.provider&.provider_type) data={"#{ctrl}-target" => "gameRadio"}
         .radio-card
           div class="text-sm font-semibold" style="color:var(--text-normal)" = game.name
           div class="text-xs mt-0.5" style="color:var(--text-faint)" = game_desc
