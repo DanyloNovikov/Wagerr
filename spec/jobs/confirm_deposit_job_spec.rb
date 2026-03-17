@@ -64,11 +64,15 @@ RSpec.describe ConfirmDepositJob, type: :job do
     end
   end
 
+  let(:escrow_address) { "0x06b3c0ddd94263c33a9387e1fde62fe1dae01d962404e2d9c16ddf1fbbed8ed1" }
+  let(:valid_receipt) { { "events" => [ { "from_address" => escrow_address } ] } }
+
   describe "ACCEPTED_ON_L2 with SUCCEEDED execution" do
     before do
       allow(rpc_client).to receive(:get_transaction_status).and_return(
         { "finality_status" => "ACCEPTED_ON_L2", "execution_status" => "SUCCEEDED" }
       )
+      allow(rpc_client).to receive(:get_transaction_receipt).with(tx_hash).and_return(valid_receipt)
     end
 
     it "marks the match_player as deposited" do
@@ -105,6 +109,7 @@ RSpec.describe ConfirmDepositJob, type: :job do
       allow(rpc_client).to receive(:get_transaction_status).and_return(
         { "finality_status" => "ACCEPTED_ON_L1", "execution_status" => "SUCCEEDED" }
       )
+      allow(rpc_client).to receive(:get_transaction_receipt).with(tx_hash).and_return(valid_receipt)
     end
 
     it "marks the match_player as deposited" do
@@ -170,10 +175,10 @@ RSpec.describe ConfirmDepositJob, type: :job do
           )
         end
 
-        it "raises a RuntimeError so ActiveJob retries the job" do
+        it "raises a TransactionPendingError so ActiveJob retries the job" do
           expect {
             described_class.new.perform(record.id, creator_user.id, tx_hash)
-          }.to raise_error(RuntimeError, /not yet finalized/)
+          }.to raise_error(ConfirmDepositJob::TransactionPendingError, /not yet finalized/)
         end
 
         it "does not modify the match_player" do
@@ -192,10 +197,10 @@ RSpec.describe ConfirmDepositJob, type: :job do
       )
     end
 
-    it "raises a RuntimeError so ActiveJob retries" do
+    it "raises a TransactionPendingError so ActiveJob retries" do
       expect {
         described_class.new.perform(record.id, creator_user.id, tx_hash)
-      }.to raise_error(RuntimeError, /not yet finalized/)
+      }.to raise_error(ConfirmDepositJob::TransactionPendingError, /not yet finalized/)
     end
   end
 
@@ -240,6 +245,7 @@ RSpec.describe ConfirmDepositJob, type: :job do
       allow(rpc_client).to receive(:get_transaction_status).and_return(
         { "finality_status" => "ACCEPTED_ON_L2", "execution_status" => "SUCCEEDED" }
       )
+      allow(rpc_client).to receive(:get_transaction_receipt).with(tx_hash).and_return(valid_receipt)
       record.match_players.find_by(user: challenger_user).update!(deposited: true)
     end
 
@@ -271,6 +277,7 @@ RSpec.describe ConfirmDepositJob, type: :job do
       allow(rpc_client).to receive(:get_transaction_status).and_return(
         { "finality_status" => "ACCEPTED_ON_L2", "execution_status" => "SUCCEEDED" }
       )
+      allow(rpc_client).to receive(:get_transaction_receipt).with(tx_hash).and_return(valid_receipt)
     end
 
     context "when the depositing player is the creator and match is waiting" do

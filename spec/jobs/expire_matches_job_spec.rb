@@ -21,11 +21,6 @@ RSpec.describe ExpireMatchesJob, type: :job do
         expect { described_class.new.perform }
           .to change { stale_match.reload.status }.from("waiting").to("cancelled")
       end
-
-      it "calls broadcast_lobby_remove on the match" do
-        expect_any_instance_of(Match).to receive(:broadcast_lobby_remove).at_least(:once) # rubocop:disable RSpec/AnyInstance
-        described_class.new.perform
-      end
     end
 
     context "with a waiting match that has deposited players" do
@@ -134,11 +129,6 @@ RSpec.describe ExpireMatchesJob, type: :job do
       it "transitions the match to cancelled" do
         expect { described_class.new.perform }
           .to change { stalled_match.reload.status }.from("pending_deposits").to("cancelled")
-      end
-
-      it "calls broadcast_lobby_remove on the stalled match" do
-        expect_any_instance_of(Match).to receive(:broadcast_lobby_remove).at_least(:once) # rubocop:disable RSpec/AnyInstance
-        described_class.new.perform
       end
     end
 

@@ -95,14 +95,14 @@ RSpec.describe Matches::Joiner do
       }.to raise_error(BaseValidator::ValidationError)
     end
 
-    it "raises if match is not in waiting state" do
+    it "raises ValidationError if match is not in waiting state" do
       match.join_match!
 
       expect {
         described_class.new(
           user: challenger, match: match, in_game_name: "Late"
         ).call
-      }.to raise_error(AASM::InvalidTransition)
+      }.to raise_error(BaseValidator::ValidationError, /just joined/)
     end
 
     it "returns the match" do

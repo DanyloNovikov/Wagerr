@@ -54,7 +54,7 @@ RSpec.describe Prices::Fetcher do
 
       before do
         allow(Rails.cache).to receive(:fetch)
-          .with(Prices::Fetcher::CACHE_KEY, expires_in: Prices::Fetcher::CACHE_TTL)
+          .with(Prices::Fetcher::CACHE_KEY, expires_in: Prices::Fetcher::CACHE_TTL, race_condition_ttl: 10.seconds)
           .and_return(cached_prices)
       end
 
@@ -75,9 +75,9 @@ RSpec.describe Prices::Fetcher do
         allow_any_instance_of(ApiClients::Coingecko).to receive(:connection).and_return(conn)
       end
 
-      it "calls Rails.cache.fetch with CACHE_KEY and CACHE_TTL" do
+      it "calls Rails.cache.fetch with CACHE_KEY, CACHE_TTL and race_condition_ttl" do
         expect(Rails.cache).to receive(:fetch)
-          .with(Prices::Fetcher::CACHE_KEY, expires_in: Prices::Fetcher::CACHE_TTL)
+          .with(Prices::Fetcher::CACHE_KEY, expires_in: Prices::Fetcher::CACHE_TTL, race_condition_ttl: 10.seconds)
           .and_call_original
 
         described_class.call
