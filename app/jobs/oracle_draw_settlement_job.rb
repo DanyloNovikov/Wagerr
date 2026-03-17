@@ -28,6 +28,7 @@ class OracleDrawSettlementJob < ApplicationJob
 
     oracle_tx.update!(status: "confirmed", tx_hash: tx_hash)
     match.update!(chain_tx_hash: tx_hash)
+    match.settle!
 
     match.broadcast_match_content
   rescue Starknet::TransactionSender::TransactionError, ApiClients::StarknetRpc::RpcError => e

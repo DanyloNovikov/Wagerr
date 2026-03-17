@@ -148,7 +148,7 @@ class Match < ApplicationRecord
   end
 
   def both_deposited?
-    match_players.select(&:deposited?).size >= 2
+    match_players.where(deposited: true).count >= 2
   end
 
   def self.generate_unique_invite_code

@@ -7,6 +7,7 @@ class OracleRefundJob < ApplicationJob
   def perform(match_id)
     match = Match.find(match_id)
     return unless match.cancelled? || match.disputed?
+    return if OracleTransaction.where(match: match, action: "refund").where(status: %w[pending confirmed]).exists?
 
     oracle_tx = OracleTransaction.create!(
       match: match,
@@ -21,6 +22,7 @@ class OracleRefundJob < ApplicationJob
     tx_hash = sender.refund_match(match_id: match.contract_match_id.to_i, player_addresses: player_addresses)
 
     oracle_tx.update!(status: "confirmed", tx_hash: tx_hash)
+    match.settle! if match.may_settle?
 
     match.broadcast_match_content
   rescue Starknet::TransactionSender::TransactionError => e

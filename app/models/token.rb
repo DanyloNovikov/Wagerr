@@ -38,7 +38,7 @@ class Token < ApplicationRecord
   validates :decimals, presence: true, numericality: { only_integer: true, greater_than_or_equal_to: 0 }
   validates :contract_address, presence: true, uniqueness: { scope: :chain_id },
     format: { with: Starknet::Constants::STARKNET_ADDRESS_RE, message: "must be a valid Starknet address" }
-  validates :logo_url, format: { with: /\Ahttps?:\/\//i, message: "must be an http/https URL" }, allow_blank: true
+  validates :logo_url, format: { with: /\Ahttps?:\/\/.+\z/i, message: "must be an http/https URL" }, allow_blank: true
 
   scope :active, -> { where(active: true) }
   scope :ordered, -> { order(position: :asc, code: :asc) }

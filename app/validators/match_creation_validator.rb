@@ -10,6 +10,10 @@ class MatchCreationValidator < BaseValidator
       },
 
       Rules::Custom.new { |p, e|
+        e[:general] = "Authentication required" unless p[:user]
+      },
+
+      Rules::Custom.new { |p, e|
         e[:general] = "Your account is restricted from creating matches" unless p[:user]&.can_create_match?
       },
 

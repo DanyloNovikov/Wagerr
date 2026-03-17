@@ -140,7 +140,7 @@ ActiveAdmin.register User do
     authorize! :ban, resource
     reason = params[:reason].to_s.strip.presence || "Banned by admin"
     resource.update!(banned: true, ban_reason: reason)
-    Trust::ScoreCalculator.new(resource).penalty(:admin_ban) if defined?(Trust::ScoreCalculator)
+    Trust::ScoreCalculator.new(user: resource, event: :fraud_detected).call if defined?(Trust::ScoreCalculator)
     redirect_to admin_user_path(resource), notice: "User banned: #{reason}"
   end
 
