@@ -3,13 +3,13 @@
 class MatchesController < ApplicationController
   include JwtAuthenticatable
 
-  JSON_ACTIONS = [ :create, :join, :cancel, :confirm_deposit, :validate, :surrender ].freeze
-  AUTH_ACTIONS = [ :create, :join, :cancel, :confirm_deposit, :validate, :my_matches, :surrender ].freeze
+  JSON_ACTIONS = [ :create, :join, :cancel, :confirm_deposit, :validate, :validate_join, :surrender ].freeze
+  AUTH_ACTIONS = [ :create, :join, :cancel, :confirm_deposit, :validate, :validate_join, :my_matches, :surrender ].freeze
 
   skip_forgery_protection only: JSON_ACTIONS
   before_action :authenticate_user_from_token!, only: AUTH_ACTIONS
-  before_action :set_match, only: [ :show, :join, :cancel, :confirm_deposit, :surrender ]
-  before_action :check_feature_flag, only: [ :index, :new, :create, :validate ]
+  before_action :set_match, only: [ :show, :validate_join, :join, :cancel, :confirm_deposit, :surrender ]
+  before_action :check_feature_flag, only: [ :index, :new, :create, :validate, :validate_join ]
 
   def new
     @games = Game.active.order(:position, :name)
@@ -39,29 +39,24 @@ class MatchesController < ApplicationController
   def show
     if @match.private?
       viewer = current_jwt_user_if_present
-      unless viewer && @match.match_players.exists?(user: viewer)
-        raise ActiveRecord::RecordNotFound
-      end
+
+      raise ActiveRecord::RecordNotFound unless viewer && @match.match_players.exists?(user: viewer)
     end
   end
 
   def show_by_invite
     code = params[:code].to_s
 
-    # Reject malformed codes before hitting the database.  Valid codes are
-    # exactly 8 uppercase alphanumeric characters (A-Z0-9) — any other input
-    # is a probe or a typo.  Returning 404 here is indistinguishable from a
-    # missing code, so no information is leaked.
-    unless code.match?(InviteCodeGenerator::CODE_FORMAT)
-      raise ActiveRecord::RecordNotFound
-    end
+    raise ActiveRecord::RecordNotFound unless code.match?(InviteCodeGenerator::CODE_FORMAT)
 
-    # Scope to private: true so that a public match's numeric ID (or other
-    # data) cannot be surfaced through this unauthenticated endpoint.
-    # find_by! raises RecordNotFound automatically, which ApplicationController
-    # rescues uniformly.
-    @match = Match.includes(:game, :token, :winner, :verifications, match_players: :user)
-                  .find_by!(invite_code: code, private: true)
+    @match = Match.includes(
+      :game,
+      :token,
+      :winner,
+      :verifications,
+      match_players: :user
+    ).find_by!(invite_code: code, private: true)
+
     render :show
   end
 
@@ -70,8 +65,11 @@ class MatchesController < ApplicationController
     token_record = Token.available.find_by(code: params[:currency] || "STRK")
 
     MatchCreationValidator.new.validate!(
-      user: current_jwt_user, game_slug: game, token: token_record,
-      wager_amount: params[:wager_amount_wei], in_game_name: params[:in_game_name]
+      user: current_jwt_user,
+      game_slug: game,
+      token: token_record,
+      wager_amount: params[:wager_amount_wei],
+      in_game_name: params[:in_game_name]
     )
 
     verify_player_exists!(game, params[:in_game_name])
@@ -91,14 +89,33 @@ class MatchesController < ApplicationController
     profile = fetch_player_profile(game, params[:in_game_name])
 
     match = Matches::Creator.new(
-      user: current_jwt_user, game: game,
-      wager_amount_wei: params[:wager_amount_wei], in_game_name: params[:in_game_name],
-      currency: params[:currency], reserved_id: params[:reserved_match_id],
-      deposit_tx_hash: params[:deposit_tx_hash], profile_data: profile,
+      user: current_jwt_user,
+      game: game,
+      wager_amount_wei: params[:wager_amount_wei],
+      in_game_name: params[:in_game_name],
+      currency: params[:currency],
+      reserved_id: params[:reserved_match_id],
+      deposit_tx_hash: params[:deposit_tx_hash],
+      profile_data: profile,
       private_match: ActiveModel::Type::Boolean.new.cast(params[:private]) || false
     ).call
 
-    render json: { match: MatchSerializer.new(match, viewer: current_jwt_user).as_json }, status: :created
+    render json: {
+      match: MatchSerializer.new(match, viewer: current_jwt_user).as_json
+    }, status: :created
+  end
+
+  def validate_join
+    MatchJoinValidator.new.validate!(
+      user: current_jwt_user,
+      match: @match,
+      in_game_name: params[:in_game_name]
+    )
+
+    verify_player_exists!(@match.game, params[:in_game_name])
+    profile = fetch_player_profile(@match.game, params[:in_game_name])
+
+    render json: { valid: true, player_profile: profile }
   end
 
   def join
@@ -106,16 +123,24 @@ class MatchesController < ApplicationController
     profile = fetch_player_profile(@match.game, params[:in_game_name])
 
     match = Matches::Joiner.new(
-      user: current_jwt_user, match: @match, in_game_name: params[:in_game_name],
-      profile_data: profile
+      user: current_jwt_user,
+      match: @match,
+      in_game_name: params[:in_game_name],
+      profile_data: profile,
+      deposit_tx_hash: params[:deposit_tx_hash]
     ).call
 
-    render json: { match: MatchSerializer.new(match, viewer: current_jwt_user).as_json }
+    render json: {
+      match: MatchSerializer.new(match, viewer: current_jwt_user).as_json
+    }
   end
 
   def cancel
     match = Matches::Canceller.new(user: current_jwt_user, match: @match).call
-    render json: { match: MatchSerializer.new(match, viewer: current_jwt_user).as_json }
+
+    render json: {
+      match: MatchSerializer.new(match, viewer: current_jwt_user).as_json
+    }
   end
 
   def confirm_deposit
@@ -196,7 +221,7 @@ class MatchesController < ApplicationController
   def check_feature_flag
     unless FeatureFlag.enabled?(FeatureFlag::MATCH)
       @disabled_feature = "Match"
-      return render "pages/feature_disabled", status: :service_unavailable
+      render "pages/feature_disabled", status: :service_unavailable
     end
   end
 end

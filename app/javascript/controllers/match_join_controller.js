@@ -1,10 +1,11 @@
 import { Controller } from "@hotwired/stimulus"
-import { executeJoinDeposit, getWalletAccount, confirmDeposit } from "starknet/deposit"
+import { executeJoinDeposit, getWalletAccount } from "starknet/deposit"
 
 export default class extends Controller {
   static targets = ["form", "inGameName", "status", "joinButton", "showFormButton"]
   static values = {
     matchId: Number,
+    matchSlug: String,
     tokenAddress: String,
     wagerWei: String,
     gameSlug: String
@@ -69,10 +70,10 @@ export default class extends Controller {
     }
 
     try {
-      // Step 1: Join match on backend
-      this.showStatusMessage("Joining match...", "loading")
+      // Step 1: Validate join eligibility and player existence
+      this.showStatusMessage("Validating player...", "loading")
 
-      const resp = await fetch(`/matches/${this.matchIdValue}/join`, {
+      const validateResp = await fetch(`/matches/${this.matchSlugValue}/validate_join`, {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
@@ -81,48 +82,71 @@ export default class extends Controller {
         body: JSON.stringify({ in_game_name: inGameName })
       })
 
-      const data = await resp.json()
+      const validateData = await validateResp.json()
 
-      if (!resp.ok) {
-        const msg = data.errors?.general || data.errors?.in_game_name || data.error || "Failed to join match"
+      if (!validateResp.ok) {
+        const msg = validateData.errors?.in_game_name || validateData.errors?.general || validateData.error || "Validation failed"
         this.showStatusMessage(msg, "error")
         this.resetButton()
         return
       }
 
-      // Step 2: Deposit on-chain
+      // Step 2: Deposit on-chain (before joining)
       const account = getWalletAccount()
       if (!account) {
-        this.showStatusMessage("Joined! Connect wallet to deposit.", "success")
-        setTimeout(() => Turbo.visit(window.location.href, { action: "replace" }), 1500)
+        this.showStatusMessage("Connect your wallet to deposit.", "error")
+        this.resetButton()
         return
       }
 
       this.showStatusMessage("Approve deposit in your wallet...", "loading")
 
-      const result = await executeJoinDeposit(
-        account,
-        this.tokenAddressValue,
-        this.matchIdValue,
-        this.wagerWeiValue
-      )
+      let txHash
+      try {
+        const result = await executeJoinDeposit(
+          account,
+          this.tokenAddressValue,
+          this.matchIdValue,
+          this.wagerWeiValue
+        )
+        txHash = result.transaction_hash
+      } catch (depositError) {
+        if (depositError.message?.includes("User abort") || depositError.message?.includes("rejected")) {
+          this.showStatusMessage("Deposit was cancelled.", "error")
+        } else {
+          this.showStatusMessage("Deposit was not successful.", "error")
+        }
+        this.resetButton()
+        return
+      }
 
-      const txHash = result.transaction_hash
+      // Step 3: Join match with deposit tx hash
+      this.showStatusMessage("Joining match...", "loading")
 
-      // Step 3: Confirm deposit with backend
-      this.showStatusMessage("Deposit submitted! Confirming...", "loading")
-      await confirmDeposit(this.matchIdValue, txHash, authToken)
+      const joinResp = await fetch(`/matches/${this.matchSlugValue}/join`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "Authorization": `Bearer ${authToken}`
+        },
+        body: JSON.stringify({ in_game_name: inGameName, deposit_tx_hash: txHash })
+      })
 
-      this.showStatusMessage("Deposit confirmed!", "success")
+      const joinData = await joinResp.json()
+
+      if (!joinResp.ok) {
+        const msg = joinData.errors?.in_game_name || joinData.errors?.general || joinData.error || "Failed to join match"
+        this.showStatusMessage(msg, "error")
+        this.resetButton()
+        return
+      }
+
+      this.showStatusMessage("Joined successfully!", "success")
       setTimeout(() => Turbo.visit(window.location.href, { action: "replace" }), 1000)
     } catch (error) {
-      if (error.message?.includes("User abort") || error.message?.includes("rejected")) {
-        this.showStatusMessage("Deposit skipped. You can deposit later.", "error")
-        setTimeout(() => Turbo.visit(window.location.href, { action: "replace" }), 2000)
-      } else {
-        this.showStatusMessage(`Error: ${error.message || "Unknown error"}`, "error")
-        this.resetButton()
-      }
+      console.error("[MatchJoinController] Unexpected error:", error)
+      this.showStatusMessage("An unexpected error occurred. Please try again.", "error")
+      this.resetButton()
     }
   }
 

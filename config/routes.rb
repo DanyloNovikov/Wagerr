@@ -26,6 +26,7 @@ Rails.application.routes.draw do
       post :validate
     end
     member do
+      post :validate_join
       post :join
       post :cancel
       post :confirm_deposit
