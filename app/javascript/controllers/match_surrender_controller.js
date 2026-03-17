@@ -1,11 +1,24 @@
 import { Controller } from "@hotwired/stimulus"
 import { confirmModal } from "helpers/confirm_modal"
 
+function escapeHtml(str) {
+  const div = document.createElement("div")
+  div.textContent = str
+  return div.innerHTML
+}
+
+function fetchWithTimeout(url, options = {}, timeoutMs = 15000) {
+  const controller = new AbortController()
+  const timer = setTimeout(() => controller.abort(), timeoutMs)
+  return fetch(url, { ...options, signal: controller.signal }).finally(() => clearTimeout(timer))
+}
+
 export default class extends Controller {
   static targets = ["button", "status"]
   static values = { matchId: String }
 
   async surrender() {
+    if (this.submitting) return
     if (!await confirmModal("Are you sure you want to surrender? Your opponent will win the wager.", { confirm: "Surrender", variant: "danger" })) return
 
     const authToken = localStorage.getItem("starkzeal_token")
@@ -14,11 +27,12 @@ export default class extends Controller {
       return
     }
 
+    this.submitting = true
     this.buttonTarget.disabled = true
     this.showStatus("Surrendering...", "loading")
 
     try {
-      const resp = await fetch(`/matches/${this.matchIdValue}/surrender`, {
+      const resp = await fetchWithTimeout(`/matches/${this.matchIdValue}/surrender`, {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
@@ -29,7 +43,7 @@ export default class extends Controller {
       const data = await resp.json()
 
       if (resp.ok) {
-        this.showStatus(`You surrendered. Winner: ${data.winner}`, "success")
+        this.showStatus(`You surrendered. Winner: ${escapeHtml(data.winner)}`, "success")
         this.buttonTarget.style.display = "none"
       } else {
         this.showStatus(data.error || "Surrender failed", "error")
@@ -38,6 +52,8 @@ export default class extends Controller {
     } catch (error) {
       this.showStatus(`Error: ${error.message}`, "error")
       this.buttonTarget.disabled = false
+    } finally {
+      this.submitting = false
     }
   }
 
@@ -49,7 +65,7 @@ export default class extends Controller {
     }
     const s = colors[type] || colors.error
     const el = this.statusTarget
-    el.innerHTML = `<span>${s.icon}</span> ${message}`
+    el.innerHTML = `<span>${s.icon}</span> ${escapeHtml(message)}`
     el.style.cssText = `
       display:flex;align-items:center;gap:0.5rem;
       padding:0.75rem 1rem;margin-top:0.75rem;font-size:0.8rem;font-weight:500;

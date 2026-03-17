@@ -41,12 +41,28 @@ export default class extends Controller {
     // be removed and re-added, so we re-attach on attribute/childList changes.
     this._rootObserver = new MutationObserver(this._onRootMutation.bind(this))
     this._rootObserver.observe(this.element, { childList: true, subtree: false })
+
+    // Stale-data recovery: if the tab was hidden for >30s, reload on return
+    // so that any Turbo Stream updates missed during disconnect are recovered.
+    this._lastVisible = Date.now()
+    this._onVisibility = () => {
+      if (!document.hidden) {
+        const elapsed = Date.now() - this._lastVisible
+        if (elapsed > 30000) {
+          Turbo.visit(window.location.href, { action: "replace" })
+        }
+      } else {
+        this._lastVisible = Date.now()
+      }
+    }
+    document.addEventListener("visibilitychange", this._onVisibility)
   }
 
   disconnect() {
     this._observer?.disconnect()
     this._rootObserver?.disconnect()
     this._clearTitleFlash?.()
+    document.removeEventListener("visibilitychange", this._onVisibility)
   }
 
   // ── Private ──────────────────────────────────────────────────────────────

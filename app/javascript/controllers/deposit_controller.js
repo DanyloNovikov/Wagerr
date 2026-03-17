@@ -1,6 +1,12 @@
 import { Controller } from "@hotwired/stimulus"
 import { executeCreateDeposit, executeJoinDeposit, getWalletAccount, ensureWalletAccount, confirmDeposit } from "starknet/deposit"
 
+function fetchWithTimeout(url, options = {}, timeoutMs = 15000) {
+  const controller = new AbortController()
+  const timer = setTimeout(() => controller.abort(), timeoutMs)
+  return fetch(url, { ...options, signal: controller.signal }).finally(() => clearTimeout(timer))
+}
+
 export default class extends Controller {
   static targets = ["status", "button"]
   static values = {
@@ -33,9 +39,13 @@ export default class extends Controller {
   }
 
   async deposit() {
+    if (this.submitting) return
+    this.submitting = true
+
     const authToken = localStorage.getItem("starkzeal_token")
     if (!authToken) {
       this.showStatus("Please connect your wallet first", "error")
+      this.submitting = false
       return
     }
 
@@ -46,6 +56,7 @@ export default class extends Controller {
     }
     if (!account) {
       this.showStatus("No wallet detected. Install ArgentX or Braavos.", "error")
+      this.submitting = false
       return
     }
 
@@ -68,7 +79,7 @@ export default class extends Controller {
       const txHash = result.transaction_hash
       this.showStatus("Deposit submitted! Confirming...", "loading")
 
-      await confirmDeposit(this.matchSlugValue, txHash, authToken)
+      await confirmDeposit(this.matchSlugValue, txHash, authToken, fetchWithTimeout)
 
       this.showStatus("Deposit confirmed!", "success")
     } catch (error) {
@@ -78,6 +89,8 @@ export default class extends Controller {
         this.showStatus(`Deposit failed: ${error.message || "Unknown error"}`, "error")
       }
       this.resetButton()
+    } finally {
+      this.submitting = false
     }
   }
 

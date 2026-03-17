@@ -1,6 +1,12 @@
 import { Controller } from "@hotwired/stimulus"
 import { executeJoinDeposit, getWalletAccount } from "starknet/deposit"
 
+function fetchWithTimeout(url, options = {}, timeoutMs = 15000) {
+  const controller = new AbortController()
+  const timer = setTimeout(() => controller.abort(), timeoutMs)
+  return fetch(url, { ...options, signal: controller.signal }).finally(() => clearTimeout(timer))
+}
+
 export default class extends Controller {
   static targets = ["form", "inGameName", "status", "joinButton", "showFormButton"]
   static values = {
@@ -52,15 +58,20 @@ export default class extends Controller {
   }
 
   async join() {
+    if (this.submitting) return
+    this.submitting = true
+
     const authToken = localStorage.getItem("starkzeal_token")
     if (!authToken) {
       window.dispatchEvent(new CustomEvent("wallet:request-connect"))
+      this.submitting = false
       return
     }
 
     const inGameName = this.hasInGameNameTarget ? this.inGameNameTarget.value.trim() : ""
     if (!inGameName) {
       this.showStatusMessage("Please enter your in-game name", "error")
+      this.submitting = false
       return
     }
 
@@ -73,7 +84,7 @@ export default class extends Controller {
       // Step 1: Validate join eligibility and player existence
       this.showStatusMessage("Validating player...", "loading")
 
-      const validateResp = await fetch(`/matches/${this.matchSlugValue}/validate_join`, {
+      const validateResp = await fetchWithTimeout(`/matches/${this.matchSlugValue}/validate_join`, {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
@@ -123,14 +134,14 @@ export default class extends Controller {
       // Step 3: Join match with deposit tx hash
       this.showStatusMessage("Joining match...", "loading")
 
-      const joinResp = await fetch(`/matches/${this.matchSlugValue}/join`, {
+      const joinResp = await fetchWithTimeout(`/matches/${this.matchSlugValue}/join`, {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
           "Authorization": `Bearer ${authToken}`
         },
         body: JSON.stringify({ in_game_name: inGameName, deposit_tx_hash: txHash })
-      })
+      }, 30000)
 
       const joinData = await joinResp.json()
 
@@ -147,6 +158,8 @@ export default class extends Controller {
       console.error("[MatchJoinController] Unexpected error:", error)
       this.showStatusMessage("An unexpected error occurred. Please try again.", "error")
       this.resetButton()
+    } finally {
+      this.submitting = false
     }
   }
 

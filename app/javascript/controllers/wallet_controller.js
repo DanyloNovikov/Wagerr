@@ -17,6 +17,10 @@ export default class extends Controller {
 
   disconnect() {
     window.removeEventListener("wallet:request-connect", this._onRequestConnect)
+    if (this._starknet?.off) {
+      this._starknet.off("accountsChanged", this._onAccountChanged)
+      this._starknet.off("networkChanged", this._onNetworkChanged)
+    }
   }
 
   // Detect wallet across different injection patterns
@@ -32,7 +36,12 @@ export default class extends Controller {
     try {
       const starknet = this.detectWallet()
       if (!starknet) {
-        alert("Please install ArgentX or Braavos wallet extension")
+        const isMobile = /iPhone|iPad|iPod|Android/i.test(navigator.userAgent)
+        if (isMobile) {
+          alert("Please open this page in your Braavos or Argent mobile wallet browser.")
+        } else {
+          alert("Please install the ArgentX or Braavos wallet extension for your browser.")
+        }
         return
       }
 
@@ -102,6 +111,22 @@ export default class extends Controller {
       const signature = await account.signMessage(typedData)
       console.log("[StarkZeal] Signature received:", signature)
 
+      // Compute the typed data hash the wallet signed. account.hashMessage() is part
+      // of the starknet.js Account interface (v5+) and available on ArgentX and Braavos.
+      // The backend needs this hash to call is_valid_signature on the account contract
+      // without reimplementing SNIP-12 Pedersen hashing in Ruby.
+      let messageHash = null
+      if (typeof account.hashMessage === "function") {
+        messageHash = await account.hashMessage(typedData)
+      }
+      console.log("[StarkZeal] Message hash:", messageHash)
+
+      if (!messageHash) {
+        console.error("[StarkZeal] account.hashMessage not available", account)
+        alert("Your wallet extension does not support hashMessage. Please update ArgentX or Braavos to the latest version.")
+        return
+      }
+
       // Normalize signature to array of strings
       let sigArray
       if (Array.isArray(signature)) {
@@ -112,13 +137,15 @@ export default class extends Controller {
         sigArray = [String(signature)]
       }
 
-      // Step 3: verify signature on backend
+      // Step 3: verify signature on backend — send hash alongside signature so the
+      // backend can call is_valid_signature on the account contract.
       const verifyResp = await fetch("/auth/verify", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           starknet_address: address,
-          signature: sigArray
+          signature: sigArray,
+          message_hash: messageHash
         })
       })
       if (!verifyResp.ok) {
@@ -134,6 +161,16 @@ export default class extends Controller {
         localStorage.setItem("starkzeal_address", address)
         this.token = verifyData.token
         this.walletAddress = address
+
+        // Store wallet reference and attach account/network change listeners
+        this._starknet = starknet
+        this._onAccountChanged = () => this.disconnectWallet()
+        this._onNetworkChanged = () => this.disconnectWallet()
+        if (starknet.on) {
+          starknet.on("accountsChanged", this._onAccountChanged)
+          starknet.on("networkChanged", this._onNetworkChanged)
+        }
+
         this.enableConnectButtons()
         this.showConnected()
         this.connecting = false

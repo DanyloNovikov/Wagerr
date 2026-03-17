@@ -23,6 +23,9 @@ export function confirmModal(message, { confirm = "Confirm", cancel = "Cancel", 
 
     const modal = document.createElement("div")
     modal.className = "confirm-modal"
+    modal.setAttribute("role", "dialog")
+    modal.setAttribute("aria-modal", "true")
+    modal.setAttribute("aria-label", message || "Confirmation")
 
     const msg = document.createElement("p")
     msg.className = "confirm-modal-message"
@@ -67,7 +70,23 @@ export function confirmModal(message, { confirm = "Confirm", cancel = "Cancel", 
       if (e.target === overlay) close(false)
     })
     overlay.addEventListener("keydown", (e) => {
-      if (e.key === "Escape") close(false)
+      if (e.key === "Escape") {
+        close(false)
+        return
+      }
+      if (e.key === "Tab") {
+        const focusable = modal.querySelectorAll("button")
+        if (focusable.length === 0) return
+        const first = focusable[0]
+        const last = focusable[focusable.length - 1]
+        if (e.shiftKey && document.activeElement === first) {
+          e.preventDefault()
+          last.focus()
+        } else if (!e.shiftKey && document.activeElement === last) {
+          e.preventDefault()
+          first.focus()
+        }
+      }
     })
   })
 }

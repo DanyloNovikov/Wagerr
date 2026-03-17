@@ -62,15 +62,16 @@ export async function executeJoinDeposit(account, tokenAddress, matchId, wagerWe
   return await account.execute(calls)
 }
 
-// Confirm a deposit tx_hash with the backend
-export async function confirmDeposit(matchId, txHash, authToken) {
-  const resp = await fetch(`/matches/${matchId}/confirm_deposit`, {
+// Confirm a deposit tx_hash with the backend.
+// Accepts an optional fetchFn (e.g. fetchWithTimeout) — defaults to global fetch.
+export async function confirmDeposit(matchId, txHash, authToken, fetchFn = fetch) {
+  const resp = await fetchFn(`/matches/${matchId}/confirm_deposit`, {
     method: "POST",
     headers: {
       "Content-Type": "application/json",
       "Authorization": `Bearer ${authToken}`
     },
     body: JSON.stringify({ tx_hash: txHash })
-  })
+  }, 30000)
   return await resp.json()
 }

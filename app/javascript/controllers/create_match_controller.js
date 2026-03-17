@@ -6,6 +6,12 @@ import {
   updatePresetButtons
 } from "helpers/form_helpers"
 
+function fetchWithTimeout(url, options = {}, timeoutMs = 15000) {
+  const controller = new AbortController()
+  const timer = setTimeout(() => controller.abort(), timeoutMs)
+  return fetch(url, { ...options, signal: controller.signal }).finally(() => clearTimeout(timer))
+}
+
 const FIELD_MAP = {
   game_slug:    { selector: '[data-field="game"]' },
   currency:     { selector: '[data-field="currency"]' },
@@ -140,17 +146,22 @@ export default class extends Controller {
   }
 
   async submit() {
+    if (this.submitting) return
+    this.submitting = true
+
     clearErrors(this.element, this.statusTarget)
 
     const authToken = localStorage.getItem("starkzeal_token")
     if (!authToken) {
       showStatus(this.statusTarget, "Please connect your wallet first", "error")
+      this.submitting = false
       return
     }
 
     const account = getWalletAccount()
     if (!account) {
       showStatus(this.statusTarget, "Wallet not detected. Install ArgentX or Braavos.", "error")
+      this.submitting = false
       return
     }
 
@@ -177,7 +188,7 @@ export default class extends Controller {
     showStatus(this.statusTarget, "Validating...", "loading")
 
     try {
-      const validateResp = await fetch("/matches/validate", {
+      const validateResp = await fetchWithTimeout("/matches/validate", {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
@@ -218,7 +229,7 @@ export default class extends Controller {
 
       showStatus(this.statusTarget, "Deposit submitted! Creating match...", "loading")
 
-      const createResp = await fetch("/matches", {
+      const createResp = await fetchWithTimeout("/matches", {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
@@ -234,7 +245,7 @@ export default class extends Controller {
           private: isPrivate,
           opponent_restrictions: opponentRestrictions,
         })
-      })
+      }, 30000)
 
       const createData = await createResp.json()
 
@@ -251,6 +262,8 @@ export default class extends Controller {
       } else {
         showStatus(this.statusTarget, `Deposit failed: ${msg || "Unknown error"}`, "error")
       }
+    } finally {
+      this.submitting = false
     }
   }
 }
