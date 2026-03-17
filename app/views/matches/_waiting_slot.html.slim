@@ -1,5 +1,5 @@
 .drop-zone.flex.flex-col.items-center.justify-center
-  div data-controller="match-join" data-match-join-match-id-value=match.id data-match-join-token-address-value=(match.token_contract_address || "") data-match-join-wager-wei-value=match.wager_amount_wei data-match-join-game-slug-value=match.game.slug class="text-center w-full max-w-xs"
+  div data-controller="match-join" data-match-join-match-id-value=match.id data-match-join-match-slug-value=match.slug data-match-join-token-address-value=(match.token_contract_address || "") data-match-join-wager-wei-value=match.wager_amount_wei data-match-join-game-slug-value=match.game.slug class="text-center w-full max-w-xs"
     p class="text-sm mb-3" style="color:var(--text-faint)" Waiting for opponent...
 
     button class="btn-primary px-6 py-2.5 text-sm mb-3" data-action="match-join#showForm" data-match-join-target="showFormButton"

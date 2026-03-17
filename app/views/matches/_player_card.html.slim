@@ -1,33 +1,62 @@
 - profile = mp.profile_data || {}
-- has_stats = profile.present? && profile.keys.any? { |k| !%w[username name tag].include?(k) }
-div class="surface p-5" style="#{mp.result == 'win' ? 'box-shadow:inset 3px 0 0 var(--green)' : 'box-shadow:inset 3px 0 0 var(--purple)'}"
-  div class="text-xs font-bold uppercase tracking-wider mb-2" style="color:var(--purple-light)" = mp.role
-  .flex.items-center.gap-3
-    - if profile["avatar"].present?
-      img.w-10.h-10.rounded-full src=profile["avatar"] alt="avatar" style="border:2px solid var(--purple);flex-shrink:0"
-    div
-      div class="text-base font-semibold" style="color:var(--text-normal)" = mp.user.display_name
-      div class="inline-flex items-center gap-1.5 mt-1 px-2.5 py-1 rounded-[var(--radius-md)] match-private transition-all duration-200 hover:bg-[rgba(139,92,246,0.1)]" data-participant=mp.user.starknet_address data-controller="clipboard" data-clipboard-text-value=mp.in_game_name data-action="click->clipboard#copy" style="cursor:pointer"
-        span class="text-sm font-mono" style="color:var(--text-muted)" = mp.in_game_name
-        svg.w-3.h-3 data-clipboard-target="icon" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" style="color:var(--text-faint);flex-shrink:0"
-          path stroke-linecap="round" stroke-linejoin="round" d="M15.666 3.888A2.25 2.25 0 0 0 13.5 2.25h-3c-1.03 0-1.9.693-2.166 1.638m7.332 0c.055.194.084.4.084.612v0a.75.75 0 0 1-.75.75H9.75a.75.75 0 0 1-.75-.75v0c0-.212.03-.418.084-.612m7.332 0c.646.049 1.288.11 1.927.184 1.1.128 1.907 1.077 1.907 2.185V19.5a2.25 2.25 0 0 1-2.25 2.25H6.75A2.25 2.25 0 0 1 4.5 19.5V6.257c0-1.108.806-2.057 1.907-2.185a48.208 48.208 0 0 1 1.927-.184"
+- has_ratings = profile["ratings"].is_a?(Hash) && profile["ratings"].values.any?
+- has_supercell = profile["trophies"].present?
+- has_stats = has_ratings || has_supercell
+- is_winner = mp.result == "win"
+- accent = is_winner ? "var(--green)" : "var(--purple)"
 
+div class="surface relative overflow-hidden h-full flex flex-col" style="border-left:3px solid #{accent};padding:0"
+  / Header — role + result badge
+  div class="flex items-center justify-between px-5 pt-4 pb-0"
+    span class="text-[10px] font-bold uppercase tracking-[0.15em]" style="color:var(--purple-light);letter-spacing:0.15em" = mp.role
+    - if mp.result
+      span class="text-[10px] font-bold uppercase px-2 py-0.5 rounded-[var(--radius-full)]" class=(is_winner ? "status-verified" : "status-disputed")
+        = mp.result.upcase
+
+  / Player identity
+  div class="px-5 pt-3 pb-4 flex-1"
+    .flex.items-center.gap-3
+      / Avatar
+      - if profile["avatar"].present?
+        div class="relative flex-shrink-0"
+          img.w-11.h-11.rounded-full src=profile["avatar"] alt="avatar" style="border:2px solid #{accent}"
+      - else
+        div class="w-11 h-11 rounded-full flex items-center justify-center flex-shrink-0" style="background:var(--purple-muted);border:2px solid rgba(139,92,246,0.2)"
+          span class="text-sm font-bold" style="color:var(--purple-light)" = mp.user.display_name[0..1].upcase
+
+      div class="min-w-0 flex-1"
+        / Display name (wallet)
+        div class="text-[15px] font-semibold truncate" style="color:var(--text-normal)" = mp.user.display_name
+
+        / In-game name — copyable
+        .flex.items-center.gap-2.mt-0.5
+          div class="inline-flex items-center gap-1.5 group" data-controller="clipboard" data-clipboard-text-value=mp.in_game_name data-action="click->clipboard#copy" style="cursor:pointer"
+            span class="text-[13px] font-mono transition-colors duration-150" style="color:var(--text-muted)" = mp.in_game_name
+            svg.w-3.h-3.transition-colors.duration-150 data-clipboard-target="icon" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" style="color:var(--text-faint)"
+              path stroke-linecap="round" stroke-linejoin="round" d="M15.666 3.888A2.25 2.25 0 0 0 13.5 2.25h-3c-1.03 0-1.9.693-2.166 1.638m7.332 0c.055.194.084.4.084.612v0a.75.75 0 0 1-.75.75H9.75a.75.75 0 0 1-.75-.75v0c0-.212.03-.418.084-.612m7.332 0c.646.049 1.288.11 1.927.184 1.1.128 1.907 1.077 1.907 2.185V19.5a2.25 2.25 0 0 1-2.25 2.25H6.75A2.25 2.25 0 0 1 4.5 19.5V6.257c0-1.108.806-2.057 1.907-2.185a48.208 48.208 0 0 1 1.927-.184"
+          - if !has_stats && profile["country"].present?
+            span class="text-[11px] font-medium px-1.5 py-0.5 rounded" style="color:var(--text-faint);background:rgba(139,92,246,0.06)" = profile["country"]
+
+  / Stats section
   - if has_stats
-    .mt-3 style="padding:10px 12px;background:rgba(139,92,246,0.04);border-radius:8px;border:1px solid rgba(139,92,246,0.08)"
-      / Chess.com stats
+    div style="border-top:1px solid rgba(139,92,246,0.08);padding:12px 20px;background:rgba(15,13,21,0.3)"
+      / Chess title badge
       - if profile["title"].present?
-        .mb-2
-          span class="text-xs font-bold px-2 py-0.5 rounded" style="background:rgba(255,183,77,0.2);color:#FFB74D" = profile["title"]
+        .mb-2.text-center
+          span class="text-[10px] font-bold px-2 py-0.5 rounded-[var(--radius-full)] uppercase tracking-wider" style="background:rgba(255,183,77,0.15);color:#FFB74D;border:1px solid rgba(255,183,77,0.2)" = profile["title"]
+
+      / Chess.com ratings
       - if profile["ratings"].is_a?(Hash)
-        .grid.grid-cols-3.gap-2
+        .grid.grid-cols-3.gap-1
           - profile["ratings"].each do |mode, rating|
             - next unless rating
-            div style="text-align:center"
-              div class="text-sm font-bold" style="color:var(--text-normal)" = number_with_delimiter(rating)
-              div class="text-[10px] uppercase tracking-wider" style="color:var(--text-faint)" = mode
+            div class="text-center py-1.5"
+              div class="text-[15px] font-bold tabular-nums" style="color:var(--text-normal)" = number_with_delimiter(rating)
+              div class="text-[9px] uppercase tracking-[0.1em] mt-0.5" style="color:var(--text-faint)" = mode
+
         - if profile["country"].present?
-          .mt-2.text-center
-            span class="text-xs" style="color:var(--text-faint)" = profile["country"]
+          .mt-1.text-center
+            span class="text-[11px] font-medium px-2 py-0.5 rounded-[var(--radius-full)]" style="color:var(--text-muted);background:rgba(139,92,246,0.06)" = profile["country"]
 
       / Supercell stats
       - if profile["trophies"].present?
@@ -38,19 +67,14 @@ div class="surface p-5" style="#{mp.result == 'win' ? 'box-shadow:inset 3px 0 0 
           - total = profile["wins"].to_i + profile["losses"].to_i
           - winrate = total > 0 ? (profile["wins"].to_f / total * 100).round(1) : 0
           - stats_items << { value: "#{winrate}%", label: "Win Rate", color: "#23A55A" }
-        .grid.gap-2 style="grid-template-columns: repeat(#{[stats_items.size, 3].min}, 1fr)"
+        .grid.gap-1 style="grid-template-columns: repeat(#{[stats_items.size, 3].min}, 1fr)"
           - stats_items.each do |item|
-            div style="text-align:center"
-              div class="text-sm font-bold" style="color:#{item[:color]}" = item[:value]
-              div class="text-[10px] uppercase tracking-wider" style="color:var(--text-faint)" = item[:label]
+            div class="text-center py-1.5"
+              div class="text-[15px] font-bold tabular-nums" style="color:#{item[:color]}" = item[:value]
+              div class="text-[9px] uppercase tracking-[0.1em] mt-0.5" style="color:var(--text-faint)" = item[:label]
         - if profile["clan_name"].present? || profile["arena"].present?
-          .flex.items-center.justify-center.gap-3.mt-2
+          .flex.items-center.justify-center.gap-3.mt-1.5
             - if profile["clan_name"].present?
-              span class="text-xs" style="color:var(--text-muted)" = profile["clan_name"]
+              span class="text-[11px] font-medium" style="color:var(--text-muted)" = profile["clan_name"]
             - if profile["arena"].present?
-              span class="text-xs" style="color:var(--text-faint)" = profile["arena"]
-
-  - if mp.result
-    .mt-3
-      span class="text-xs font-semibold px-2.5 py-1 rounded-[var(--radius-full)]" class=(mp.result == "win" ? "status-verified" : "status-disputed")
-        = mp.result.upcase
+              span class="text-[11px]" style="color:var(--text-faint)" = profile["arena"]

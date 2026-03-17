@@ -33,7 +33,7 @@
       = render "shared/rules_block", rules_text: match.game.rules
 
   / Players
-  .grid.grid-cols-1.sm:grid-cols-2.gap-3.mb-4
+  .grid.grid-cols-1.sm:grid-cols-2.gap-3.mb-4.items-stretch
     - match.match_players.order(:role).each do |mp|
       = render "matches/player_card", mp: mp
 
@@ -42,7 +42,7 @@
 
   / Cancel Match (creator only, before match starts)
   - if (match.waiting? || match.pending_deposits?) && match.creator_mp
-    .surface.p-4.sm:p-5.mb-4.match-private data-controller="match-cancel" data-match-cancel-match-id-value=match.id data-participant=match.creator_mp.user.starknet_address
+    .surface.p-4.sm:p-5.mb-4.match-private.hidden data-controller="match-cancel" data-match-cancel-match-id-value=match.slug data-participant=match.creator_mp.user.starknet_address
       .flex.items-center.gap-3.mb-3
         span style="font-size:18px" &#x2716;
         span class="text-sm font-semibold" style="color:var(--text-normal)" Cancel Match
@@ -54,7 +54,7 @@
 
   / Surrender
   - if match.matched? || match.pending_verification?
-    .surface.p-4.sm:p-5.mb-4.match-private data-controller="match-surrender" data-match-surrender-match-id-value=match.id
+    .surface.p-4.sm:p-5.mb-4.match-private data-controller="match-surrender" data-match-surrender-match-id-value=match.slug
       .flex.items-center.gap-3.mb-3
         span style="font-size:18px" &#x1F3F3;
         span class="text-sm font-semibold" style="color:var(--text-normal)" Give Up?
