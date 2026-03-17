@@ -23,12 +23,14 @@ class MatchesController < ApplicationController
 
     scope = Match.open_lobby.includes(:game, :token, match_players: :user)
     scope = scope.where(game: @selected_game) if @selected_game
-    scope = scope.where("matches.id < ?", params[:cursor].to_i) if params[:cursor].present?
+    if params[:cursor].present?
+      scope = scope.where("matches.created_at < ?", Time.zone.parse(params[:cursor]))
+    end
 
     records = scope.limit(21).to_a
     @has_next_page = records.size > 20
     @matches = records.first(20)
-    @next_cursor = @matches.last&.id
+    @next_cursor = @matches.last&.created_at&.iso8601(6)
 
     respond_to do |format|
       format.html
@@ -158,26 +160,32 @@ class MatchesController < ApplicationController
   def surrender
     mp = @match.match_players.find_by(user: current_jwt_user)
     return render json: { error: "Not a player in this match" }, status: :forbidden unless mp
-    return render json: { error: "Cannot surrender in this state" }, status: :unprocessable_entity unless @match.matched? || @match.pending_verification?
-
-    winner_mp = @match.match_players.where.not(id: mp.id).first
-    return render json: { error: "Opponent not found" }, status: :unprocessable_entity unless winner_mp
 
     ActiveRecord::Base.transaction do
-      Verification.create!(
-        match: @match, status: "confirmed", source: "surrender",
-        winner_detected: winner_mp.in_game_name,
-        winner_user_id: winner_mp.user_id,
-        confidence_score: 100.0,
-        verified_at: Time.current
-      )
+      @match.with_lock do
+        @match.reload
+        return render json: { error: "Cannot surrender in this state" }, status: :unprocessable_entity unless @match.matched? || @match.pending_verification?
 
-      mp.update!(result: "loss")
-      winner_mp.update!(result: "win")
-      @match.update!(winner: winner_mp.user)
-      @match.forfeit!
+        winner_mp = @match.match_players.where.not(id: mp.id).first
+        return render json: { error: "Opponent not found" }, status: :unprocessable_entity unless winner_mp
+
+        Verification.create!(
+          match: @match, status: "confirmed", source: "surrender",
+          winner_detected: winner_mp.in_game_name,
+          winner_user_id: winner_mp.user_id,
+          confidence_score: 100.0,
+          verified_at: Time.current
+        )
+
+        mp.update!(result: "loss")
+        winner_mp.update!(result: "win")
+        @match.update!(winner: winner_mp.user)
+        @match.forfeit!
+      end
     end
 
+    # Stats outside transaction (non-critical)
+    winner_mp = @match.match_players.find_by(result: "win")
     winner_mp.user.increment!(:matches_won)
     current_jwt_user.increment!(:matches_lost)
     Trust::ScoreCalculator.new(user: winner_mp.user, event: :clean_match).call

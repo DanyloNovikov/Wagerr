@@ -12,7 +12,7 @@ module Prices
     CACHE_TTL = 5.minutes
 
     def self.call
-      Rails.cache.fetch(CACHE_KEY, expires_in: CACHE_TTL) { new.fetch }
+      Rails.cache.fetch(CACHE_KEY, expires_in: CACHE_TTL, race_condition_ttl: 10.seconds) { new.fetch }
     end
 
     def fetch

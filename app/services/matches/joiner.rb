@@ -31,6 +31,8 @@ class Matches::Joiner
 
       match.join_match!
       @match = match
+    rescue AASM::InvalidTransition
+      raise ::BaseValidator::ValidationError.new({ general: "This match was just joined by another player" })
     end
 
     ConfirmDepositJob.perform_later(@match.id, @user.id, @deposit_tx_hash) if @deposit_tx_hash.present?
