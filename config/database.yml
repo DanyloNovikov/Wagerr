@@ -18,15 +18,12 @@ production:
   cache:
     <<: *default
     url: <%= ENV["DATABASE_URL"] %>
-    database_tasks: false
     migrations_paths: db/cache_migrate
   queue:
     <<: *default
     url: <%= ENV["DATABASE_URL"] %>
-    database_tasks: false
     migrations_paths: db/queue_migrate
   cable:
     <<: *default
     url: <%= ENV["DATABASE_URL"] %>
-    database_tasks: false
     migrations_paths: db/cable_migrate
