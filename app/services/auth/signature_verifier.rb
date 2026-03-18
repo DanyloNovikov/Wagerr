@@ -75,6 +75,8 @@ class Auth::SignatureVerifier
       "--block", "latest"
     ]
 
+    Rails.logger.info("[Auth::SignatureVerifier] starkli cmd: #{cmd.first(6).join(' ')} ... (#{sig_hex.length} sig elements)")
+
     stdout, stderr, status = Open3.capture3(*cmd)
 
     unless status.success?
