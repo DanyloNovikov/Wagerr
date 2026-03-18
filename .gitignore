@@ -45,3 +45,6 @@
 
 .claude/
 db/dumps/
+
+# Kamal secrets (contains real credentials)
+.kamal/secrets
