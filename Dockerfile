@@ -52,7 +52,7 @@ ENTRYPOINT ["/rails/bin/docker-entrypoint"]
 
 EXPOSE 80
 
-HEALTHCHECK --interval=30s --timeout=5s --start-period=30s --retries=3 \
+HEALTHCHECK --interval=10s --timeout=5s --start-period=120s --retries=3 \
   CMD curl -f http://localhost:80/up || exit 1
 
 CMD ["./bin/thrust", "./bin/rails", "server"]
