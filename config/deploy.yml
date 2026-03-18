@@ -5,19 +5,18 @@ image: <%= ENV.fetch("DOCKER_REGISTRY_USER", "danylonovikov") %>/wagerr
 servers:
   web:
     hosts:
-      - <%= ENV["DEPLOY_WEB_HOST"] %>
+      - 5.189.157.130
     options:
-      memory: 512m
-  job:
-    hosts:
-      - <%= ENV["DEPLOY_WEB_HOST"] %>
-    cmd: bin/jobs
-    options:
-      memory: 256m
+      memory: 2g
+      cpus: 2
 
 proxy:
   ssl: true
   host: <%= ENV.fetch("APP_DOMAIN", "wagerr.xyz") %>
+  healthcheck:
+    interval: 3
+    path: /up
+    timeout: 3
 
 registry:
   username:
@@ -29,21 +28,19 @@ env:
   secret:
     - RAILS_MASTER_KEY
     - DATABASE_URL
-    - STARKNET_ORACLE_PRIVATE_KEY
-    - SENTRY_DSN
   clear:
     RAILS_LOG_LEVEL: info
     RAILS_SERVE_STATIC_FILES: true
     RAILS_MAX_THREADS: 5
     WEB_CONCURRENCY: 2
-    DB_POOL: 10
+    DB_POOL: 15
     SOLID_QUEUE_IN_PUMA: true
     APP_DOMAIN: <%= ENV.fetch("APP_DOMAIN", "wagerr.xyz") %>
 
 accessories:
   db:
-    image: postgres:16
-    host: <%= ENV["DEPLOY_WEB_HOST"] %>
+    image: postgres:16.8-bookworm
+    host: 5.189.157.130
     port: "127.0.0.1:5432:5432"
     env:
       clear:
@@ -53,9 +50,10 @@ accessories:
         - POSTGRES_PASSWORD
     directories:
       - wagerr_pgdata:/var/lib/postgresql/data
+      - wagerr_pgbackups:/backups
     options:
-      memory: 512m
-      restart: always
+      memory: 1536m
+      cpus: 1
       shm-size: 256m
 
 volumes:
@@ -64,6 +62,7 @@ volumes:
 asset_path: /rails/public/assets
 
 builder:
+  remote: ssh://root@5.189.157.130
   arch: amd64
   args:
     RUBY_VERSION: 3.4.8
@@ -75,6 +74,8 @@ aliases:
   console: app exec --interactive --reuse "bin/rails console"
   shell: app exec --interactive --reuse "bash"
   logs: app logs -f
+  logs-db: accessory logs db -f
   dbc: app exec --interactive --reuse "bin/rails dbconsole --include-password"
   dump: app exec "bin/rails db:dump"
   deploy-contract: app exec --interactive --reuse "bin/setup-testnet"
+  backup: accessory exec db "pg_dump -U wagerr -d wagerr_production | gzip > /backups/wagerr_$(date +%Y%m%d_%H%M%S).sql.gz"
