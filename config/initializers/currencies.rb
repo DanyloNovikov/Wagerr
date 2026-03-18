@@ -16,6 +16,6 @@ Rails.application.config.after_initialize do
       ACTIVE_CURRENCIES[t.code] = t.to_currency_hash
     end
   end
-rescue ActiveRecord::NoDatabaseError, ActiveRecord::StatementInvalid
-  # DB not ready yet (migrations pending, etc.)
+rescue ActiveRecord::NoDatabaseError, ActiveRecord::StatementInvalid, ActiveRecord::ConnectionNotEstablished, PG::ConnectionBad
+  # DB not ready yet (migrations pending, docker build, etc.)
 end
