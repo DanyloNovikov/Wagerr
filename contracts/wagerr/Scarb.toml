@@ -1,5 +1,5 @@
 [package]
-name = "starkzeal"
+name = "wagerr"
 version = "0.1.0"
 edition = "2024_07"
 cairo-version = "2.16.0"

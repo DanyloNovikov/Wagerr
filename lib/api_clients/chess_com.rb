@@ -56,7 +56,7 @@ module ApiClients
 
     def connection
       @connection ||= build_connection(@base_url, {
-        "User-Agent" => "StarkZeal/1.0 (wagering platform)"
+        "User-Agent" => "Wagerr/1.0 (wagering platform)"
       })
     end
   end

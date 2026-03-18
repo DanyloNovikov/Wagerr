@@ -1,4 +1,4 @@
-# StarkZeal Escrow — Contract Flow
+# Wagerr Escrow — Contract Flow
 
 ## Roles
 

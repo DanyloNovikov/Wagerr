@@ -103,7 +103,7 @@ RSpec.describe User, type: :model do
     it "returns a starkzeal-prefixed message using the short nonce" do
       user = build(:user, nonce: "abcdefghijklmnopqrstuvwxyz1234")
 
-      expect(user.nonce_message).to eq("starkzeal:abcdefghijklmnopqrst")
+      expect(user.nonce_message).to eq("wagerr:abcdefghijklmnopqrst")
     end
 
     it "fits within 31 ASCII characters for Starknet felt252 compatibility" do

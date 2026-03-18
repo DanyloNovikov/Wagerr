@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Project Overview
 
-StarkZeal — competitive 1v1 gaming wagering platform on Starknet. Players stake crypto, play a match (Chess.com, Clash Royale, Brawl Stars), the winner is determined via game API verification, and funds are settled through an on-chain escrow contract.
+Wagerr — competitive 1v1 gaming wagering platform on Starknet. Players stake crypto, play a match (Chess.com, Clash Royale, Brawl Stars), the winner is determined via game API verification, and funds are settled through an on-chain escrow contract.
 
 ## Commands
 
@@ -20,7 +20,7 @@ bundle exec brakeman --no-pager  # Security scan
 bundle exec bundler-audit        # Gem vulnerability audit
 bin/rails db:create db:migrate db:seed  # Setup database
 bin/rails credentials:edit       # Edit encrypted credentials
-cd contracts/starkzeal && scarb build   # Build Cairo contracts
+cd contracts/wagerr && scarb build   # Build Cairo contracts
 ```
 
 ## Architecture
@@ -72,7 +72,7 @@ Custom `BaseSerializer` with `as_json` and `self.many(collection)`. All JSON res
 
 HTTP clients (Faraday): `ChessCom`, `Supercell`, `CoinGecko`, `StarknetRpc`. Game providers are DB-backed (`Provider` model with encrypted `api_key`), configurable from admin panel.
 
-### Smart Contract (`contracts/starkzeal/src/wager.cairo`)
+### Smart Contract (`contracts/wagerr/src/wager.cairo`)
 
 Cairo escrow: `deposit(match_id, token, amount)`, `settle(match_id, winner)`, `refund(match_id)`. Deployed on Starknet Sepolia.
 
@@ -84,5 +84,5 @@ Cairo escrow: `deposit(match_id, token, amount)`, `settle(match_id, winner)`, `r
 - Rubocop: Omakase base, LineLength 150, MethodLength 25
 - `.slim` files excluded from rubocop (false syntax errors)
 - `dom_id(match)` on all Turbo Stream targets
-- Frontend auth: JWT in `localStorage` as `starkzeal_token`, address as `starkzeal_address`
+- Frontend auth: JWT in `localStorage` as `wagerr_token`, address as `wagerr_address`
 - Models have `# == Schema Information` comments at the top

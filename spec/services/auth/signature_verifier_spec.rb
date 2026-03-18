@@ -6,7 +6,7 @@ RSpec.describe Auth::SignatureVerifier do
   let(:valid_felt_r) { "0x06d24e2c7a5e6a3b3ac4d84c9e8f1b2a3c4d5e6f7a8b9c0d1e2f3a4b5c6d7e8" }
   let(:valid_felt_s) { "0x01a2b3c4d5e6f7a8b9c0d1e2f3a4b5c6d7e8f9a0b1c2d3e4f5a6b7c8d9e0f1a" }
   let(:address) { "0x049d36570d4e46f48e99674bd3fcc84644ddd6b96f7c741b1562b82f9e004dc7" }
-  let(:message) { "starkzeal:abcdef1234567890abcd" }
+  let(:message) { "wagerr:abcdef1234567890abcd" }
   let(:message_hash) { "0x06d24e2c7a5e6a3b3ac4d84c9e8f1b2a3c4d5e6f7a8b9c0d1e2f3a4b5c6d7e8" }
 
   def verifier(signature:, hash: message_hash)

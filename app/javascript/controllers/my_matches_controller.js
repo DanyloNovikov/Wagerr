@@ -21,7 +21,7 @@ export default class extends Controller {
   }
 
   async loadMatches() {
-    const token = localStorage.getItem("starkzeal_token")
+    const token = localStorage.getItem("wagerr_token")
     if (!token) {
       this.loadingTarget.classList.add("hidden")
       this.notConnectedTarget.classList.remove("hidden")

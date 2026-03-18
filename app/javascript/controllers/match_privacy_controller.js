@@ -16,7 +16,7 @@ export default class extends Controller {
   }
 
   applyPrivacy() {
-    const myAddr = (localStorage.getItem("starkzeal_address") || "").toLowerCase()
+    const myAddr = (localStorage.getItem("wagerr_address") || "").toLowerCase()
     const participants = this.addressesValue.map(a => a.toLowerCase())
     const creatorAddr = this.creatorValue.toLowerCase()
 

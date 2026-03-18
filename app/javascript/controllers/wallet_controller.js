@@ -4,8 +4,8 @@ export default class extends Controller {
   static targets = ["connected", "disconnected", "address", "avatarLetter"]
 
   connect() {
-    this.token = localStorage.getItem("starkzeal_token")
-    this.walletAddress = localStorage.getItem("starkzeal_address")
+    this.token = localStorage.getItem("wagerr_token")
+    this.walletAddress = localStorage.getItem("wagerr_address")
 
     if (this.token && this.walletAddress) {
       this.showConnected()
@@ -45,7 +45,7 @@ export default class extends Controller {
         return
       }
 
-      console.log("[StarkZeal] Enabling wallet…", starknet.id || starknet.name)
+      console.log("[Wagerr] Enabling wallet…", starknet.id || starknet.name)
       const enabled = await starknet.enable()
 
       // Address can live in different places depending on wallet & version
@@ -55,12 +55,12 @@ export default class extends Controller {
         enabled?.selectedAddress ||
         enabled?.account?.address
       if (!address) {
-        console.error("[StarkZeal] No address after enable", { starknet, enabled })
+        console.error("[Wagerr] No address after enable", { starknet, enabled })
         alert("Could not read wallet address. Please unlock your wallet and try again.")
         return
       }
 
-      console.log("[StarkZeal] Wallet address:", address)
+      console.log("[Wagerr] Wallet address:", address)
 
       // Step 1: get nonce from backend
       const nonceResp = await fetch("/auth/nonce", {
@@ -70,12 +70,12 @@ export default class extends Controller {
       })
       if (!nonceResp.ok) {
         const err = await nonceResp.text()
-        console.error("[StarkZeal] Nonce request failed:", nonceResp.status, err)
+        console.error("[Wagerr] Nonce request failed:", nonceResp.status, err)
         alert("Server error while preparing sign-in. Check console for details.")
         return
       }
       const nonceData = await nonceResp.json()
-      console.log("[StarkZeal] Nonce received:", nonceData.nonce_message)
+      console.log("[Wagerr] Nonce received:", nonceData.nonce_message)
 
       // Step 2: ask wallet to sign typed data
       const typedData = {
@@ -91,7 +91,7 @@ export default class extends Controller {
         },
         primaryType: "Message",
         domain: {
-          name: "StarkZeal",
+          name: "Wagerr",
           version: "1",
           chainId: document.querySelector('meta[name="starknet-chain-id"]')?.content || "SN_SEPOLIA"
         },
@@ -102,14 +102,14 @@ export default class extends Controller {
 
       const account = starknet.account || enabled?.account
       if (!account) {
-        console.error("[StarkZeal] No account object found", { starknet, enabled })
+        console.error("[Wagerr] No account object found", { starknet, enabled })
         alert("Wallet connected but no account found. Try refreshing the page.")
         return
       }
 
-      console.log("[StarkZeal] Requesting signature…")
+      console.log("[Wagerr] Requesting signature…")
       const signature = await account.signMessage(typedData)
-      console.log("[StarkZeal] Signature received:", signature)
+      console.log("[Wagerr] Signature received:", signature)
 
       // Compute the typed data hash the wallet signed. account.hashMessage() is part
       // of the starknet.js Account interface (v5+) and available on ArgentX and Braavos.
@@ -119,10 +119,10 @@ export default class extends Controller {
       if (typeof account.hashMessage === "function") {
         messageHash = await account.hashMessage(typedData)
       }
-      console.log("[StarkZeal] Message hash:", messageHash)
+      console.log("[Wagerr] Message hash:", messageHash)
 
       if (!messageHash) {
-        console.error("[StarkZeal] account.hashMessage not available", account)
+        console.error("[Wagerr] account.hashMessage not available", account)
         alert("Your wallet extension does not support hashMessage. Please update ArgentX or Braavos to the latest version.")
         return
       }
@@ -150,15 +150,15 @@ export default class extends Controller {
       })
       if (!verifyResp.ok) {
         const err = await verifyResp.text()
-        console.error("[StarkZeal] Verify failed:", verifyResp.status, err)
+        console.error("[Wagerr] Verify failed:", verifyResp.status, err)
         alert("Signature verification failed. Check console for details.")
         return
       }
       const verifyData = await verifyResp.json()
 
       if (verifyData.token) {
-        localStorage.setItem("starkzeal_token", verifyData.token)
-        localStorage.setItem("starkzeal_address", address)
+        localStorage.setItem("wagerr_token", verifyData.token)
+        localStorage.setItem("wagerr_address", address)
         this.token = verifyData.token
         this.walletAddress = address
 
@@ -174,16 +174,16 @@ export default class extends Controller {
         this.enableConnectButtons()
         this.showConnected()
         this.connecting = false
-        console.log("[StarkZeal] Connected successfully!")
+        console.log("[Wagerr] Connected successfully!")
         return
       } else {
-        console.error("[StarkZeal] No token in verify response:", verifyData)
+        console.error("[Wagerr] No token in verify response:", verifyData)
         alert(verifyData.error || "Authentication failed. Please try again.")
       }
     } catch (error) {
-      console.error("[StarkZeal] Wallet connection failed:", error)
+      console.error("[Wagerr] Wallet connection failed:", error)
       if (error.message?.includes("User abort") || error.message?.includes("rejected")) {
-        console.log("[StarkZeal] User cancelled signing")
+        console.log("[Wagerr] User cancelled signing")
       } else {
         alert(`Wallet connection failed: ${error.message || "Unknown error"}`)
       }
@@ -208,9 +208,9 @@ export default class extends Controller {
   }
 
   disconnectWallet() {
-    localStorage.removeItem("starkzeal_token")
-    localStorage.removeItem("starkzeal_address")
-    localStorage.removeItem("starkzeal_nickname")
+    localStorage.removeItem("wagerr_token")
+    localStorage.removeItem("wagerr_address")
+    localStorage.removeItem("wagerr_nickname")
     this.token = null
     this.walletAddress = null
     fetch("/auth/logout", { method: "DELETE" }).finally(() => {
@@ -228,7 +228,7 @@ export default class extends Controller {
       this.addressTarget.textContent = `${addr.slice(0, 6)}...${addr.slice(-4)}`
     }
     if (this.hasAvatarLetterTarget) {
-      const nickname = localStorage.getItem("starkzeal_nickname")
+      const nickname = localStorage.getItem("wagerr_nickname")
       const addr = this.walletAddress
       this.avatarLetterTarget.textContent = this.getInitials(nickname || addr)
     }
@@ -254,7 +254,7 @@ export default class extends Controller {
   }
 
   static getAuthHeaders() {
-    const token = localStorage.getItem("starkzeal_token")
+    const token = localStorage.getItem("wagerr_token")
     return token ? { "Authorization": `Bearer ${token}` } : {}
   }
 }

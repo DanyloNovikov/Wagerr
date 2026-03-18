@@ -6,7 +6,7 @@ require "bigdecimal/util"
 ActiveAdmin.register_page "Dashboard" do
   menu priority: 1, label: "Dashboard"
 
-  content title: "StarkZeal Dashboard" do
+  content title: "Wagerr Dashboard" do
     chain = Chain.current
     tokens = Token.where(chain: Chain.current).active.ordered
 

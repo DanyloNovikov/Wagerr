@@ -2,7 +2,7 @@
 set -euo pipefail
 
 # ============================================================
-# StarkZeal — Starknet Mainnet Deployment
+# Wagerr — Starknet Mainnet Deployment
 #
 # Reads config from Rails production credentials:
 #   - starknet.rpc_url
@@ -19,7 +19,7 @@ set -euo pipefail
 # ============================================================
 
 PROJECT_DIR="$(cd "$(dirname "$0")/.." && pwd)"
-CONTRACT_DIR="$PROJECT_DIR/contracts/starkzeal"
+CONTRACT_DIR="$PROJECT_DIR/contracts/wagerr"
 WALLETS_DIR="$HOME/.starkli-wallets/mainnet-deployer"
 ACCOUNT_FILE="$WALLETS_DIR/account.json"
 
@@ -42,7 +42,7 @@ info() { echo -e "${CYAN}[i]${NC} $1"; }
 
 echo ""
 echo -e "${RED}========================================${NC}"
-echo -e "${RED}  StarkZeal — MAINNET Deployment       ${NC}"
+echo -e "${RED}  Wagerr — MAINNET Deployment          ${NC}"
 echo -e "${RED}  ⚠ This uses REAL funds!              ${NC}"
 echo -e "${RED}========================================${NC}"
 echo ""
@@ -141,8 +141,8 @@ cd "$CONTRACT_DIR"
 scarb build
 cd - >/dev/null
 
-SIERRA="$CONTRACT_DIR/target/dev/starkzeal_Escrow.contract_class.json"
-CASM="$CONTRACT_DIR/target/dev/starkzeal_Escrow.compiled_contract_class.json"
+SIERRA="$CONTRACT_DIR/target/dev/wagerr_Escrow.contract_class.json"
+CASM="$CONTRACT_DIR/target/dev/wagerr_Escrow.compiled_contract_class.json"
 
 if [ ! -f "$SIERRA" ] || [ ! -f "$CASM" ]; then
   err "Build artifacts not found. Check scarb build output."

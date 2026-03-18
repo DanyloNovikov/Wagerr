@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 //
-// Custom error constants for the StarkZeal Escrow contract.
+// Custom error constants for the Wagerr Escrow contract.
 //
 // Each constant is a short-string felt252 (max 31 ASCII chars) that becomes
 // the revert reason on-chain. Wallet UIs and block explorers decode these

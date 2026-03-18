@@ -18,7 +18,7 @@ export default class extends Controller {
   static values = { matchId: String }
 
   connect() {
-    const myAddress = localStorage.getItem("starkzeal_address")
+    const myAddress = localStorage.getItem("wagerr_address")
     const creatorAddress = this.element.dataset.participant
     if (myAddress && creatorAddress && myAddress.toLowerCase() === creatorAddress.toLowerCase()) {
       this.element.classList.remove("hidden")
@@ -29,7 +29,7 @@ export default class extends Controller {
     if (this.submitting) return
     if (!await confirmModal("Are you sure you want to cancel this match? Deposits will be refunded.", { confirm: "Cancel Match", variant: "danger" })) return
 
-    const authToken = localStorage.getItem("starkzeal_token")
+    const authToken = localStorage.getItem("wagerr_token")
     if (!authToken) {
       this.showStatus("Please connect your wallet first", "error")
       return

@@ -42,7 +42,7 @@ class User < ApplicationRecord
 
   def nonce_message
     # Must fit in a felt252 (max 31 ASCII chars) for Starknet wallet signing
-    "starkzeal:#{short_nonce}"
+    "wagerr:#{short_nonce}"
   end
 
   def short_nonce

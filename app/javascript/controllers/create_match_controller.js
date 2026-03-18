@@ -85,7 +85,7 @@ export default class extends Controller {
 
     const slug = selected.value
     try {
-      const defaults = JSON.parse(localStorage.getItem("starkzeal_game_defaults") || "{}")
+      const defaults = JSON.parse(localStorage.getItem("wagerr_game_defaults") || "{}")
       if (defaults[slug] && this.hasInGameNameInputTarget) {
         this.inGameNameInputTarget.value = defaults[slug]
       }
@@ -151,7 +151,7 @@ export default class extends Controller {
 
     clearErrors(this.element, this.statusTarget)
 
-    const authToken = localStorage.getItem("starkzeal_token")
+    const authToken = localStorage.getItem("wagerr_token")
     if (!authToken) {
       showStatus(this.statusTarget, "Please connect your wallet first", "error")
       this.submitting = false
@@ -207,8 +207,8 @@ export default class extends Controller {
       const validateData = await validateResp.json()
 
       if (validateResp.status === 401) {
-        localStorage.removeItem("starkzeal_token")
-        localStorage.removeItem("starkzeal_address")
+        localStorage.removeItem("wagerr_token")
+        localStorage.removeItem("wagerr_address")
         window.dispatchEvent(new CustomEvent("wallet:request-connect"))
         showStatus(this.statusTarget, "Session expired. Please reconnect your wallet.", "error")
         return
@@ -258,8 +258,8 @@ export default class extends Controller {
       const createData = await createResp.json()
 
       if (createResp.status === 401) {
-        localStorage.removeItem("starkzeal_token")
-        localStorage.removeItem("starkzeal_address")
+        localStorage.removeItem("wagerr_token")
+        localStorage.removeItem("wagerr_address")
         window.dispatchEvent(new CustomEvent("wallet:request-connect"))
         showStatus(this.statusTarget, "Session expired. Please reconnect your wallet.", "error")
         return

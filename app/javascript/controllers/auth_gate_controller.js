@@ -17,7 +17,7 @@ export default class extends Controller {
   }
 
   checkAuth() {
-    const token = localStorage.getItem("starkzeal_token")
+    const token = localStorage.getItem("wagerr_token")
     if (token) {
       this.showAuthenticated()
     } else {

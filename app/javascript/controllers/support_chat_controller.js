@@ -29,7 +29,7 @@ export default class extends Controller {
   }
 
   _refreshToken() {
-    this._token = localStorage.getItem("starkzeal_token")
+    this._token = localStorage.getItem("wagerr_token")
   }
 
   async _loadTicket() {
@@ -220,7 +220,7 @@ export default class extends Controller {
   _notifyReply(msg) {
     // Browser notification if page is not focused
     if (document.hidden && Notification.permission === "granted") {
-      new Notification("StarkZeal Support", {
+      new Notification("Wagerr Support", {
         body: msg.body.length > 100 ? msg.body.slice(0, 100) + "..." : msg.body,
         icon: "/icon.png",
         tag: `support_msg_${msg.id}`

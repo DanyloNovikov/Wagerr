@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 //
-// StarkZeal Escrow v2.0.0
+// Wagerr Escrow v2.0.0
 //
 // Trustless 1v1 wager escrow for competitive gaming on Starknet.
 //

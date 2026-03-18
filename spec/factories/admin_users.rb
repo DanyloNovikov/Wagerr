@@ -2,7 +2,7 @@
 
 FactoryBot.define do
   factory :admin_user do
-    sequence(:email) { |n| "admin#{n}@starkzeal.com" }
+    sequence(:email) { |n| "admin#{n}@wagerr.xyz" }
     password { "adminpassword123" }
     password_confirmation { "adminpassword123" }
     role { :support }

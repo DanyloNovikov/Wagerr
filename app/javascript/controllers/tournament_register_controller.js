@@ -47,7 +47,7 @@ export default class extends Controller {
   }
 
   checkAuth() {
-    const token = localStorage.getItem("starkzeal_token")
+    const token = localStorage.getItem("wagerr_token")
     if (token) {
       this.showAuthenticated()
     } else {
@@ -71,7 +71,7 @@ export default class extends Controller {
     // Auto-fill in-game name from saved game defaults
     if (this.hasInGameNameTarget && !this.inGameNameTarget.value) {
       try {
-        const defaults = JSON.parse(localStorage.getItem("starkzeal_game_defaults") || "{}")
+        const defaults = JSON.parse(localStorage.getItem("wagerr_game_defaults") || "{}")
         const slug = this.gameSlugValue
         if (slug && defaults[slug]) {
           this.inGameNameTarget.value = defaults[slug]
@@ -94,7 +94,7 @@ export default class extends Controller {
 
   isAlreadyRegistered() {
     try {
-      const key = `starkzeal_tournament_registered_${this.tournamentIdValue}`
+      const key = `wagerr_tournament_registered_${this.tournamentIdValue}`
       return localStorage.getItem(key) === "true"
     } catch {
       return false
@@ -106,7 +106,7 @@ export default class extends Controller {
   }
 
   async register() {
-    const authToken = localStorage.getItem("starkzeal_token")
+    const authToken = localStorage.getItem("wagerr_token")
     if (!authToken) {
       window.dispatchEvent(new CustomEvent("wallet:request-connect"))
       return
@@ -148,15 +148,15 @@ export default class extends Controller {
       try {
         const slug = this.gameSlugValue
         if (slug && inGameName) {
-          const defaults = JSON.parse(localStorage.getItem("starkzeal_game_defaults") || "{}")
+          const defaults = JSON.parse(localStorage.getItem("wagerr_game_defaults") || "{}")
           defaults[slug] = inGameName
-          localStorage.setItem("starkzeal_game_defaults", JSON.stringify(defaults))
+          localStorage.setItem("wagerr_game_defaults", JSON.stringify(defaults))
         }
       } catch { /* ignore */ }
 
       // Mark as registered in localStorage so the panel shows correctly on reload
       try {
-        const key = `starkzeal_tournament_registered_${this.tournamentIdValue}`
+        const key = `wagerr_tournament_registered_${this.tournamentIdValue}`
         localStorage.setItem(key, "true")
       } catch { /* ignore */ }
 

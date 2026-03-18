@@ -67,10 +67,10 @@ RSpec.describe Auth::NonceGenerator do
     end
 
     describe "nonce_message construction" do
-      it "starts with the starkzeal: prefix" do
+      it "starts with the wagerr: prefix" do
         result = described_class.new(starknet_address: address).call
 
-        expect(result[:nonce_message]).to start_with("starkzeal:")
+        expect(result[:nonce_message]).to start_with("wagerr:")
       end
 
       it "is at most 31 characters long (felt252 constraint)" do
@@ -88,7 +88,7 @@ RSpec.describe Auth::NonceGenerator do
       it "incorporates the first 20 characters of the nonce" do
         result    = described_class.new(starknet_address: address).call
         short     = result[:user].nonce[0, 20]
-        expected  = "starkzeal:#{short}"
+        expected  = "wagerr:#{short}"
 
         expect(result[:nonce_message]).to eq(expected)
       end

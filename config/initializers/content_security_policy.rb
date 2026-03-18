@@ -13,7 +13,7 @@ Rails.application.configure do
     policy.style_src   :self, :unsafe_inline
     policy.img_src     :self, :https, :data
     policy.font_src    :self, :https, :data
-    policy.connect_src :self, :https, "ws://localhost:*", "wss://localhost:*", "wss://*.starkzeal.com"
+    policy.connect_src :self, :https, "ws://localhost:*", "wss://localhost:*", "wss://*.wagerr.xyz"
     policy.object_src  :none
     policy.frame_ancestors :none
   end

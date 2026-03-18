@@ -1,4 +1,4 @@
-# StarkZeal
+# Wagerr
 
 Competitive 1v1 gaming wagering platform on Starknet. Players stake crypto, play a match, the winner is determined via game API verification, and funds are settled through an on-chain escrow contract.
 
@@ -150,7 +150,7 @@ Player B ---- 100 STRK ---->|  (200)   |----   7 STRK ----> Treasury
 - Pausable deposits for emergencies
 - `emergency_refund()` bypasses oracle if key is lost
 
-See [`contracts/starkzeal/ESCROW_FLOW.md`](contracts/starkzeal/ESCROW_FLOW.md) for detailed flow diagrams.
+See [`contracts/wagerr/ESCROW_FLOW.md`](contracts/wagerr/ESCROW_FLOW.md) for detailed flow diagrams.
 
 ---
 
@@ -183,7 +183,7 @@ app/
   views/              # 46 Slim templates (pages, matches, tournaments, shared)
   admin/              # ActiveAdmin panels (treasury, matches, users)
 
-contracts/starkzeal/
+contracts/wagerr/
   src/
     wager.cairo       # Escrow contract (700+ lines)
     errors.cairo      # Error constants
@@ -319,7 +319,7 @@ bundle exec rspec                    # Run all specs (2200+)
 bundle exec rubocop                  # Lint (Omakase + performance + rspec)
 bundle exec brakeman --no-pager      # Security scan
 bundle exec bundler-audit            # Gem vulnerability audit
-cd contracts/starkzeal && scarb build # Build Cairo contracts
+cd contracts/wagerr && scarb build # Build Cairo contracts
 ```
 
 ### Contract Deployment

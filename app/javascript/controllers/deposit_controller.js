@@ -19,7 +19,7 @@ export default class extends Controller {
   }
 
   connect() {
-    const myAddress = localStorage.getItem("starkzeal_address")
+    const myAddress = localStorage.getItem("wagerr_address")
     const isMe = myAddress && this.userAddressValue && myAddress.toLowerCase() === this.userAddressValue.toLowerCase()
 
     if (isMe && this.hasButtonTarget) {
@@ -42,7 +42,7 @@ export default class extends Controller {
     if (this.submitting) return
     this.submitting = true
 
-    const authToken = localStorage.getItem("starkzeal_token")
+    const authToken = localStorage.getItem("wagerr_token")
     if (!authToken) {
       this.showStatus("Please connect your wallet first", "error")
       this.submitting = false
@@ -84,8 +84,8 @@ export default class extends Controller {
       this.showStatus("Deposit confirmed!", "success")
     } catch (error) {
       if (error.status === 401) {
-        localStorage.removeItem("starkzeal_token")
-        localStorage.removeItem("starkzeal_address")
+        localStorage.removeItem("wagerr_token")
+        localStorage.removeItem("wagerr_address")
         window.dispatchEvent(new CustomEvent("wallet:request-connect"))
         this.showStatus("Session expired. Please reconnect your wallet.", "error")
       } else if (error.message?.includes("User abort") || error.message?.includes("rejected")) {

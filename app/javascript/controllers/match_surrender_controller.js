@@ -21,7 +21,7 @@ export default class extends Controller {
     if (this.submitting) return
     if (!await confirmModal("Are you sure you want to surrender? Your opponent will win the wager.", { confirm: "Surrender", variant: "danger" })) return
 
-    const authToken = localStorage.getItem("starkzeal_token")
+    const authToken = localStorage.getItem("wagerr_token")
     if (!authToken) {
       this.showStatus("Please connect your wallet first", "error")
       return

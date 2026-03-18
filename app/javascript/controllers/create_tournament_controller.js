@@ -176,7 +176,7 @@ export default class extends Controller {
   async submit() {
     clearErrors(this.element, this.statusTarget)
 
-    const authToken = localStorage.getItem("starkzeal_token")
+    const authToken = localStorage.getItem("wagerr_token")
     if (!authToken) {
       showStatus(this.statusTarget, "Please connect your wallet first", "error")
       return

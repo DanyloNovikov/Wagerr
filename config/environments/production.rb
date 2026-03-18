@@ -83,8 +83,8 @@ Rails.application.configure do
 
   # Enable DNS rebinding protection and other `Host` header attacks.
   config.hosts = [
-    ENV.fetch("APP_HOST", "starkzeal.com"),       # Allow requests from the primary domain
-    /.*\.starkzeal\.com/                           # Allow requests from subdomains
+    ENV.fetch("APP_HOST", "wagerr.xyz"),       # Allow requests from the primary domain
+    /.*\.wagerr\.xyz/                           # Allow requests from subdomains
   ]
 
   # Skip DNS rebinding protection for the default health check endpoint.

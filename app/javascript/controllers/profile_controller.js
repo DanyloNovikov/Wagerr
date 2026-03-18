@@ -16,7 +16,7 @@ export default class extends Controller {
   }
 
   async loadProfile() {
-    const token = localStorage.getItem("starkzeal_token")
+    const token = localStorage.getItem("wagerr_token")
     if (!token) return
 
     try {
@@ -35,7 +35,7 @@ export default class extends Controller {
       }
 
       // Store nickname for navbar avatar
-      localStorage.setItem("starkzeal_nickname", user.nickname || user.display_name || "")
+      localStorage.setItem("wagerr_nickname", user.nickname || user.display_name || "")
 
       // Name + address
       this.nicknameTarget.textContent = user.nickname || user.display_name
@@ -211,7 +211,7 @@ export default class extends Controller {
     const newName = this.nicknameInputTarget.value.trim()
     if (newName.length < 2 || newName.length > 30) return
 
-    const token = localStorage.getItem("starkzeal_token")
+    const token = localStorage.getItem("wagerr_token")
     if (!token) return
 
     try {
@@ -240,7 +240,7 @@ export default class extends Controller {
   // ── Game Defaults ──
 
   loadGameDefaults(defaults) {
-    localStorage.setItem("starkzeal_game_defaults", JSON.stringify(defaults))
+    localStorage.setItem("wagerr_game_defaults", JSON.stringify(defaults))
 
     this.gameDefaultInputTargets.forEach(input => {
       const slug = input.dataset.gameSlug
@@ -260,7 +260,7 @@ export default class extends Controller {
   async saveGameDefault(input) {
     const slug = input.dataset.gameSlug
     const value = input.value.trim()
-    const token = localStorage.getItem("starkzeal_token")
+    const token = localStorage.getItem("wagerr_token")
     if (!token) return
 
     try {
@@ -276,7 +276,7 @@ export default class extends Controller {
       if (!resp.ok) return
 
       const data = await resp.json()
-      localStorage.setItem("starkzeal_game_defaults", JSON.stringify(data.user.game_defaults || {}))
+      localStorage.setItem("wagerr_game_defaults", JSON.stringify(data.user.game_defaults || {}))
 
       // Flash checkmark
       const saved = this.gameDefaultSavedTargets.find(el => el.dataset.gameSlug === slug)

@@ -5,11 +5,11 @@ default: &default
 
 development:
   <<: *default
-  database: starkzeal_development
+  database: wagerr_development
 
 test:
   <<: *default
-  database: starkzeal_test
+  database: wagerr_test
 
 production:
   primary:

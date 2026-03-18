@@ -1,10 +1,10 @@
 # frozen_string_literal: true
 
 module MetaTagsHelper
-  DEFAULT_TITLE = "StarkZeal"
+  DEFAULT_TITLE = "Wagerr"
   DEFAULT_DESCRIPTION = "Competitive 1v1 gaming wagers on Starknet. Stake crypto, play Chess.com, Clash Royale or Brawl Stars, and settle on-chain."
   DEFAULT_IMAGE_PATH = "/og-image.png"
-  SITE_NAME = "StarkZeal"
+  SITE_NAME = "Wagerr"
 
   def page_title(title = nil)
     title = content_for(:title) || title

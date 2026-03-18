@@ -154,7 +154,7 @@ export default class extends Controller {
       disputed: "Match Disputed",
       cancelled: "Match Cancelled"
     }
-    return `StarkZeal — ${labels[status] || status}`
+    return `Wagerr — ${labels[status] || status}`
   }
 
   _notifBody(status) {

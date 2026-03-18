@@ -5,11 +5,11 @@ set -euo pipefail
 # Prerequisites: aws cli configured, domain pointed to server IP
 
 REGION="${AWS_REGION:-eu-west-1}"
-APP_NAME="starkzeal"
+APP_NAME="wagerr"
 DB_INSTANCE_CLASS="${DB_INSTANCE_CLASS:-db.t4g.micro}"
 DB_PASSWORD="${DB_PASSWORD:?Set DB_PASSWORD env var}"
 
-echo "=== StarkZeal AWS Setup ==="
+echo "=== Wagerr AWS Setup ==="
 echo "Region: $REGION"
 echo ""
 

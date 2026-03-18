@@ -27,7 +27,7 @@ export default class extends Controller {
   }
 
   showForm() {
-    const token = localStorage.getItem("starkzeal_token")
+    const token = localStorage.getItem("wagerr_token")
     if (!token) {
       window.dispatchEvent(new CustomEvent("wallet:request-connect"))
       return
@@ -48,7 +48,7 @@ export default class extends Controller {
     // Auto-fill from saved game defaults
     if (this.hasInGameNameTarget && !this.inGameNameTarget.value) {
       try {
-        const defaults = JSON.parse(localStorage.getItem("starkzeal_game_defaults") || "{}")
+        const defaults = JSON.parse(localStorage.getItem("wagerr_game_defaults") || "{}")
         const slug = this.gameSlugValue
         if (slug && defaults[slug]) {
           this.inGameNameTarget.value = defaults[slug]
@@ -61,7 +61,7 @@ export default class extends Controller {
     if (this.submitting) return
     this.submitting = true
 
-    const authToken = localStorage.getItem("starkzeal_token")
+    const authToken = localStorage.getItem("wagerr_token")
     if (!authToken) {
       window.dispatchEvent(new CustomEvent("wallet:request-connect"))
       this.submitting = false
@@ -96,8 +96,8 @@ export default class extends Controller {
       const validateData = await validateResp.json()
 
       if (validateResp.status === 401) {
-        localStorage.removeItem("starkzeal_token")
-        localStorage.removeItem("starkzeal_address")
+        localStorage.removeItem("wagerr_token")
+        localStorage.removeItem("wagerr_address")
         window.dispatchEvent(new CustomEvent("wallet:request-connect"))
         this.showStatusMessage("Session expired. Please reconnect your wallet.", "error")
         this.resetButton()
@@ -155,8 +155,8 @@ export default class extends Controller {
       const joinData = await joinResp.json()
 
       if (joinResp.status === 401) {
-        localStorage.removeItem("starkzeal_token")
-        localStorage.removeItem("starkzeal_address")
+        localStorage.removeItem("wagerr_token")
+        localStorage.removeItem("wagerr_address")
         window.dispatchEvent(new CustomEvent("wallet:request-connect"))
         this.showStatusMessage("Session expired. Please reconnect your wallet.", "error")
         this.resetButton()

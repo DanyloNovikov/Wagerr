@@ -1,6 +1,6 @@
-service: starkzeal
+service: wagerr
 
-image: <%= ENV.fetch("DOCKER_REGISTRY_USER", "danylonovikov") %>/starkzeal
+image: <%= ENV.fetch("DOCKER_REGISTRY_USER", "danylonovikov") %>/wagerr
 
 servers:
   web:
@@ -17,7 +17,7 @@ servers:
 
 proxy:
   ssl: true
-  host: <%= ENV.fetch("APP_DOMAIN", "starkzeal.com") %>
+  host: <%= ENV.fetch("APP_DOMAIN", "wagerr.xyz") %>
 
 registry:
   username:
@@ -38,7 +38,7 @@ env:
     WEB_CONCURRENCY: 2
     DB_POOL: 10
     SOLID_QUEUE_IN_PUMA: true
-    APP_DOMAIN: <%= ENV.fetch("APP_DOMAIN", "starkzeal.com") %>
+    APP_DOMAIN: <%= ENV.fetch("APP_DOMAIN", "wagerr.xyz") %>
 
 accessories:
   db:
@@ -47,19 +47,19 @@ accessories:
     port: "127.0.0.1:5432:5432"
     env:
       clear:
-        POSTGRES_DB: starkzeal_production
-        POSTGRES_USER: starkzeal
+        POSTGRES_DB: wagerr_production
+        POSTGRES_USER: wagerr
       secret:
         - POSTGRES_PASSWORD
     directories:
-      - starkzeal_pgdata:/var/lib/postgresql/data
+      - wagerr_pgdata:/var/lib/postgresql/data
     options:
       memory: 512m
       restart: always
       shm-size: 256m
 
 volumes:
-  - "starkzeal_storage:/rails/storage"
+  - "wagerr_storage:/rails/storage"
 
 asset_path: /rails/public/assets
 

@@ -3,4 +3,4 @@
 User-agent: *
 Allow: /
 
-Sitemap: https://starkzeal.com/sitemap.xml
+Sitemap: https://wagerr.xyz/sitemap.xml
