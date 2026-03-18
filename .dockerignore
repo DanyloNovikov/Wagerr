@@ -49,3 +49,8 @@
 # Ignore Docker-related files
 /.dockerignore
 /Dockerfile*
+
+# Ignore test and contract files (not needed in production)
+/spec/
+/contracts/
+/CLAUDE.md
