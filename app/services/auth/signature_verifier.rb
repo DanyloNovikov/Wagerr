@@ -89,12 +89,17 @@ class Auth::SignatureVerifier
     Rails.logger.info("[Auth::SignatureVerifier] starkli stdout: #{stdout.strip.truncate(200)}, felts: #{returned_felts.inspect}")
     raise InvalidSignature, "Unexpected empty response from is_valid_signature" if returned_felts.empty?
 
-    returned_felts.first.downcase == VALID_FELT.downcase
+    normalize_felt(returned_felts.first) == VALID_FELT.downcase
   end
 
   # Convert each signature component to a padded 0x hex string suitable for calldata.
   def sig_as_hex_array
     @signature.map { |component| normalize_hex(component) }
+  end
+
+  # Strip leading zeros from hex felt: "0x00056414c4944" → "0x56414c4944"
+  def normalize_felt(hex)
+    hex.downcase.sub(/\A0x0*/, "0x")
   end
 
   def normalize_hex(value)
