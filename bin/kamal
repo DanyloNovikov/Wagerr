@@ -10,6 +10,17 @@
 
 ENV["BUNDLE_GEMFILE"] ||= File.expand_path("../Gemfile", __dir__)
 
+# Load .env for deploy config (DEPLOY_WEB_HOST, etc.)
+env_file = File.expand_path("../.env", __dir__)
+if File.exist?(env_file)
+  File.foreach(env_file) do |line|
+    line = line.strip
+    next if line.empty? || line.start_with?("#")
+    key, value = line.split("=", 2)
+    ENV[key] ||= value if key && value
+  end
+end
+
 require "rubygems"
 require "bundler/setup"
 
