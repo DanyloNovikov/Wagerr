@@ -30,6 +30,13 @@ class OracleDrawSettlementJob < ApplicationJob
     match.update!(chain_tx_hash: tx_hash)
     match.settle!
 
+    match.match_players.includes(:user).each do |mp|
+      wager = match.wager_amount_wei.to_i
+      mp.user.update_columns(
+        total_wagered_wei: (mp.user.total_wagered_wei.to_i + wager).to_s
+      )
+    end
+
     match.broadcast_match_content
   rescue Starknet::TransactionSender::TransactionError, ApiClients::StarknetRpc::RpcError => e
     oracle_tx&.update!(status: "failed", error_message: e.message)

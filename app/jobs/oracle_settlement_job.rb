@@ -29,6 +29,22 @@ class OracleSettlementJob < ApplicationJob
     match.update!(chain_tx_hash: tx_hash)
     match.settle!
 
+    match.match_players.includes(:user).each do |mp|
+      wager = match.wager_amount_wei.to_i
+      mp.user.update_columns(
+        total_wagered_wei: (mp.user.total_wagered_wei.to_i + wager).to_s
+      )
+    end
+
+    if match.winner
+      pot = match.wager_amount_wei.to_i * 2
+      commission = (pot * match.commission_rate.to_f / 100).to_i
+      winnings = pot - commission
+      match.winner.update_columns(
+        total_won_wei: (match.winner.total_won_wei.to_i + winnings).to_s
+      )
+    end
+
     match.broadcast_match_content
 
     TournamentAdvancementJob.perform_later(match.id) if match.metadata&.dig("tournament_match_id")

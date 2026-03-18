@@ -73,5 +73,10 @@ export async function confirmDeposit(matchId, txHash, authToken, fetchFn = fetch
     },
     body: JSON.stringify({ tx_hash: txHash })
   }, 30000)
+  if (resp.status === 401) {
+    const err = new Error("Session expired")
+    err.status = 401
+    throw err
+  }
   return await resp.json()
 }

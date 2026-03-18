@@ -14,7 +14,7 @@
       | Join Match
 
     div data-match-join-target="form" class="hidden space-y-4 mt-1"
-      input data-match-join-target="inGameName" type="text" placeholder="Your in-game name" class="input-field w-full text-sm" style="background:rgba(139,92,246,0.06);border:1px solid rgba(139,92,246,0.15);color:var(--text-normal);padding:0.5rem 0.75rem;border-radius:8px;"
+      input data-match-join-target="inGameName" type="text" placeholder="Your in-game name" aria-label="Your in-game name" class="input-field w-full text-sm" style="background:rgba(139,92,246,0.06);border:1px solid rgba(139,92,246,0.15);color:var(--text-normal);padding:0.5rem 0.75rem;border-radius:8px;"
       button data-match-join-target="joinButton" class="btn-primary px-6 py-2.5 text-sm w-full" style="margin-top:12px" data-action="match-join#join"
         | Join & Deposit
-      div data-match-join-target="status" class="hidden"
+      div data-match-join-target="status" class="hidden" role="status" aria-live="polite"

@@ -206,6 +206,14 @@ export default class extends Controller {
 
       const validateData = await validateResp.json()
 
+      if (validateResp.status === 401) {
+        localStorage.removeItem("starkzeal_token")
+        localStorage.removeItem("starkzeal_address")
+        window.dispatchEvent(new CustomEvent("wallet:request-connect"))
+        showStatus(this.statusTarget, "Session expired. Please reconnect your wallet.", "error")
+        return
+      }
+
       if (!validateResp.ok) {
         handleFieldErrors(
           this.element, this.statusTarget, FIELD_MAP,
@@ -248,6 +256,14 @@ export default class extends Controller {
       }, 30000)
 
       const createData = await createResp.json()
+
+      if (createResp.status === 401) {
+        localStorage.removeItem("starkzeal_token")
+        localStorage.removeItem("starkzeal_address")
+        window.dispatchEvent(new CustomEvent("wallet:request-connect"))
+        showStatus(this.statusTarget, "Session expired. Please reconnect your wallet.", "error")
+        return
+      }
 
       if (createResp.ok) {
         showStatus(this.statusTarget, "Match created! Redirecting...", "success")

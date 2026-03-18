@@ -83,7 +83,12 @@ export default class extends Controller {
 
       this.showStatus("Deposit confirmed!", "success")
     } catch (error) {
-      if (error.message?.includes("User abort") || error.message?.includes("rejected")) {
+      if (error.status === 401) {
+        localStorage.removeItem("starkzeal_token")
+        localStorage.removeItem("starkzeal_address")
+        window.dispatchEvent(new CustomEvent("wallet:request-connect"))
+        this.showStatus("Session expired. Please reconnect your wallet.", "error")
+      } else if (error.message?.includes("User abort") || error.message?.includes("rejected")) {
         this.showStatus("Deposit cancelled.", "error")
       } else {
         this.showStatus(`Deposit failed: ${error.message || "Unknown error"}`, "error")

@@ -95,6 +95,15 @@ export default class extends Controller {
 
       const validateData = await validateResp.json()
 
+      if (validateResp.status === 401) {
+        localStorage.removeItem("starkzeal_token")
+        localStorage.removeItem("starkzeal_address")
+        window.dispatchEvent(new CustomEvent("wallet:request-connect"))
+        this.showStatusMessage("Session expired. Please reconnect your wallet.", "error")
+        this.resetButton()
+        return
+      }
+
       if (!validateResp.ok) {
         const msg = validateData.errors?.in_game_name || validateData.errors?.general || validateData.error || "Validation failed"
         this.showStatusMessage(msg, "error")
@@ -144,6 +153,15 @@ export default class extends Controller {
       }, 30000)
 
       const joinData = await joinResp.json()
+
+      if (joinResp.status === 401) {
+        localStorage.removeItem("starkzeal_token")
+        localStorage.removeItem("starkzeal_address")
+        window.dispatchEvent(new CustomEvent("wallet:request-connect"))
+        this.showStatusMessage("Session expired. Please reconnect your wallet.", "error")
+        this.resetButton()
+        return
+      }
 
       if (!joinResp.ok) {
         const msg = joinData.errors?.in_game_name || joinData.errors?.general || joinData.error || "Failed to join match"
