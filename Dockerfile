@@ -43,6 +43,14 @@ FROM base
 
 RUN groupadd --system --gid 1000 rails && \
     useradd rails --uid 1000 --gid 1000 --create-home --shell /bin/bash
+
+# Install starkli for on-chain signature verification
+RUN curl -fsSL https://get.starkli.sh | bash -s -- -y && \
+    /root/.starkli/bin/starkliup && \
+    mkdir -p /home/rails/.starkli/bin && \
+    cp /root/.starkli/bin/starkli /home/rails/.starkli/bin/starkli && \
+    chown -R rails:rails /home/rails/.starkli
+
 USER 1000:1000
 
 COPY --chown=rails:rails --from=build "${BUNDLE_PATH}" "${BUNDLE_PATH}"
