@@ -1,0 +1,133 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+# =============================================================================
+# VPS Hardening Script for Wagerr Production Server
+# Run once after initial VPS setup: ssh root@YOUR_IP 'bash -s' < bin/harden-vps
+# =============================================================================
+
+echo "==> Updating system packages..."
+apt-get update -qq && apt-get upgrade -y -qq
+
+# --- Firewall (UFW) ---
+echo "==> Configuring firewall..."
+apt-get install -y -qq ufw
+
+ufw default deny incoming
+ufw default allow outgoing
+ufw allow 22/tcp    # SSH
+ufw allow 80/tcp    # HTTP
+ufw allow 443/tcp   # HTTPS
+ufw --force enable
+
+echo "==> Firewall enabled (22, 80, 443 only)"
+
+# --- Fail2ban ---
+echo "==> Installing fail2ban..."
+apt-get install -y -qq fail2ban
+
+cat > /etc/fail2ban/jail.local <<'JAIL'
+[DEFAULT]
+bantime  = 3600
+findtime = 600
+maxretry = 5
+
+[sshd]
+enabled = true
+port    = 22
+backend = systemd
+JAIL
+
+systemctl enable fail2ban
+systemctl restart fail2ban
+echo "==> Fail2ban configured (5 attempts = 1h ban)"
+
+# --- SSH Hardening ---
+echo "==> Hardening SSH..."
+sed -i 's/^#\?PermitRootLogin.*/PermitRootLogin prohibit-password/' /etc/ssh/sshd_config
+sed -i 's/^#\?PasswordAuthentication.*/PasswordAuthentication no/' /etc/ssh/sshd_config
+sed -i 's/^#\?MaxAuthTries.*/MaxAuthTries 3/' /etc/ssh/sshd_config
+sed -i 's/^#\?X11Forwarding.*/X11Forwarding no/' /etc/ssh/sshd_config
+
+systemctl restart sshd
+echo "==> SSH: root key-only, password auth disabled, max 3 attempts"
+
+# --- Swap (4GB) ---
+echo "==> Setting up 4GB swap..."
+if [ ! -f /swapfile ]; then
+  fallocate -l 4G /swapfile
+  chmod 600 /swapfile
+  mkswap /swapfile
+  swapon /swapfile
+  echo '/swapfile none swap sw 0 0' >> /etc/fstab
+  echo "==> Swap enabled (4GB)"
+else
+  echo "==> Swap already exists, skipping"
+fi
+
+# --- Kernel tuning ---
+echo "==> Tuning kernel parameters..."
+cat > /etc/sysctl.d/99-wagerr.conf <<'SYSCTL'
+# Swap only when necessary
+vm.swappiness = 10
+
+# Network tuning for web server
+net.core.somaxconn = 4096
+net.ipv4.tcp_tw_reuse = 1
+net.ipv4.ip_local_port_range = 1024 65535
+
+# File descriptors
+fs.file-max = 65535
+SYSCTL
+
+sysctl --system > /dev/null 2>&1
+echo "==> Kernel parameters tuned"
+
+# --- Docker log rotation ---
+echo "==> Configuring Docker log rotation..."
+mkdir -p /etc/docker
+cat > /etc/docker/daemon.json <<'DOCKER'
+{
+  "log-driver": "json-file",
+  "log-opts": {
+    "max-size": "50m",
+    "max-file": "3"
+  }
+}
+DOCKER
+
+if systemctl is-active --quiet docker; then
+  systemctl restart docker
+  echo "==> Docker log rotation configured and restarted"
+else
+  echo "==> Docker log rotation configured (Docker not yet running)"
+fi
+
+# --- Automatic security updates ---
+echo "==> Enabling automatic security updates..."
+apt-get install -y -qq unattended-upgrades
+dpkg-reconfigure -f noninteractive unattended-upgrades
+
+# --- Daily PostgreSQL backup cron ---
+echo "==> Setting up daily PostgreSQL backup cron..."
+cat > /etc/cron.d/wagerr-db-backup <<'CRON'
+# Daily backup at 3:00 AM UTC, keep last 7 days
+0 3 * * * root docker exec wagerr-db pg_dump -U wagerr -d wagerr_production | gzip > /var/lib/docker/volumes/wagerr_pgbackups/_data/wagerr_$(date +\%Y\%m\%d).sql.gz && find /var/lib/docker/volumes/wagerr_pgbackups/_data/ -name "*.sql.gz" -mtime +7 -delete
+CRON
+
+chmod 644 /etc/cron.d/wagerr-db-backup
+echo "==> Daily DB backup configured (3:00 UTC, 7-day retention)"
+
+echo ""
+echo "============================================"
+echo "  VPS hardening complete!"
+echo "============================================"
+echo "  - Firewall: ports 22, 80, 443 only"
+echo "  - Fail2ban: SSH brute-force protection"
+echo "  - SSH: key-only, no password auth"
+echo "  - Swap: 4GB"
+echo "  - Kernel: web server optimized"
+echo "  - Docker: log rotation (50m x 3)"
+echo "  - Security updates: automatic"
+echo "  - DB backups: daily at 3:00 UTC (7-day retention)"
+echo "============================================"
