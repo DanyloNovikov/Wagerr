@@ -86,6 +86,7 @@ class Auth::SignatureVerifier
 
     # starkli prints hex felts one per line; first return value must equal VALID
     returned_felts = stdout.strip.scan(/0x[0-9a-fA-F]+/)
+    Rails.logger.info("[Auth::SignatureVerifier] starkli stdout: #{stdout.strip.truncate(200)}, felts: #{returned_felts.inspect}")
     raise InvalidSignature, "Unexpected empty response from is_valid_signature" if returned_felts.empty?
 
     returned_felts.first.downcase == VALID_FELT.downcase
