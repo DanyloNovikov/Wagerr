@@ -3,7 +3,7 @@
 ActiveAdmin.register Token do
   menu parent: "Config", priority: 2
 
-  permit_params :code, :name, :symbol, :decimals, :contract_address, :logo_url, :active, :network, :position
+  permit_params :code, :name, :symbol, :decimals, :contract_address, :logo_url, :active, :chain_id, :position
 
   controller do
     def scoped_collection
@@ -14,7 +14,7 @@ ActiveAdmin.register Token do
   filter :code
   filter :name
   filter :active
-  filter :network, as: :select, collection: %w[all mainnet sepolia]
+  filter :chain_network, as: :select, collection: %w[mainnet sepolia], label: "Network"
 
   index do
     selectable_column
@@ -27,7 +27,7 @@ ActiveAdmin.register Token do
     column :active do |t|
       status_tag t.active? ? "Active" : "Inactive", class: t.active? ? "ok" : "error"
     end
-    column :network
+    column(:network) { |t| t.chain&.network }
     column :logo do |t|
       if t.logo_url.present?
         image_tag t.logo_url, style: "width: 24px; height: 24px; border-radius: 50%;"
@@ -54,7 +54,7 @@ ActiveAdmin.register Token do
       end
       row :logo_url
       row :active
-      row :network
+      row(:network) { |t| t.chain&.network }
       row :position
       row :created_at
       row :updated_at
@@ -79,7 +79,7 @@ ActiveAdmin.register Token do
       f.input :contract_address
       f.input :logo_url, hint: "URL to token logo image (e.g. from CoinGecko)"
       f.input :active
-      f.input :network, as: :select, collection: %w[all mainnet sepolia]
+      f.input :chain, as: :select, collection: Chain.all.map { |c| ["#{c.name} (#{c.network})", c.id] }
       f.input :position
     end
     f.actions
