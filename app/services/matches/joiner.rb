@@ -1,24 +1,29 @@
 # frozen_string_literal: true
 
 class Matches::Joiner
-  def initialize(user:, match:, in_game_name:, profile_data: nil, deposit_tx_hash: nil)
+  def initialize(user:, match:, in_game_name:, profile_data: nil, deposit_tx_hash: nil, invite_code: nil)
     @user = user
     @match = match
     @in_game_name = in_game_name
     @profile_data = profile_data || {}
     @deposit_tx_hash = deposit_tx_hash
+    @invite_code = invite_code
   end
 
   def call
-    MatchJoinValidator.new.validate!(
-      user: @user,
-      match: @match,
-      in_game_name: @in_game_name,
-      profile_data: @profile_data
-    )
+    if @match.private? && @match.invite_code != @invite_code
+      raise ::BaseValidator::ValidationError.new({ general: "Invalid invite code for this private match" })
+    end
 
     ActiveRecord::Base.transaction do
       match = Match.lock.find(@match.id)
+
+      MatchJoinValidator.new.validate!(
+        user: @user,
+        match: match,
+        in_game_name: @in_game_name,
+        profile_data: @profile_data
+      )
 
       MatchPlayer.create!(
         match: match,

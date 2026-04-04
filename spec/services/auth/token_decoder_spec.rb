@@ -20,8 +20,8 @@ RSpec.describe Auth::TokenDecoder do
         expect(payload[:user_id]).to eq(user.id)
       end
 
-      it "extracts starknet_address" do
-        expect(payload[:starknet_address]).to eq(user.starknet_address)
+      it "extracts nonce_sig" do
+        expect(payload[:nonce_sig]).to be_present
       end
 
       it "includes exp claim" do
@@ -110,12 +110,11 @@ RSpec.describe Auth::TokenDecoder do
     end
 
     context "round-trip with TokenIssuer" do
-      it "decodes back to the same user_id and address" do
+      it "decodes back to the same user_id" do
         token = Auth::TokenIssuer.new(user: user).call
         payload = described_class.new(token: token).call
 
         expect(payload[:user_id]).to eq(user.id)
-        expect(payload[:starknet_address]).to eq(user.starknet_address)
       end
     end
   end

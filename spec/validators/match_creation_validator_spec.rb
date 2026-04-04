@@ -49,7 +49,7 @@ RSpec.describe MatchCreationValidator do
       it "raises when user is nil" do
         expect { validator.validate!(valid_params(user: nil)) }
           .to raise_error(BaseValidator::ValidationError) do |err|
-            expect(err.field_errors[:general]).to include("restricted")
+            expect(err.field_errors[:general]).to include("Authentication required")
           end
       end
 

@@ -10,11 +10,14 @@ class MatchCreationValidator < BaseValidator
       },
 
       Rules::Custom.new { |p, e|
-        e[:general] = "Authentication required" unless p[:user]
+        unless p[:user]
+          e[:general] = "Authentication required"
+          raise BaseValidator::ValidationError, e
+        end
       },
 
       Rules::Custom.new { |p, e|
-        e[:general] = "Your account is restricted from creating matches" unless p[:user]&.can_create_match?
+        e[:general] = "Your account is restricted from creating matches" unless p[:user].can_create_match?
       },
 
       Rules::Presence.new(:game_slug, message: "Please select a game"),

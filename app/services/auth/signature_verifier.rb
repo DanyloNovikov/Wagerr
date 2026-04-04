@@ -58,6 +58,7 @@ class Auth::SignatureVerifier
   def verify_on_chain!
     raise InvalidSignature, "message_hash is required for on-chain verification" if @message_hash.blank?
     raise InvalidSignature, "Invalid message_hash format" unless valid_felt_hex?(@message_hash)
+    validate_message_hash_matches_nonce!
 
     Starknet::Validations.validate_address!(@starknet_address, "starknet_address", error_class: InvalidSignature)
 
@@ -81,7 +82,7 @@ class Auth::SignatureVerifier
 
     unless status.success?
       Rails.logger.error("[Auth::SignatureVerifier] starkli call failed: #{stderr.truncate(500)}")
-      raise InvalidSignature, "On-chain verification failed: #{stderr.truncate(200)}"
+      raise InvalidSignature, "On-chain verification failed"
     end
 
     # starkli prints hex felts one per line; first return value must equal VALID
@@ -107,6 +108,20 @@ class Auth::SignatureVerifier
     return str if str.start_with?("0x")
 
     "0x" + str.to_i.to_s(16)
+  end
+
+  # Ensure the client-supplied message_hash matches the server's expected nonce.
+  # The expected_message is the nonce_hash stored on the user record during nonce generation.
+  # This prevents replay attacks where an attacker reuses a previously signed (hash, signature) pair.
+  def validate_message_hash_matches_nonce!
+    raise InvalidSignature, "expected_message is required" if @expected_message.blank?
+
+    expected_normalized = normalize_felt(normalize_hex(@expected_message))
+    supplied_normalized = normalize_felt(normalize_hex(@message_hash))
+
+    unless expected_normalized == supplied_normalized
+      raise InvalidSignature, "message_hash does not match expected nonce hash"
+    end
   end
 
   def valid_felt_hex?(value)

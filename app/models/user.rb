@@ -41,12 +41,9 @@ class User < ApplicationRecord
   end
 
   def nonce_message
-    # Must fit in a felt252 (max 31 ASCII chars) for Starknet wallet signing
-    "wagerr:#{short_nonce}"
-  end
-
-  def short_nonce
-    nonce[0, 20]
+    # Must fit in a felt252 (max 31 ASCII chars) for Starknet wallet signing.
+    # Hash the full nonce to preserve 256-bit entropy within the felt252 constraint.
+    "w:" + Digest::SHA256.hexdigest(nonce)[0, 28]
   end
 
   def admin?

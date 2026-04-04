@@ -4,8 +4,8 @@ require "rails_helper"
 
 RSpec.describe JwtSecret do
   describe ".key" do
-    it "returns the Rails application secret_key_base" do
-      expect(described_class.key).to eq(Rails.application.secret_key_base)
+    it "returns a derived key, not the raw secret_key_base" do
+      expect(described_class.key).not_to eq(Rails.application.secret_key_base)
     end
 
     it "returns a non-empty string" do
@@ -16,8 +16,8 @@ RSpec.describe JwtSecret do
       expect(described_class.key).to eq(described_class.key)
     end
 
-    it "is at least 64 characters long" do
-      expect(described_class.key.length).to be >= 64
+    it "is exactly 32 bytes long" do
+      expect(described_class.key.length).to eq(32)
     end
   end
 end

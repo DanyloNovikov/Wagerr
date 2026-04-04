@@ -8,8 +8,7 @@ class MatchPlayerSerializer < BaseSerializer
       result: @record.result,
       user: {
         id: @record.user.id,
-        display_name: @record.user.display_name,
-        starknet_address: @record.user.starknet_address
+        display_name: @record.user.display_name
       }
     }
   end

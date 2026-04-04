@@ -9,7 +9,7 @@ RSpec.describe "Auth", type: :request do
 
       expect(response).to have_http_status(:ok)
       json = response.parsed_body
-      expect(json["nonce_message"]).to start_with("wagerr:")
+      expect(json["nonce_message"]).to start_with("w:")
       expect(json["address"]).to be_present
     end
 

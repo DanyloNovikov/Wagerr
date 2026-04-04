@@ -91,19 +91,12 @@ RSpec.describe User, type: :model do
     end
   end
 
-  describe "#short_nonce" do
-    it "returns the first 20 characters of the nonce" do
-      user = build(:user, nonce: "abcdefghijklmnopqrstuvwxyz1234")
-
-      expect(user.short_nonce).to eq("abcdefghijklmnopqrst")
-    end
-  end
-
   describe "#nonce_message" do
-    it "returns a starkzeal-prefixed message using the short nonce" do
-      user = build(:user, nonce: "abcdefghijklmnopqrstuvwxyz1234")
+    it "returns a w:-prefixed message using SHA256 of the nonce" do
+      user = build(:user, nonce: "abcdefghijklmnopqrstuvwxyz1234567890abcdefghijklmnopqrstuvwxyz1234")
+      expected = "w:" + Digest::SHA256.hexdigest(user.nonce)[0, 28]
 
-      expect(user.nonce_message).to eq("wagerr:abcdefghijklmnopqrst")
+      expect(user.nonce_message).to eq(expected)
     end
 
     it "fits within 31 ASCII characters for Starknet felt252 compatibility" do

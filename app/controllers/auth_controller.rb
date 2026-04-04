@@ -8,6 +8,10 @@ class AuthController < ApplicationController
     render json: { error: "Invalid signature" }, status: :unauthorized
   end
 
+  rescue_from ArgumentError do |_e|
+    render json: { error: "Invalid request parameters" }, status: :unprocessable_entity
+  end
+
   def nonce
     result = Auth::NonceGenerator.new(starknet_address: params[:starknet_address]).call
     render json: { nonce_message: result[:nonce_message], address: result[:user].starknet_address }
@@ -16,10 +20,14 @@ class AuthController < ApplicationController
   def verify
     user = User.find_by!(starknet_address: params[:starknet_address]&.downcase)
 
+    if user.banned?
+      return render json: { error: "Account suspended" }, status: :forbidden
+    end
+
     verifier = Auth::SignatureVerifier.new(
       starknet_address: user.starknet_address,
       signature: params[:signature],
-      expected_message: user.nonce_message,
+      expected_message: params[:message_hash],
       message_hash: params[:message_hash]
     )
 
@@ -33,7 +41,8 @@ class AuthController < ApplicationController
     cookies.encrypted[:jwt] = {
       value: token,
       httponly: true,
-      same_site: :lax,
+      secure: Rails.env.production?,
+      same_site: :strict,
       expires: 24.hours.from_now
     }
 
@@ -41,7 +50,21 @@ class AuthController < ApplicationController
   end
 
   def logout
+    authenticate_user_from_token_if_present
+    @current_jwt_user&.regenerate_nonce!
     cookies.delete(:jwt)
     head :no_content
+  end
+
+  private
+
+  def authenticate_user_from_token_if_present
+    token = request.headers["Authorization"]&.split(" ")&.last
+    return unless token
+
+    decoded = Auth::TokenDecoder.new(token: token).call
+    @current_jwt_user = User.find_by(id: decoded[:user_id])
+  rescue JWT::DecodeError, JWT::ExpiredSignature
+    nil
   end
 end

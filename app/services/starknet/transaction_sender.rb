@@ -50,14 +50,14 @@ class Starknet::TransactionSender
       function,
       *calldata,
       "--account", Starknet::Constants::ACCOUNT_PATH,
-      "--private-key", @private_key,
       "--rpc", @rpc_url,
       "--watch"
     ]
 
     Rails.logger.info("[Starknet] Invoking: #{function} with calldata #{calldata}")
 
-    stdout, stderr, status = Open3.capture3(*cmd)
+    env_vars = { "STARKNET_PRIVATE_KEY" => @private_key }
+    stdout, stderr, status = Open3.capture3(env_vars, *cmd)
 
     Rails.logger.info("[Starknet] stdout: #{stdout.strip}") if stdout.present?
     Rails.logger.info("[Starknet] stderr: #{stderr.strip}") if stderr.present?

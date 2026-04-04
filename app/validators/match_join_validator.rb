@@ -6,11 +6,14 @@ class MatchJoinValidator < BaseValidator
   def rules
     [
       Rules::Custom.new { |p, e|
-        e[:general] = "Authentication required" unless p[:user]
+        unless p[:user]
+          e[:general] = "Authentication required"
+          raise BaseValidator::ValidationError, e
+        end
       },
 
       Rules::Custom.new { |p, e|
-        e[:general] = "Your account is banned" if p[:user]&.banned?
+        e[:general] = "Your account is banned" if p[:user].banned?
       },
 
       Rules::Custom.new { |p, e|

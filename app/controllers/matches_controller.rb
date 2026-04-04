@@ -24,7 +24,12 @@ class MatchesController < ApplicationController
     scope = Match.open_lobby.includes(:game, :token, match_players: :user)
     scope = scope.where(game: @selected_game) if @selected_game
     if params[:cursor].present?
-      scope = scope.where("matches.created_at < ?", Time.zone.parse(params[:cursor]))
+      begin
+        cursor_time = Time.zone.parse(params[:cursor])
+        scope = scope.where("matches.created_at < ?", cursor_time)
+      rescue ArgumentError
+        # Ignore malformed cursor — return first page
+      end
     end
 
     records = scope.limit(21).to_a
@@ -100,7 +105,7 @@ class MatchesController < ApplicationController
       deposit_tx_hash: params[:deposit_tx_hash],
       profile_data: profile,
       private_match: ActiveModel::Type::Boolean.new.cast(params[:private]) || false,
-      opponent_restrictions: params[:opponent_restrictions]&.to_unsafe_h
+      opponent_restrictions: params[:opponent_restrictions]&.permit(:min_rating, :max_rating, :min_trophies, :max_trophies)&.to_h&.presence
     ).call
 
     render json: {
@@ -131,7 +136,8 @@ class MatchesController < ApplicationController
       match: @match,
       in_game_name: params[:in_game_name],
       profile_data: profile,
-      deposit_tx_hash: params[:deposit_tx_hash]
+      deposit_tx_hash: params[:deposit_tx_hash],
+      invite_code: params[:invite_code]
     ).call
 
     render json: {
@@ -147,7 +153,13 @@ class MatchesController < ApplicationController
     }
   end
 
+  TX_HASH_FORMAT = /\A0x[0-9a-fA-F]{1,64}\z/
+
   def confirm_deposit
+    unless params[:tx_hash]&.match?(TX_HASH_FORMAT)
+      return render json: { error: "Invalid transaction hash format" }, status: :unprocessable_entity
+    end
+
     mp = @match.match_players.find_by!(user: current_jwt_user)
     return render json: { status: "already_confirmed" } if mp.deposited?
 

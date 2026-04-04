@@ -8,5 +8,5 @@
 
 div class="flex items-center gap-2 #{_mb}"
   span aria-hidden="true" style="font-size:16px"
-    == _icon
+    = _icon.html_safe
   span class="#{_text_size} font-bold uppercase tracking-wider" style="color:var(--purple-light)" = _text

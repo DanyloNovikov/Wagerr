@@ -39,7 +39,8 @@ class UsersController < ApplicationController
   end
 
   def upsert_game_defaults
-    params[:game_defaults].each do |slug, name|
+    active_slugs = Game.active.pluck(:slug)
+    params[:game_defaults].to_unsafe_h.slice(*active_slugs).each do |slug, name|
       game = Game.find_by(slug: slug)
       next unless game
 

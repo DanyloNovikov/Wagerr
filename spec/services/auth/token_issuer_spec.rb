@@ -25,8 +25,9 @@ RSpec.describe Auth::TokenIssuer do
         expect(payload[:user_id]).to eq(user.id)
       end
 
-      it "encodes starknet_address" do
-        expect(payload[:starknet_address]).to eq(user.starknet_address)
+      it "encodes nonce_sig" do
+        expected_sig = Digest::SHA256.hexdigest(user.nonce)[0, 16]
+        expect(payload[:nonce_sig]).to eq(expected_sig)
       end
 
       it "includes exp claim" do
@@ -77,7 +78,7 @@ RSpec.describe Auth::TokenIssuer do
         decoded = Auth::TokenDecoder.new(token: token).call
 
         expect(decoded[:user_id]).to eq(user.id)
-        expect(decoded[:starknet_address]).to eq(user.starknet_address)
+        expect(decoded[:nonce_sig]).to be_present
       end
     end
 

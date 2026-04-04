@@ -40,6 +40,11 @@ class Rack::Attack
     req.ip if (req.path.start_with?("/invite/") || req.path.start_with?("/tournament-invite/")) && req.get?
   end
 
+  # Authenticated read endpoints — 60 per minute per IP.
+  throttle("api/me_reads", limit: 60, period: 60) do |req|
+    req.ip if req.path.start_with?("/me") && req.get?
+  end
+
   # General API write throttle — 60 requests per minute per IP.
   throttle("api/writes", limit: 60, period: 60) do |req|
     req.ip if req.post? || req.patch? || req.put? || req.delete?

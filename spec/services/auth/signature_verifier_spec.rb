@@ -13,7 +13,7 @@ RSpec.describe Auth::SignatureVerifier do
     described_class.new(
       starknet_address: address,
       signature: signature,
-      expected_message: message,
+      expected_message: hash,
       message_hash: hash
     )
   end

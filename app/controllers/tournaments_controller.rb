@@ -44,8 +44,10 @@ class TournamentsController < ApplicationController
     )
     @tournament = scope.find_by!(slug: params[:id])
 
-    # Private tournaments are only accessible via invite code (show_by_invite)
-    raise ActiveRecord::RecordNotFound if @tournament.private?
+    if @tournament.private?
+      viewer = current_jwt_user_if_present
+      raise ActiveRecord::RecordNotFound unless viewer && @tournament.tournament_participants.exists?(user: viewer)
+    end
   end
 
   def show_by_invite

@@ -3,7 +3,7 @@
 ActiveAdmin.register Tournament do
   menu priority: 6
 
-  permit_params :title, :private
+  permit_params :title
 
   controller do
     def scoped_collection

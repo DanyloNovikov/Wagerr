@@ -109,7 +109,7 @@ ActiveAdmin.register_page "Treasury" do
 
     unless status.success?
       Rails.logger.error("[Treasury#set_commission] Failed: #{stderr}")
-      redirect_to admin_treasury_path, alert: "Failed to update commission — #{stderr.truncate(200)}"
+      redirect_to admin_treasury_path, alert: "Failed to update commission — see server logs for details"
       return
     end
 

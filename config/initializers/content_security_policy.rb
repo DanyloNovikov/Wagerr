@@ -23,7 +23,6 @@ Rails.application.configure do
   config.content_security_policy_nonce_generator = ->(request) { request.session.id.to_s }
   config.content_security_policy_nonce_directives = %w[script-src]
 
-  # Report violations without enforcing the policy until we're confident it
-  # covers all legitimate sources in production.  Flip to false to enforce.
-  config.content_security_policy_report_only = true
+  # Enforce CSP in production — violations are blocked, not just reported.
+  config.content_security_policy_report_only = false
 end

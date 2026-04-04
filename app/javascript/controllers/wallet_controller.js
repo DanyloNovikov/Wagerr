@@ -159,6 +159,7 @@ export default class extends Controller {
       if (verifyData.token) {
         localStorage.setItem("wagerr_token", verifyData.token)
         localStorage.setItem("wagerr_address", address)
+        if (verifyData.user?.id) localStorage.setItem("wagerr_user_id", String(verifyData.user.id))
         this.token = verifyData.token
         this.walletAddress = address
 
@@ -210,6 +211,7 @@ export default class extends Controller {
   disconnectWallet() {
     localStorage.removeItem("wagerr_token")
     localStorage.removeItem("wagerr_address")
+    localStorage.removeItem("wagerr_user_id")
     localStorage.removeItem("wagerr_nickname")
     this.token = null
     this.walletAddress = null

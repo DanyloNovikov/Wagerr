@@ -257,13 +257,11 @@ RSpec.describe "Tournaments", type: :request do
       expect(response).to have_http_status(:unauthorized)
     end
 
-    it "returns 422 for validation failure (banned user)" do
+    it "returns 403 for banned user" do
       user.update!(banned: true)
       post tournaments_path, params: valid_params, headers: auth_headers, as: :json
 
-      expect(response).to have_http_status(:unprocessable_content)
-      json = response.parsed_body
-      expect(json["errors"]).to be_present
+      expect(response).to have_http_status(:forbidden)
     end
 
     it "returns 422 when game is not found (inactive game used)" do
@@ -414,13 +412,13 @@ RSpec.describe "Tournaments", type: :request do
       expect(response).to have_http_status(:unprocessable_content)
     end
 
-    it "returns 422 when user is banned" do
+    it "returns 403 when user is banned" do
       user.update!(banned: true)
       post register_tournament_path(tournament),
            params: { in_game_name: "Player#999" },
            headers: auth_headers, as: :json
 
-      expect(response).to have_http_status(:unprocessable_content)
+      expect(response).to have_http_status(:forbidden)
     end
 
     context "when registration fills the tournament" do

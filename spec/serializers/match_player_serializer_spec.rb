@@ -33,7 +33,8 @@ RSpec.describe MatchPlayerSerializer do
     end
 
     it "includes a nested user hash" do
-      expect(result[:user]).to include(:id, :display_name, :starknet_address)
+      expect(result[:user]).to include(:id, :display_name)
+      expect(result[:user]).not_to have_key(:starknet_address)
     end
 
     it "serializes the user id" do
@@ -44,8 +45,8 @@ RSpec.describe MatchPlayerSerializer do
       expect(result[:user][:display_name]).to eq(user.display_name)
     end
 
-    it "serializes the user starknet_address" do
-      expect(result[:user][:starknet_address]).to eq(user.starknet_address)
+    it "does not include starknet_address" do
+      expect(result[:user]).not_to have_key(:starknet_address)
     end
 
     context "when result is nil" do

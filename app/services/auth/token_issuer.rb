@@ -10,7 +10,7 @@ class Auth::TokenIssuer
   def call
     payload = {
       user_id: @user.id,
-      starknet_address: @user.starknet_address,
+      nonce_sig: Digest::SHA256.hexdigest(@user.nonce)[0, 16],
       exp: EXPIRY.from_now.to_i,
       iat: Time.current.to_i
     }

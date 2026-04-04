@@ -4,6 +4,6 @@ module JwtSecret
   module_function
 
   def key
-    Rails.application.secret_key_base
+    Rails.application.key_generator.generate_key("wagerr_jwt_signing", 32)
   end
 end

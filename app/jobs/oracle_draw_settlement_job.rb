@@ -6,12 +6,23 @@ class OracleDrawSettlementJob < ApplicationJob
   retry_on StandardError, wait: 10.seconds, attempts: 5
 
   def perform(match_id)
-    match = Match.find(match_id)
+    match = Match.lock.find(match_id)
     return unless match.disputed?
     return if OracleTransaction.where(match: match, action: "settle_draw").where(status: %w[pending confirmed]).exists?
 
+    contract_id = Integer(match.contract_match_id.to_s, 10)
+    raise "Invalid contract_match_id for match #{match.id}" unless contract_id.positive?
+
     player_addresses = match.match_players.includes(:user).where(deposited: true).map { |mp| mp.user.starknet_address }
     return if player_addresses.empty?
+
+    if match.token_contract_address.present?
+      pot = match.wager_amount_wei.to_i * player_addresses.size
+      escrow_bal = Starknet::ContractReader.new.escrow_balance(match.token_contract_address)
+      if escrow_bal < pot
+        raise "Escrow balance insufficient for draw settlement on match #{match.id}: need #{pot}, have #{escrow_bal}"
+      end
+    end
 
     oracle_tx = OracleTransaction.create!(
       match: match,
@@ -22,7 +33,7 @@ class OracleDrawSettlementJob < ApplicationJob
 
     sender = Starknet::TransactionSender.new
     tx_hash = sender.settle_draw_match(
-      match_id: match.contract_match_id.to_i,
+      match_id: contract_id,
       player_addresses: player_addresses
     )
 

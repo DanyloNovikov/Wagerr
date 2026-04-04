@@ -2,7 +2,7 @@
 import { Controller } from "@hotwired/stimulus"
 
 export default class extends Controller {
-  static values = { addresses: { type: Array, default: [] }, creator: { type: String, default: "" } }
+  static values = { playerIds: { type: Array, default: [] }, creatorId: { type: String, default: "" } }
   static targets = ["creatorOnly"]
 
   connect() {
@@ -17,15 +17,16 @@ export default class extends Controller {
 
   applyPrivacy() {
     const myAddr = (localStorage.getItem("wagerr_address") || "").toLowerCase()
-    const participants = this.addressesValue.map(a => a.toLowerCase())
-    const creatorAddr = this.creatorValue.toLowerCase()
+    const myUserId = localStorage.getItem("wagerr_user_id") || ""
+    const participantIds = this.playerIdsValue.map(id => String(id))
+    const creatorId = String(this.creatorIdValue)
 
     // Show creator-only elements only for the match creator
     this.creatorOnlyTargets.forEach(el => {
-      el.classList.toggle("hidden", !myAddr || myAddr !== creatorAddr)
+      el.classList.toggle("hidden", !myUserId || myUserId !== creatorId)
     })
 
-    if (myAddr && participants.includes(myAddr)) return
+    if (myUserId && participantIds.includes(myUserId)) return
 
     // Disconnect observer before mutating DOM to prevent infinite loop
     this._observer?.disconnect()

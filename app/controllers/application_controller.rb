@@ -12,7 +12,7 @@ class ApplicationController < ActionController::Base
   end
 
   def access_denied(_exception)
-    redirect_to admin_dashboard_path, alert: "You are not authorized to perform this action."
+    redirect_to new_admin_user_session_path, alert: "You are not authorized to perform this action."
   end
 
   # CanCanCan defaults to current_user; ActiveAdmin uses current_admin_user

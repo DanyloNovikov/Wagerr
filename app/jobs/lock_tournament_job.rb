@@ -5,7 +5,7 @@ class LockTournamentJob < ApplicationJob
   retry_on StandardError, wait: 5.seconds, attempts: 3
 
   def perform(tournament_id)
-    tournament = Tournament.find(tournament_id)
+    tournament = Tournament.lock.find(tournament_id)
     return unless tournament.registration?
     return unless tournament.full?
 

@@ -8,19 +8,15 @@ class Tournaments::Registrar
   end
 
   def call
-    TournamentRegistrationValidator.new.validate!(
-      user: @user, tournament: @tournament, in_game_name: @in_game_name
-    )
-
     participant = nil
     should_lock = false
 
     ActiveRecord::Base.transaction do
       tournament = Tournament.lock.find(@tournament.id)
 
-      if tournament.full?
-        raise ::BaseValidator::ValidationError.new({ general: "Tournament is full" })
-      end
+      TournamentRegistrationValidator.new.validate!(
+        user: @user, tournament: tournament, in_game_name: @in_game_name
+      )
 
       participant = TournamentParticipant.create!(
         tournament: tournament,

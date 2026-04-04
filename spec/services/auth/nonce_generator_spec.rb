@@ -67,10 +67,10 @@ RSpec.describe Auth::NonceGenerator do
     end
 
     describe "nonce_message construction" do
-      it "starts with the wagerr: prefix" do
+      it "starts with the w: prefix" do
         result = described_class.new(starknet_address: address).call
 
-        expect(result[:nonce_message]).to start_with("wagerr:")
+        expect(result[:nonce_message]).to start_with("w:")
       end
 
       it "is at most 31 characters long (felt252 constraint)" do
@@ -85,10 +85,9 @@ RSpec.describe Auth::NonceGenerator do
         expect(result[:nonce_message]).to eq(result[:user].nonce_message)
       end
 
-      it "incorporates the first 20 characters of the nonce" do
-        result    = described_class.new(starknet_address: address).call
-        short     = result[:user].nonce[0, 20]
-        expected  = "wagerr:#{short}"
+      it "incorporates a SHA256 hash of the full nonce" do
+        result   = described_class.new(starknet_address: address).call
+        expected = "w:" + Digest::SHA256.hexdigest(result[:user].nonce)[0, 28]
 
         expect(result[:nonce_message]).to eq(expected)
       end
@@ -111,22 +110,22 @@ RSpec.describe Auth::NonceGenerator do
     end
 
     describe "invalid address" do
-      it "raises validation error for blank address" do
+      it "raises ArgumentError for blank address" do
         expect {
           described_class.new(starknet_address: "").call
-        }.to raise_error(ActiveRecord::RecordInvalid)
+        }.to raise_error(ArgumentError)
       end
 
-      it "raises validation error for nil address" do
+      it "raises ArgumentError for nil address" do
         expect {
           described_class.new(starknet_address: nil).call
-        }.to raise_error(ActiveRecord::RecordInvalid)
+        }.to raise_error(ArgumentError)
       end
 
-      it "raises validation error for invalid format" do
+      it "raises ArgumentError for invalid format" do
         expect {
           described_class.new(starknet_address: "not-an-address").call
-        }.to raise_error(ActiveRecord::RecordInvalid)
+        }.to raise_error(ArgumentError)
       end
     end
   end

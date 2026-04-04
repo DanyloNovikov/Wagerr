@@ -157,6 +157,7 @@ ActiveAdmin.register Support::Ticket, as: "SupportTicket" do
   end
 
   member_action :resolve_ticket, method: :put do
+    authorize! :resolve_ticket, resource
     resource.resolve!
     broadcast_ticket_status_change(resource, extra: { type: "ticket_resolved", ticket_id: resource.id }, channel: "support_admin")
     redirect_to admin_support_ticket_path(resource), notice: "Ticket resolved"
@@ -165,6 +166,7 @@ ActiveAdmin.register Support::Ticket, as: "SupportTicket" do
   end
 
   member_action :close_ticket, method: :put do
+    authorize! :close_ticket, resource
     resource.close!
     broadcast_ticket_status_change(resource, extra: { type: "ticket_closed", ticket_id: resource.id }, channel: "support_admin")
     redirect_to admin_support_ticket_path(resource), notice: "Ticket closed"
@@ -173,6 +175,7 @@ ActiveAdmin.register Support::Ticket, as: "SupportTicket" do
   end
 
   member_action :reopen_ticket, method: :put do
+    authorize! :reopen_ticket, resource
     resource.reopen!
     broadcast_ticket_status_change(resource)
     redirect_to admin_support_ticket_path(resource), notice: "Ticket reopened"
