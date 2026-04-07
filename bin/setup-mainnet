@@ -4,6 +4,9 @@ set -euo pipefail
 # ============================================================
 # Wagerr — Starknet Mainnet Deployment
 #
+# Uses sncast (starknet-foundry) for declare/deploy/invoke
+# to avoid starkli CASM compiler version mismatches.
+#
 # Reads config from Rails production credentials:
 #   - starknet.rpc_url
 #   - starknet.oracle_wallet_address
@@ -16,12 +19,11 @@ set -euo pipefail
 #   1. Fill production credentials:
 #      bin/rails credentials:edit --environment production
 #   2. Fund the oracle wallet with STRK/ETH for gas
+#   3. Install snforge/sncast: curl -L https://raw.githubusercontent.com/foundry-rs/starknet-foundry/master/scripts/install.sh | sh && snfoundryup
 # ============================================================
 
 PROJECT_DIR="$(cd "$(dirname "$0")/.." && pwd)"
 CONTRACT_DIR="$PROJECT_DIR/contracts/wagerr"
-WALLETS_DIR="$HOME/.starkli-wallets/mainnet-deployer"
-ACCOUNT_FILE="$WALLETS_DIR/account.json"
 
 # Mainnet token addresses
 STRK_MAINNET="0x04718f5a0fc34cc1af16a1cdee98ffb20c31f5cd61d6ab07201858f4287c938d"
@@ -70,7 +72,7 @@ export RAILS_ENV=production
 log "Reading Rails production credentials..."
 
 read_cred() {
-  bin/rails runner "puts Rails.application.credentials.dig(:starknet, :$1) || ''" 2>/dev/null
+  bin/rails runner "puts \"__CRED__#{Rails.application.credentials.dig(:starknet, :$1)}\"" 2>/dev/null | grep '__CRED__' | sed 's/__CRED__//'
 }
 
 RPC_URL=$(read_cred rpc_url)
@@ -103,13 +105,12 @@ log "Credentials loaded."
 # Step 2: Install tools
 # ============================================================
 
-if ! command -v starkli &>/dev/null; then
-  warn "Installing starkli..."
-  curl https://get.starkli.sh | sh
-  source "$HOME/.starkli/env" 2>/dev/null || true
-  starkliup
+if ! command -v sncast &>/dev/null; then
+  warn "sncast not found. Installing starknet-foundry..."
+  curl -L https://raw.githubusercontent.com/foundry-rs/starknet-foundry/master/scripts/install.sh | sh
+  snfoundryup
 fi
-log "starkli: $(starkli --version)"
+log "sncast: $(sncast --version)"
 
 if ! command -v scarb &>/dev/null; then
   warn "Installing scarb..."
@@ -117,20 +118,29 @@ if ! command -v scarb &>/dev/null; then
 fi
 log "scarb: $(scarb --version)"
 
-# ============================================================
-# Step 3: Setup wallet from credentials
-# ============================================================
-
-mkdir -p "$WALLETS_DIR"
-
-log "Fetching account from Mainnet..."
-starkli account fetch "$ORACLE_ADDRESS" \
-  --rpc "$RPC_URL" \
-  --output "$ACCOUNT_FILE" --force 2>&1
-log "Account fetched."
-
-STARKLI_SIGN="--private-key $PRIVATE_KEY"
 DEPLOYER_ADDRESS="$ORACLE_ADDRESS"
+
+# ============================================================
+# Step 3: Import account into sncast
+# ============================================================
+
+ACCOUNT_NAME="wagerr-mainnet-deployer"
+
+log "Importing account into sncast..."
+sncast account import \
+  --name "$ACCOUNT_NAME" \
+  --address "$ORACLE_ADDRESS" \
+  --private-key "$PRIVATE_KEY" \
+  --type braavos \
+  --network mainnet \
+  --silent 2>&1 || {
+    warn "Account may already be imported, continuing..."
+  }
+log "Account imported."
+
+# sncast flags for auth
+SNCAST_GLOBAL="--account $ACCOUNT_NAME"
+SNCAST_NETWORK="--network mainnet"
 
 # ============================================================
 # Step 4: Build contract
@@ -139,12 +149,10 @@ DEPLOYER_ADDRESS="$ORACLE_ADDRESS"
 log "Building Cairo contract..."
 cd "$CONTRACT_DIR"
 scarb build
-cd - >/dev/null
 
 SIERRA="$CONTRACT_DIR/target/dev/wagerr_Escrow.contract_class.json"
-CASM="$CONTRACT_DIR/target/dev/wagerr_Escrow.compiled_contract_class.json"
 
-if [ ! -f "$SIERRA" ] || [ ! -f "$CASM" ]; then
+if [ ! -f "$SIERRA" ]; then
   err "Build artifacts not found. Check scarb build output."
   exit 1
 fi
@@ -152,19 +160,18 @@ fi
 log "Contract built successfully."
 
 # ============================================================
-# Step 5: Declare contract
+# Step 4: Declare contract
 # ============================================================
 
 log "Declaring contract on Mainnet..."
 
-DECLARE_OUTPUT=$(starkli declare "$SIERRA" \
-  --casm-file "$CASM" \
-  --rpc "$RPC_URL" \
-  --account "$ACCOUNT_FILE" \
-  $STARKLI_SIGN 2>&1) || {
-    if echo "$DECLARE_OUTPUT" | grep -q "already declared"; then
+DECLARE_OUTPUT=$(sncast $SNCAST_GLOBAL \
+  declare \
+  --contract-name Escrow \
+  --package wagerr \
+  $SNCAST_NETWORK 2>&1) || {
+    if echo "$DECLARE_OUTPUT" | grep -qi "already declared\|already been declared"; then
       warn "Contract class already declared."
-      CLASS_HASH=$(echo "$DECLARE_OUTPUT" | grep -o '0x[0-9a-f]\{50,\}' | head -1)
     else
       echo "$DECLARE_OUTPUT"
       err "Declare failed."
@@ -172,14 +179,21 @@ DECLARE_OUTPUT=$(starkli declare "$SIERRA" \
     fi
   }
 
+cd "$PROJECT_DIR"
+
+echo "$DECLARE_OUTPUT"
+CLASS_HASH=$(echo "$DECLARE_OUTPUT" | grep -i "class.hash" | grep -o '0x[0-9a-fA-F]\+' | head -1)
+
 if [ -z "${CLASS_HASH:-}" ]; then
-  CLASS_HASH=$(echo "$DECLARE_OUTPUT" | grep -o '0x[0-9a-f]\{50,\}' | head -1)
+  err "Could not extract class hash from declare output."
+  err "If already declared, paste the class hash manually:"
+  read -p "Class hash: " CLASS_HASH
 fi
 
 log "Class hash: $CLASS_HASH"
 
 # ============================================================
-# Step 6: Deploy contract
+# Step 5: Deploy contract
 # ============================================================
 
 OWNER="$DEPLOYER_ADDRESS"
@@ -200,21 +214,28 @@ if [ "$DEPLOY_CONFIRM" != "y" ]; then
   exit 1
 fi
 
-DEPLOY_OUTPUT=$(starkli deploy "$CLASS_HASH" \
-  "$OWNER" "$ORACLE" "$TREASURY" "$COMMISSION_BPS" \
-  --rpc "$RPC_URL" \
-  --account "$ACCOUNT_FILE" \
-  $STARKLI_SIGN 2>&1) || {
+DEPLOY_OUTPUT=$(sncast $SNCAST_GLOBAL \
+  deploy \
+  --class-hash "$CLASS_HASH" \
+  --constructor-calldata "$OWNER" "$ORACLE" "$TREASURY" "$COMMISSION_BPS" \
+  $SNCAST_NETWORK 2>&1) || {
     echo "$DEPLOY_OUTPUT"
     err "Deploy failed."
     exit 1
   }
 
-CONTRACT_ADDRESS=$(echo "$DEPLOY_OUTPUT" | grep -o '0x[0-9a-f]\{50,\}' | tail -1)
+echo "$DEPLOY_OUTPUT"
+CONTRACT_ADDRESS=$(echo "$DEPLOY_OUTPUT" | grep -i "contract_address" | grep -o '0x[0-9a-fA-F]\+' | head -1)
+
+if [ -z "${CONTRACT_ADDRESS:-}" ]; then
+  err "Could not extract contract address from deploy output."
+  read -p "Contract address: " CONTRACT_ADDRESS
+fi
+
 log "Contract deployed: $CONTRACT_ADDRESS"
 
 # ============================================================
-# Step 7: Whitelist tokens
+# Step 6: Whitelist tokens
 # ============================================================
 
 whitelist_token() {
@@ -222,10 +243,12 @@ whitelist_token() {
   local address=$2
 
   info "Whitelisting $name..."
-  starkli invoke "$CONTRACT_ADDRESS" "add_allowed_token" "$address" \
-    --rpc "$RPC_URL" \
-    --account "$ACCOUNT_FILE" \
-    $STARKLI_SIGN 2>&1 || {
+  sncast $SNCAST_GLOBAL \
+    invoke \
+    --contract-address "$CONTRACT_ADDRESS" \
+    --function "add_allowed_token" \
+    --calldata "$address" \
+    $SNCAST_NETWORK 2>&1 || {
       warn "Failed to whitelist $name — you can do it manually later"
       return 0
     }

@@ -1,1 +1,0 @@
-{"version":1,"contracts":[{"id":"5nu7liv8aeepk","package_name":"wagerr","contract_name":"Escrow","module_path":"wagerr::wager::Escrow","artifacts":{"sierra":"wagerr_Escrow.contract_class.json","casm":"wagerr_Escrow.compiled_contract_class.json"}}]}
