@@ -18,7 +18,7 @@ gem "dartsass-rails"
 # ── Auth & Authorization ──
 gem "bcrypt", "~> 3.1.7"
 gem "jwt"
-gem "devise", "~> 4.9"
+gem "devise", "~> 5.0"
 gem "cancancan"
 
 # ── State Machine ──
