@@ -16,7 +16,7 @@ gem "slim-rails"
 gem "dartsass-rails"
 
 # ── Auth & Authorization ──
-gem "bcrypt", "~> 3.1.7"
+gem "bcrypt", "~> 3.1.22"
 gem "jwt"
 gem "devise", "~> 4.9"
 gem "cancancan"
